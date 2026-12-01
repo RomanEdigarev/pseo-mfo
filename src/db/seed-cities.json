@@ -1,0 +1,252 @@
+[
+  {
+    "slug": "taganrog",
+    "cityName": "Таганрог",
+    "cityPrepositional": "в Таганроге",
+    "regionName": "Ростовская область",
+    "population": 245000,
+    "arbitrationCourtName": "Арбитражный суд Ростовской области",
+    "arbitrationCourtAddress": "344002, г. Ростов-на-Дону, ул. Станиславского, д. 10/11-13",
+    "livingWageRub": 16669
+  },
+  {
+    "slug": "sterlitamak",
+    "cityName": "Стерлитамак",
+    "cityPrepositional": "в Стерлитамаке",
+    "regionName": "Республика Башкортостан",
+    "population": 277000,
+    "arbitrationCourtName": "Арбитражный суд Республики Башкортостан",
+    "arbitrationCourtAddress": "450057, г. Уфа, ул. Октябрьской революции, д. 63а",
+    "livingWageRub": 15782
+  },
+  {
+    "slug": "kostroma",
+    "cityName": "Кострома",
+    "cityPrepositional": "в Костроме",
+    "regionName": "Костромская область",
+    "population": 267000,
+    "arbitrationCourtName": "Арбитражный суд Костромской области",
+    "arbitrationCourtAddress": "156000, г. Кострома, ул. Долматова, д. 2",
+    "livingWageRub": 16314
+  },
+  {
+    "slug": "nizhnevartovsk",
+    "cityName": "Нижневартовск",
+    "cityPrepositional": "в Нижневартовске",
+    "regionName": "ХМАО — Югра",
+    "population": 283000,
+    "arbitrationCourtName": "Арбитражный суд Ханты-Мансийского автономного округа — Югры",
+    "arbitrationCourtAddress": "628011, г. Ханты-Мансийск, ул. Мира, д. 27",
+    "livingWageRub": 21252
+  },
+  {
+    "slug": "velikiy-novgorod",
+    "cityName": "Великий Новгород",
+    "cityPrepositional": "в Великом Новгороде",
+    "regionName": "Новгородская область",
+    "population": 223000,
+    "arbitrationCourtName": "Арбитражный суд Новгородской области",
+    "arbitrationCourtAddress": "173020, г. Великий Новгород, ул. Большая Московская, д. 73",
+    "livingWageRub": 17378
+  },
+  {
+    "slug": "shakhty",
+    "cityName": "Шахты",
+    "cityPrepositional": "в Шахтах",
+    "regionName": "Ростовская область",
+    "population": 226000,
+    "arbitrationCourtName": "Арбитражный суд Ростовской области",
+    "arbitrationCourtAddress": "344002, г. Ростов-на-Дону, ул. Станиславского, д. 10/11-13",
+    "livingWageRub": 16669
+  },
+  {
+    "slug": "dzerzhinsk",
+    "cityName": "Дзержинск",
+    "cityPrepositional": "в Дзержинске",
+    "regionName": "Нижегородская область",
+    "population": 218000,
+    "arbitrationCourtName": "Арбитражный суд Нижегородской области",
+    "arbitrationCourtAddress": "603082, г. Нижний Новгород, Кремль, корп. 9",
+    "livingWageRub": 16669
+  },
+  {
+    "slug": "orsk",
+    "cityName": "Орск",
+    "cityPrepositional": "в Орске",
+    "regionName": "Оренбургская область",
+    "population": 189000,
+    "arbitrationCourtName": "Арбитражный суд Оренбургской области",
+    "arbitrationCourtAddress": "460024, г. Оренбург, ул. Краснознамённая, д. 56",
+    "livingWageRub": 15428
+  },
+  {
+    "slug": "bratsk",
+    "cityName": "Братск",
+    "cityPrepositional": "в Братске",
+    "regionName": "Иркутская область",
+    "population": 224000,
+    "arbitrationCourtName": "Арбитражный суд Иркутской области",
+    "arbitrationCourtAddress": "664025, г. Иркутск, бульвар Гагарина, д. 70",
+    "livingWageRub": 18797
+  },
+  {
+    "slug": "angarsk",
+    "cityName": "Ангарск",
+    "cityPrepositional": "в Ангарске",
+    "regionName": "Иркутская область",
+    "population": 221000,
+    "arbitrationCourtName": "Арбитражный суд Иркутской области",
+    "arbitrationCourtAddress": "664025, г. Иркутск, бульвар Гагарина, д. 70",
+    "livingWageRub": 18797
+  },
+  {
+    "slug": "stary-oskol",
+    "cityName": "Старый Оскол",
+    "cityPrepositional": "в Старом Осколе",
+    "regionName": "Белгородская область",
+    "population": 221000,
+    "arbitrationCourtName": "Арбитражный суд Белгородской области",
+    "arbitrationCourtAddress": "308000, г. Белгород, Народный бульвар, д. 135",
+    "livingWageRub": 14896
+  },
+  {
+    "slug": "syktyvkar",
+    "cityName": "Сыктывкар",
+    "cityPrepositional": "в Сыктывкаре",
+    "regionName": "Республика Коми",
+    "population": 220000,
+    "arbitrationCourtName": "Арбитражный суд Республики Коми",
+    "arbitrationCourtAddress": "167000, г. Сыктывкар, ул. Орджоникидзе, д. 49а",
+    "livingWageRub": 20393
+  },
+  {
+    "slug": "pskov",
+    "cityName": "Псков",
+    "cityPrepositional": "в Пскове",
+    "regionName": "Псковская область",
+    "population": 189000,
+    "arbitrationCourtName": "Арбитражный суд Псковской области",
+    "arbitrationCourtAddress": "180000, г. Псков, ул. Свердлова, д. 36",
+    "livingWageRub": 17556
+  },
+  {
+    "slug": "biysk",
+    "cityName": "Бийск",
+    "cityPrepositional": "в Бийске",
+    "regionName": "Алтайский край",
+    "population": 183000,
+    "arbitrationCourtName": "Арбитражный суд Алтайского края",
+    "arbitrationCourtAddress": "656015, г. Барнаул, пр. Ленина, д. 76",
+    "livingWageRub": 15782
+  },
+  {
+    "slug": "prokopyevsk",
+    "cityName": "Прокопьевск",
+    "cityPrepositional": "в Прокопьевске",
+    "regionName": "Кемеровская область — Кузбасс",
+    "population": 177000,
+    "arbitrationCourtName": "Арбитражный суд Кемеровской области",
+    "arbitrationCourtAddress": "650000, г. Кемерово, ул. Красная, д. 8",
+    "livingWageRub": 16137
+  },
+  {
+    "slug": "rybinsk",
+    "cityName": "Рыбинск",
+    "cityPrepositional": "в Рыбинске",
+    "regionName": "Ярославская область",
+    "population": 177000,
+    "arbitrationCourtName": "Арбитражный суд Ярославской области",
+    "arbitrationCourtAddress": "150999, г. Ярославль, пр. Ленина, д. 28",
+    "livingWageRub": 17733
+  },
+  {
+    "slug": "balakovo",
+    "cityName": "Балаково",
+    "cityPrepositional": "в Балаково",
+    "regionName": "Саратовская область",
+    "population": 184000,
+    "arbitrationCourtName": "Арбитражный суд Саратовской области",
+    "arbitrationCourtAddress": "410002, г. Саратов, ул. Бабушкин взвоз, д. 1",
+    "livingWageRub": 14896
+  },
+  {
+    "slug": "armavir",
+    "cityName": "Армавир",
+    "cityPrepositional": "в Армавире",
+    "regionName": "Краснодарский край",
+    "population": 187000,
+    "arbitrationCourtName": "Арбитражный суд Краснодарского края",
+    "arbitrationCourtAddress": "350063, г. Краснодар, ул. Постовая, д. 32",
+    "livingWageRub": 17024
+  },
+  {
+    "slug": "severodvinsk",
+    "cityName": "Северодвинск",
+    "cityPrepositional": "в Северодвинске",
+    "regionName": "Архангельская область",
+    "population": 157000,
+    "arbitrationCourtName": "Арбитражный суд Архангельской области",
+    "arbitrationCourtAddress": "163000, г. Архангельск, ул. Логинова, д. 17",
+    "livingWageRub": 20570
+  },
+  {
+    "slug": "abakan",
+    "cityName": "Абакан",
+    "cityPrepositional": "в Абакане",
+    "regionName": "Республика Хакасия",
+    "population": 185000,
+    "arbitrationCourtName": "Арбитражный суд Республики Хакасия",
+    "arbitrationCourtAddress": "655017, г. Абакан, ул. Крылова, д. 74",
+    "livingWageRub": 18088
+  },
+  {
+    "slug": "syzran",
+    "cityName": "Сызрань",
+    "cityPrepositional": "в Сызрани",
+    "regionName": "Самарская область",
+    "population": 165000,
+    "arbitrationCourtName": "Арбитражный суд Самарской области",
+    "arbitrationCourtAddress": "443001, г. Самара, ул. Самарская, д. 203Б",
+    "livingWageRub": 16669
+  },
+  {
+    "slug": "kamensk-uralsky",
+    "cityName": "Каменск-Уральский",
+    "cityPrepositional": "в Каменске-Уральском",
+    "regionName": "Свердловская область",
+    "population": 164000,
+    "arbitrationCourtName": "Арбитражный суд Свердловской области",
+    "arbitrationCourtAddress": "620075, г. Екатеринбург, ул. Шарташская, д. 4",
+    "livingWageRub": 17556
+  },
+  {
+    "slug": "zlatoust",
+    "cityName": "Златоуст",
+    "cityPrepositional": "в Златоусте",
+    "regionName": "Челябинская область",
+    "population": 161000,
+    "arbitrationCourtName": "Арбитражный суд Челябинской области",
+    "arbitrationCourtAddress": "454091, г. Челябинск, ул. Воровского, д. 2",
+    "livingWageRub": 16314
+  },
+  {
+    "slug": "miass",
+    "cityName": "Миасс",
+    "cityPrepositional": "в Миассе",
+    "regionName": "Челябинская область",
+    "population": 147000,
+    "arbitrationCourtName": "Арбитражный суд Челябинской области",
+    "arbitrationCourtAddress": "454091, г. Челябинск, ул. Воровского, д. 2",
+    "livingWageRub": 16314
+  },
+  {
+    "slug": "novocherkassk",
+    "cityName": "Новочеркасск",
+    "cityPrepositional": "в Новочеркасске",
+    "regionName": "Ростовская область",
+    "population": 163000,
+    "arbitrationCourtName": "Арбитражный суд Ростовской области",
+    "arbitrationCourtAddress": "344002, г. Ростов-на-Дону, ул. Станиславского, д. 10/11-13",
+    "livingWageRub": 16669
+  }
+]

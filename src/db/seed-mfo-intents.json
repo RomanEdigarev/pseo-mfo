@@ -1,0 +1,479 @@
+[
+  {
+    "slug": "pod-0-procentov",
+    "h1": "Займы под 0% новым клиентам онлайн",
+    "intentGroup": "zero_percent",
+    "targetAmountRub": 15000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "zeroPercentOnly": true,
+      "targetAmountRub": 15000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "na-kartu-mir",
+    "h1": "Онлайн-займы на карту МИР без посещения офиса",
+    "intentGroup": "payout",
+    "targetAmountRub": 15000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "payoutMethod": "card_mir",
+      "targetAmountRub": 15000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "po-sbp",
+    "h1": "Займы переводом по СБП по номеру телефона",
+    "intentGroup": "payout",
+    "targetAmountRub": 10000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "payoutMethod": "sbp",
+      "targetAmountRub": 10000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "s-plohoy-ki",
+    "h1": "Займы с плохой кредитной историей: скоринг шансов",
+    "intentGroup": "bad_ki",
+    "targetAmountRub": 10000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo",
+        "refinance"
+      ],
+      "badCreditOk": true,
+      "targetAmountRub": 10000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "kruglosutochno-nochyu",
+    "h1": "Круглосуточные займы ночью с автоматическим скорингом",
+    "intentGroup": "speed",
+    "targetAmountRub": 10000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "roundTheClockOnly": true,
+      "targetAmountRub": 10000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "bez-zvonkov",
+    "h1": "Займы онлайн без звонков оператора и контактов",
+    "intentGroup": "privacy",
+    "targetAmountRub": 12000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "noPhoneCallsOnly": true,
+      "targetAmountRub": 12000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "3000-rubley",
+    "h1": "Займ 3 000 рублей на карту до зарплаты",
+    "intentGroup": "amount",
+    "targetAmountRub": 3000,
+    "targetTermDays": 7,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "minAmountRub": 1000,
+      "maxAmountRub": 3000,
+      "targetAmountRub": 3000,
+      "targetTermDays": 7,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "5000-rubley",
+    "h1": "Займ 5 000 рублей онлайн на карту",
+    "intentGroup": "amount",
+    "targetAmountRub": 5000,
+    "targetTermDays": 10,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 5000,
+      "targetTermDays": 10,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "7000-rubley",
+    "h1": "Займ 7 000 рублей на карту под 0%",
+    "intentGroup": "amount",
+    "targetAmountRub": 7000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "zeroPercentOnly": true,
+      "targetAmountRub": 7000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "10000-rubley",
+    "h1": "Займ 10 000 рублей онлайн на карту без переплат",
+    "intentGroup": "amount",
+    "targetAmountRub": 10000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 10000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "15000-rubley",
+    "h1": "Займ 15 000 рублей на карту за 5 минут",
+    "intentGroup": "amount",
+    "targetAmountRub": 15000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 15000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "20000-rubley",
+    "h1": "Займ 20 000 рублей онлайн на карту",
+    "intentGroup": "amount",
+    "targetAmountRub": 20000,
+    "targetTermDays": 21,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 20000,
+      "targetTermDays": 21,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "25000-rubley",
+    "h1": "Займ 25 000 рублей на карту или по СБП",
+    "intentGroup": "amount",
+    "targetAmountRub": 25000,
+    "targetTermDays": 21,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 25000,
+      "targetTermDays": 21,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "30000-rubley",
+    "h1": "Займ 30 000 рублей онлайн на 21–30 дней",
+    "intentGroup": "amount",
+    "targetAmountRub": 30000,
+    "targetTermDays": 30,
+    "filterRules": {
+      "categories": [
+        "mfo",
+        "credit_card"
+      ],
+      "targetAmountRub": 30000,
+      "targetTermDays": 30,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "50000-rubley",
+    "h1": "Долгосрочный займ 50 000 рублей с ежемесячным графиком",
+    "intentGroup": "amount",
+    "targetAmountRub": 50000,
+    "targetTermDays": 90,
+    "filterRules": {
+      "categories": [
+        "mfo",
+        "refinance",
+        "credit_card"
+      ],
+      "targetAmountRub": 50000,
+      "targetTermDays": 90,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "na-7-dney",
+    "h1": "Короткий займ на 7 дней до зарплаты",
+    "intentGroup": "term",
+    "targetAmountRub": 10000,
+    "targetTermDays": 7,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "zeroPercentOnly": true,
+      "targetAmountRub": 10000,
+      "targetTermDays": 7,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "na-14-dney",
+    "h1": "Займ на 14 дней под 0% новым заёмщикам",
+    "intentGroup": "term",
+    "targetAmountRub": 15000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "zeroPercentOnly": true,
+      "targetAmountRub": 15000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "na-30-dney",
+    "h1": "Займ на 30 дней с расчётом реальной переплаты",
+    "intentGroup": "term",
+    "targetAmountRub": 20000,
+    "targetTermDays": 30,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 20000,
+      "targetTermDays": 30,
+      "defaultCalculator": "mfo_cap"
+    }
+  },
+  {
+    "slug": "dolgosrochnye-na-mesyacy",
+    "h1": "Долгосрочные займы на 3–6 месяцев с выплатой частями",
+    "intentGroup": "term",
+    "targetAmountRub": 40000,
+    "targetTermDays": 120,
+    "filterRules": {
+      "categories": [
+        "mfo",
+        "refinance"
+      ],
+      "targetAmountRub": 40000,
+      "targetTermDays": 120,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "s-18-let-studentam",
+    "h1": "Займы с 18 лет студентам онлайн на карту",
+    "intentGroup": "audience",
+    "targetAmountRub": 7000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 7000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "pensioneram",
+    "h1": "Займы пенсионерам до 75 лет на карту МИР",
+    "intentGroup": "audience",
+    "targetAmountRub": 15000,
+    "targetTermDays": 21,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "payoutMethod": "card_mir",
+      "targetAmountRub": 15000,
+      "targetTermDays": 21,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "samozanyatym",
+    "h1": "Займы для самозанятых без справки 2-НДФЛ",
+    "intentGroup": "audience",
+    "targetAmountRub": 20000,
+    "targetTermDays": 21,
+    "filterRules": {
+      "categories": [
+        "mfo",
+        "credit_card"
+      ],
+      "targetAmountRub": 20000,
+      "targetTermDays": 21,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "bez-oficialnogo-dohoda",
+    "h1": "Займы без официального трудоустройства",
+    "intentGroup": "audience",
+    "targetAmountRub": 10000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "badCreditOk": true,
+      "targetAmountRub": 10000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "na-yoomoney",
+    "h1": "Займы на кошелёк ЮMoney (Яндекс.Деньги) онлайн",
+    "intentGroup": "payout",
+    "targetAmountRub": 8000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "payoutMethod": "yoomoney",
+      "targetAmountRub": 8000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "cherez-gosuslugi",
+    "h1": "Займы с быстрым подтверждением через Госуслуги",
+    "intentGroup": "verification",
+    "targetAmountRub": 15000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "noPhoneCallsOnly": true,
+      "targetAmountRub": 15000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "bez-strahovki-i-podpisok",
+    "h1": "Займы без скрытых страховок и платных подписок",
+    "intentGroup": "safety",
+    "targetAmountRub": 15000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "targetAmountRub": 15000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_cap"
+    }
+  },
+  {
+    "slug": "refinansirovanie-mikrozaymov",
+    "h1": "Рефинансирование микрозаймов и закрытие просрочек",
+    "intentGroup": "refinance",
+    "targetAmountRub": 50000,
+    "targetTermDays": 180,
+    "filterRules": {
+      "categories": [
+        "refinance",
+        "bfl"
+      ],
+      "targetAmountRub": 50000,
+      "targetTermDays": 180,
+      "defaultCalculator": "bfl"
+    }
+  },
+  {
+    "slug": "novye-mfo-2026",
+    "h1": "Малоизвестные и новые МФО из реестра ЦБ РФ",
+    "intentGroup": "discovery",
+    "targetAmountRub": 12000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "badCreditOk": true,
+      "targetAmountRub": 12000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "s-prosrochkami-proverka",
+    "h1": "Где одобрят при просрочках и когда выгоднее БФЛ",
+    "intentGroup": "bad_ki",
+    "targetAmountRub": 10000,
+    "targetTermDays": 14,
+    "filterRules": {
+      "categories": [
+        "mfo",
+        "bfl"
+      ],
+      "badCreditOk": true,
+      "targetAmountRub": 10000,
+      "targetTermDays": 14,
+      "defaultCalculator": "mfo_scoring"
+    }
+  },
+  {
+    "slug": "do-zarplaty-bystro",
+    "h1": "Деньги до зарплаты онлайн с калькулятором переплаты",
+    "intentGroup": "speed",
+    "targetAmountRub": 10000,
+    "targetTermDays": 10,
+    "filterRules": {
+      "categories": [
+        "mfo"
+      ],
+      "zeroPercentOnly": true,
+      "roundTheClockOnly": true,
+      "targetAmountRub": 10000,
+      "targetTermDays": 10,
+      "defaultCalculator": "mfo_scoring"
+    }
+  }
+]

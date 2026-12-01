@@ -1,0 +1,71 @@
+type Goal = 'calc_bfl_complete' | 'calc_mfo_complete' | 'calc_mfo_scoring_complete';
+
+const counterOptions = {
+  defer: true,
+  clickmap: false,
+  trackLinks: false,
+  trackHash: false,
+  webvisor: false,
+  sendTitle: false,
+  disableYtm: true,
+} as const;
+
+type MetrikaCall =
+  | [id: number, method: 'init', options: typeof counterOptions]
+  | [id: number, method: 'hit', url: string, options: { referer: string }]
+  | [id: number, method: 'reachGoal', target: Goal];
+
+type Metrika = ((...call: MetrikaCall) => void) & { a?: MetrikaCall[]; l?: number };
+
+declare global {
+  interface Window {
+    ym?: Metrika;
+  }
+}
+
+const initializedCounters = new Set<number>();
+
+export function loadMetrika(counterId: number): Metrika {
+  if (!window.ym) {
+    // The tag drains this queue when it loads, including any goals reached before then.
+    const queuedCalls: MetrikaCall[] = [];
+    window.ym = Object.assign((...call: MetrikaCall) => { queuedCalls.push(call); }, {
+      a: queuedCalls,
+      l: Date.now(),
+    });
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://mc.yandex.ru/metrika/tag.js';
+    document.head.append(script);
+  }
+
+  const ym = window.ym;
+  if (!initializedCounters.has(counterId)) {
+    ym(counterId, 'init', counterOptions);
+    initializedCounters.add(counterId);
+  }
+  return ym;
+}
+
+export function metrikaPageUrl(pathname: string): string {
+  const url = new URL(window.location.origin);
+  url.pathname = pathname;
+  const request = new URLSearchParams(window.location.search);
+  for (const key of ['yclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+    const value = request.get(key);
+    if (value) url.searchParams.set(key, value);
+  }
+  return url.href;
+}
+
+export function sendMetrikaGoal(counterId: number | null, goal: Goal): boolean {
+  if (counterId === null || typeof window.ym !== 'function') return false;
+
+  try {
+    window.ym(counterId, 'reachGoal', goal);
+    return true;
+  } catch {
+    // Analytics failures must not prevent the result from being shown.
+    return false;
+  }
+}

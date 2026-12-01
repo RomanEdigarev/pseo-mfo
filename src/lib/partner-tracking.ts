@@ -1,0 +1,59 @@
+import { z } from 'zod';
+
+export const positiveDatabaseInteger = z.string().regex(/^[1-9]\d{0,9}$/)
+  .transform(Number).pipe(z.number().int().max(2_147_483_647));
+
+export const clickAttribution = z.object({
+  pageSlug: z.string().max(100).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).default('direct'),
+  calcSegment: z.enum([
+    'direct', 'bfl_other', 'mfc_eligible', 'court_high_debt', 'court_mid_debt',
+    'court_borderline', 'refinance_only', 'mfo_cross_bfl', 'mfo_zero_pct', 'mfo_bad_ki', 'mfo_standard',
+  ]).default('direct'),
+  pos: positiveDatabaseInteger.default('1'),
+}).transform(({ pos, ...attribution }) => ({ ...attribution, position: pos }));
+
+export type ClickAttribution = z.output<typeof clickAttribution>;
+
+export function readQueryFields(query: URLSearchParams, fields: readonly string[]): Record<string, string | undefined> | null {
+  const entries: Record<string, string | undefined> = {};
+  for (const field of fields) {
+    const values = query.getAll(field);
+    if (values.length > 1) return null;
+    entries[field] = values[0];
+  }
+  return entries;
+}
+
+export function trackingUrl(affiliateUrl: string, clickId: string, attribution: ClickAttribution, leadgid: boolean): URL {
+  const url = new URL(affiliateUrl);
+  url.searchParams.set('sub1', attribution.pageSlug);
+  url.searchParams.set('sub2', attribution.calcSegment);
+  url.searchParams.set('sub3', String(attribution.position));
+  url.searchParams.set('sub4', clickId);
+  if (leadgid) url.searchParams.set('aff_sub', clickId);
+  return url;
+}
+
+export const rublePayout = z.union([z.string(), z.number().finite().transform(String)])
+  .pipe(z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/))
+  .transform((amount) => {
+    const [rubles, kopecks = ''] = amount.split('.');
+    return `${Number(rubles)}.${kopecks.padEnd(2, '0')}`;
+  });
+
+export const leadgidPostback = z.object({
+  aff_sub: z.string().uuid().transform((value) => value.toLowerCase()),
+  lead_id: z.string().regex(/^[1-9]\d{0,19}$/),
+  goal_id: z.string().regex(/^(?:0|[1-9]\d{0,19})$/),
+  status: z.enum(['pending', 'approved', 'rejected']),
+  payout: z.union([rublePayout, z.literal('').transform(() => undefined)]).optional(),
+  currency: z.literal('RUB'),
+}).transform(({ aff_sub, lead_id, goal_id, status, payout }) => ({
+  clickId: aff_sub,
+  leadId: lead_id,
+  goalId: goal_id,
+  status,
+  payoutRub: payout,
+}));
+
+export type LeadgidPostback = z.output<typeof leadgidPostback>;

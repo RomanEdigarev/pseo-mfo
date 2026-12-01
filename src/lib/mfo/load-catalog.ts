@@ -1,0 +1,24 @@
+import { and, eq } from 'drizzle-orm';
+import { offers } from '../../db/schema';
+import { getOfferPartners, hasDatabaseUrl } from '../env';
+import { getPublicMfoOffer, type PublicMfoOffer } from './catalog';
+
+export async function loadMfoCatalog(): Promise<PublicMfoOffer[] | null> {
+  if (!hasDatabaseUrl()) return [];
+  const partners = getOfferPartners();
+  if (partners.size === 0) return [];
+
+  try {
+    const { db } = await import('../../db');
+    const rows = await db.select().from(offers)
+      .where(and(eq(offers.category, 'mfo'), eq(offers.isActive, true)))
+      .orderBy(offers.id);
+
+    return rows.flatMap((row) => {
+      const offer = getPublicMfoOffer(row, partners.get(row.slug));
+      return offer ? [offer] : [];
+    });
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const usage = 'Использование: ./task-run [--dry-run] <номер или T5-XX>';
+
+function readTask(id) {
+  const markdown = readFileSync(join(__dirname, 'docs/TASKS.md'), 'utf8').replace(/\r\n/g, '\n');
+  const [backlog] = markdown.split(/^##\s+Журнал выполненных задач\s*$/m);
+  const entries = [...backlog.matchAll(/^- \[([ xX])\] \*\*(T5-\d+): ([^\n]+?)\*\*[ \t]*\n((?:[ \t]+[^\n]*\n?)*)/gm)];
+  const matches = entries.filter(entry => entry[2] === id);
+  if (matches.length === 0) throw new Error(`Задача ${id} отсутствует в docs/TASKS.md.`);
+  if (matches.length > 1) throw new Error(`В docs/TASKS.md несколько задач с номером ${id}.`);
+  const [block, status] = matches[0];
+  return { block: block.trimEnd(), closed: status.toLowerCase() === 'x' };
+}
+
+function run(args) {
+  if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
+    console.log(usage);
+    return;
+  }
+  const dryRun = args.includes('--dry-run');
+  const [number, ...extra] = args.filter(arg => arg !== '--dry-run');
+  const match = /^(?:T5-)?(\d{1,2})$/i.exec(number ?? '');
+  if (!match || extra.length || args.length !== (dryRun ? 2 : 1)) throw new Error(usage);
+
+  const id = 'T5-' + match[1].padStart(2, '0');
+  const task = readTask(id);
+  if (task.closed) throw new Error(`Задача ${id} уже закрыта.`);
+
+  const prompt = [
+    `Выполни в этом проекте одну задачу — ${id}.`,
+    task.block,
+    'Сначала прочитай AGENTS.md, docs/PRD.md, docs/ARCHITECTURE.md и актуальный docs/TASKS.md. Проверь статус выбранной задачи и её зависимости по документам и коду. Если обязательная зависимость отсутствует, укажи блокер и остановись.',
+    'Сверь задачу с docs/AUDIT-2026-11-30.md. Воспроизведи относящиеся к ней замечания на текущем коде и используй соответствующие контрольные примеры для приёмки. Для правовых расчётов сверь применимые нормы и даты их действия с официальными источниками.',
+    'Реализуй задачу, соблюдая ограничения AGENTS.md. Проверь её критерии готовности, затем запусти npm run verify. Только после успеха отметь выбранную задачу [x] в docs/TASKS.md и добавь запись в журнал внизу файла. При блокере оставь задачу открытой.',
+    'Заверши сессию отчётом на русском: что изменилось, какие проверки прошли и что осталось. Следующая задача требует отдельного запуска.',
+  ].join('\n\n');
+
+  if (dryRun) {
+    console.log(prompt);
+    return;
+  }
+
+  console.error(`Запускаю Codex для ${id}…`);
+  const child = spawnSync('codex', ['exec', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-'], {
+    cwd: __dirname,
+    input: prompt,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+  if (child.error?.code === 'ENOENT') throw new Error('Для запуска нужен Codex CLI. Проверьте команду codex --version.');
+  if (child.error) throw child.error;
+  if (child.signal) throw new Error(`Codex остановлен сигналом ${child.signal}.`);
+  if (child.status !== 0) {
+    process.exitCode = child.status;
+    return;
+  }
+  if (!readTask(id).closed) throw new Error(`После запуска ${id} остаётся открытой. См. отчёт Codex выше.`);
+}
+
+try {
+  run(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

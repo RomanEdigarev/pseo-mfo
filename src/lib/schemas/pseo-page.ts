@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import { MFO_LEGAL_LIMITS } from '../finance/mfo-cap';
+
+const capStartDate = '1 апреля 2026 года';
+const currentMfoCap = MFO_LEGAL_LIMITS.CURRENT_ACCRUAL_CAP_RATIO * 100;
+const previousMfoCap = MFO_LEGAL_LIMITS.PREVIOUS_ACCRUAL_CAP_RATIO * 100;
+
+export const mfoAccrualCapDescription =
+  `По ч. 24 ст. 5 353-ФЗ для обычных потребительских займов сроком не более года потолок начислений составляет ${currentMfoCap}% от суммы займа по договорам с ${capStartDate} и ${previousMfoCap}% по договорам с 1 июля 2023 года по 31 марта 2026 года.`;
+
+export const PseoPageContentSchema = z.object({
+  title: z.string().min(35).max(75),
+  description: z.string().min(100).max(175),
+  h1: z.string().min(15).max(85),
+  introLead: z.string().min(120).max(450),
+  keyTakeaways: z.array(z.string().min(20).max(180)).min(3).max(5),
+  comparisonRows: z
+    .array(
+      z.object({
+        criterion: z.string().min(3).max(60),
+        mfcOption: z.string().min(3).max(120),
+        courtOption: z.string().min(3).max(120),
+      })
+    )
+    .min(3)
+    .max(6),
+  pitfalls: z.array(z.string().min(25).max(220)).min(3).max(5),
+  faq: z
+    .array(
+      z.object({
+        question: z.string().min(15).max(140),
+        answer: z.string().min(50).max(420),
+      })
+    )
+    .min(4)
+    .max(6),
+});
+
+export type GeneratedPseoPage = z.infer<typeof PseoPageContentSchema>;
+
+export const MfoIntentPageSchema = z.object({
+  title: z.string().min(30).max(75),
+  description: z.string().min(95).max(175),
+  h1: z.string().min(15).max(85),
+  introLead: z.string().min(110).max(420),
+  selectionCriteria: z.array(z.string().min(20).max(180)).min(3).max(5),
+  borrowingPitfalls: z.array(z.string().min(25).max(220)).min(3).max(5),
+  faq: z
+    .array(
+      z.object({
+        question: z.string().min(15).max(140),
+        answer: z.string().min(50).max(420),
+      })
+    )
+    .min(4)
+    .max(6),
+});
+
+export type GeneratedMfoIntentPage = z.infer<typeof MfoIntentPageSchema>;
+
+export function buildCityBflPrompt(city: {
+  cityName: string;
+  cityPrepositional: string;
+  regionName: string;
+  arbitrationCourtName: string;
+  arbitrationCourtAddress: string;
+  livingWageRub: number;
+}) {
+  return {
+    system: [
+      'Ты редактор юридическо-финансового справочника в РФ.',
+      'Пиши сухим, ясным, полезным языком без канцелярита и ИИ-штампов ("в современном мире", "давайте разберёмся").',
+      'ЖЕСТКИЕ ОГРАНИЧЕНИЯ:',
+      '1. Запрещено выдумывать законы, адреса судов и суммы. Используй ТОЛЬКО переданные факты:',
+      '   - Внесудебное БФЛ через МФЦ: долг от 25 000 до 1 000 000 ₽, срок 6 месяцев, бесплатно.',
+      '   - Для МФЦ также должно выполняться одно из предусмотренных законом оснований.',
+      '   - При добровольном обращении в суд учитываются признаки неплатёжеспособности или недостаточности имущества.',
+      '   - Судебное БФЛ: депозит финансовому управляющему 25 000 ₽ за процедуру, госпошлина при подаче должником 0 ₽. Предусмотри расходы на публикации без фиксированной суммы.',
+      `   - ${mfoAccrualCapDescription}`,
+      '2. Не обещай 100% списание долга и не рекламируй конкретные банки или МФО.',
+      '3. Верни JSON с полями title (35–75 символов), description (100–175), h1 (15–85), introLead (120–450).',
+      '   keyTakeaways: 3–5 строк по 20–180 символов. pitfalls: 3–5 строк по 25–220 символов.',
+      '   comparisonRows: 3–6 объектов со строками criterion (3–60), mfcOption и courtOption (3–120 каждая).',
+      '   faq: 4–6 объектов со строками question (15–140) и answer (50–420).',
+    ].join('\n'),
+    user: JSON.stringify(
+      {
+        task: `Сгенерируй уникальную SEO-страницу о банкротстве физических лиц ${city.cityPrepositional}`,
+        facts: city,
+      },
+      null,
+      2
+    ),
+  };
+}
+
+export function buildMfoIntentPrompt(intent: {
+  slug: string;
+  h1: string;
+  intentGroup: string;
+  targetAmountRub: number;
+  targetTermDays: number;
+  legalStandardReturnRub: number;
+  legalMaxCapTotalRub: number;
+}) {
+  return {
+    system: [
+      'Ты редактор независимого финансового агрегатора в РФ.',
+      'Пиши конкретно, прагматично и без клише ("в современном мире", "выгодные условия для каждого").',
+      'ЖЕСТКИЕ ОГРАНИЧЕНИЯ:',
+      '1. Не обещай выдачу или одобрение займа и не выдумывай названия брендов МФО.',
+      `2. ${mfoAccrualCapDescription} По обычному займу предельная ставка 0,8% в день. Для новых договоров базовый срок отказа от допуслуг составляет 30 календарных дней со дня согласия.`,
+      '3. Обязательно предупреждай о рисках просрочки и напоминай о проверке договора перед подписанием.',
+      '4. Все цифры расчёта бери строго из переданного объекта facts.',
+      '   Расчёт примера относится к обычному займу с одним платежом без допуслуг и просрочки.',
+      '5. Верни JSON с полями title (30–75 символов), description (95–175), h1 (15–85), introLead (110–420).',
+      '   selectionCriteria: 3–5 строк по 20–180 символов. borrowingPitfalls: 3–5 строк по 25–220 символов.',
+      '   faq: 4–6 объектов со строками question (15–140) и answer (50–420).',
+    ].join('\n'),
+    user: JSON.stringify(
+      {
+        task: `Сгенерируй полезную SEO-страницу под интент: ${intent.h1}`,
+        facts: intent,
+      },
+      null,
+      2
+    ),
+  };
+}

@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#f7f8f5] font-sans text-slate-900 antialiased;
+    overflow-wrap: anywhere;
+  }
+
+  :focus-visible {
+    @apply rounded outline outline-2 outline-offset-4 outline-teal-700;
+  }
+}
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4;
+  }
+}

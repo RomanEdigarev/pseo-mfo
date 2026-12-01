@@ -1,0 +1,50 @@
+import type { CostExample, PageFilters } from '../pseo/page-record';
+import type { PublicMfoOffer } from './catalog';
+
+export type MfoIntentPreset = {
+  amountRub: number;
+  termDays: number;
+} & Pick<PageFilters,
+  'minAmountRub' | 'maxAmountRub' | 'zeroPercentOnly' | 'badCreditOk' |
+  'roundTheClockOnly' | 'noPhoneCallsOnly' | 'payoutMethod'>;
+
+export const defaultMfoScoringParams = { amountRub: 10_000, termDays: 14 };
+
+export const payoutLabels = {
+  card_mir: 'Карта МИР',
+  card_visa_mc: 'Карта Visa или Mastercard',
+  sbp: 'Перевод по СБП',
+  yoomoney: 'ЮMoney',
+  bank_account: 'Банковский счёт',
+} satisfies Record<NonNullable<PageFilters['payoutMethod']>, string>;
+
+export function getMfoIntentPreset(rules: PageFilters, example?: CostExample): MfoIntentPreset {
+  const {
+    targetAmountRub, targetTermDays, minAmountRub, maxAmountRub, zeroPercentOnly,
+    badCreditOk, roundTheClockOnly, noPhoneCallsOnly, payoutMethod,
+  } = rules;
+  const amount = targetAmountRub ?? example?.amountRub ?? defaultMfoScoringParams.amountRub;
+  return {
+    amountRub: Math.min(maxAmountRub ?? Infinity, Math.max(minAmountRub ?? 1, amount)),
+    termDays: targetTermDays ?? example?.termDays ?? defaultMfoScoringParams.termDays,
+    minAmountRub, maxAmountRub, zeroPercentOnly, badCreditOk, roundTheClockOnly, noPhoneCallsOnly, payoutMethod,
+  };
+}
+
+export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntentPreset) {
+  return catalog.filter((offer) =>
+    (!preset.payoutMethod || offer.payoutMethods.includes(preset.payoutMethod)) &&
+    (!preset.badCreditOk || offer.acceptsBadCredit) &&
+    (!preset.roundTheClockOnly || offer.isRoundTheClock) &&
+    (!preset.noPhoneCallsOnly || offer.noPhoneCalls) &&
+    (!preset.zeroPercentOnly || offer.firstLoanPromotion)
+  );
+}
+
+export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset) {
+  return catalog.filter((offer) => {
+    const terms = preset.zeroPercentOnly ? offer.firstLoanPromotion : offer;
+    return terms && preset.amountRub >= terms.minAmountRub && preset.amountRub <= terms.maxAmountRub &&
+      preset.termDays >= terms.minTermDays && preset.termDays <= terms.maxTermDays;
+  }).sort((a, b) => b.epcRub - a.epcRub || a.id - b.id);
+}

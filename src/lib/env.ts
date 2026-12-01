@@ -1,0 +1,157 @@
+import { z } from 'zod';
+
+const metrikaCounterId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().safe());
+const leadgidGoalId = z.string().regex(/^[1-9]\d{0,19}$/);
+const offerPartner = z.object({
+  affiliateUrl: z.string().trim().url(),
+  erid: z.string(),
+  officialTermsUrl: z.string().trim().url().optional(),
+  leadgid: z.object({
+    payoutGoalIds: z.array(leadgidGoalId).nonempty(),
+  }).optional(),
+  mfo: z.object({
+    trafficSources: z.array(z.string().trim().min(1)).nonempty(),
+    firstIssuance: z.string().trim().min(1),
+    repeatIssuance: z.string().trim().min(1),
+    confirmationDays: z.number().int().nonnegative(),
+  }).optional(),
+});
+
+export type OfferPartner = z.infer<typeof offerPartner>;
+
+const leadgidPilotOffer = z.object({
+  slug: z.string().max(100).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+  clickSubid: z.enum(['subid1', 'subid4']),
+  firstGoalIds: z.array(leadgidGoalId).min(1),
+  repeatGoalIds: z.array(leadgidGoalId),
+  paidInvoiceStatuses: z.array(z.string().trim().min(1).max(80)).min(1).default(['paid']),
+}).strict().refine(({ firstGoalIds, repeatGoalIds }) => {
+  const all = [...firstGoalIds, ...repeatGoalIds];
+  return new Set(all).size === all.length;
+});
+
+export type LeadgidPilotOffer = z.output<typeof leadgidPilotOffer>;
+
+const leadgidMcpEnvSchema = z.object({
+  LEADGID_MCP_TOKEN: z.string().trim().regex(/^[A-Za-z0-9._-]+$/),
+  LEADGID_MCP_DATABASE_URL: z.string().url().refine((value) => /^postgres(ql)?:/.test(value)).optional(),
+  LEADGID_MCP_PILOT_OFFERS_JSON: z.string().default('{}'),
+});
+
+export function getLeadgidMcpEnv() {
+  const result = leadgidMcpEnvSchema.safeParse({
+    LEADGID_MCP_TOKEN: process.env.LEADGID_MCP_TOKEN,
+    LEADGID_MCP_DATABASE_URL: process.env.LEADGID_MCP_DATABASE_URL || undefined,
+    LEADGID_MCP_PILOT_OFFERS_JSON: process.env.LEADGID_MCP_PILOT_OFFERS_JSON || undefined,
+  });
+  if (!result.success) {
+    throw new Error(`Invalid MCP environment: ${result.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
+  }
+  const env = result.data;
+  const pilotOffers = z.record(z.string().regex(/^[1-9]\d{0,11}$/), leadgidPilotOffer);
+  try {
+    const data: unknown = JSON.parse(env.LEADGID_MCP_PILOT_OFFERS_JSON);
+    return {
+      token: env.LEADGID_MCP_TOKEN,
+      databaseUrl: env.LEADGID_MCP_DATABASE_URL,
+      pilotOffers: new Map(Object.entries(pilotOffers.parse(data))),
+    };
+  } catch {
+    throw new Error('Invalid MCP environment: LEADGID_MCP_PILOT_OFFERS_JSON');
+  }
+}
+
+export function getOfferPartners(): ReadonlyMap<string, OfferPartner> {
+  const configured = new Map<string, OfferPartner>();
+  const raw = process.env.OFFER_PARTNERS_JSON;
+  if (!raw) return configured;
+
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return configured;
+  }
+
+  const entries = z.record(z.unknown()).safeParse(data);
+  if (entries.success) {
+    for (const [slug, entry] of Object.entries(entries.data)) {
+      const result = offerPartner.safeParse(entry);
+      if (result.success) configured.set(slug, result.data);
+    }
+  }
+  return configured;
+}
+
+const siteOrigin = z.string().url().transform((value, context) => {
+  const url = new URL(value);
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password ||
+    url.href !== `${url.origin}/`) {
+    context.addIssue({ code: 'custom', message: 'Expected an HTTP(S) origin' });
+    return z.NEVER;
+  }
+  return url.origin;
+}).default('http://localhost:3000');
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.string().url().refine((value) => /^postgres(ql)?:/.test(value), 'Expected PostgreSQL URL').optional(),
+  NEXT_PUBLIC_SITE_URL: siteOrigin,
+  NEXT_PUBLIC_METRIKA_ID: z.string().optional(),
+  LLM_API_KEY: z.string().optional(),
+  LLM_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
+  LLM_MODEL: z.string().default('openai/gpt-4o-mini'),
+  LLM_MOCK_MODE: z.enum(['true', 'false']).default('true'),
+  POSTBACK_SECRET: z.string().min(32).optional(),
+}).superRefine((env, context) => {
+  if (env.NODE_ENV === 'production' && !env.POSTBACK_SECRET) {
+    context.addIssue({ code: 'custom', path: ['POSTBACK_SECRET'], message: 'Required in production' });
+  }
+  if (env.LLM_MOCK_MODE === 'false' && !env.LLM_API_KEY) {
+    context.addIssue({ code: 'custom', path: ['LLM_API_KEY'], message: 'Required for live LLM calls' });
+  }
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+export function getSiteOrigin(): string {
+  const { NEXT_PUBLIC_SITE_URL } = process.env;
+  const result = siteOrigin.safeParse(NEXT_PUBLIC_SITE_URL || undefined);
+  if (!result.success) throw new Error('Invalid environment: NEXT_PUBLIC_SITE_URL');
+  return result.data;
+}
+
+export function getSiteContactEmail(): string | null {
+  const { hostname } = new URL(getSiteOrigin());
+  const domain = hostname.replace(/\.$/, '');
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i.test(domain) ||
+      /(?:^|\.)(?:localhost|local|internal|test|invalid|example|example\.(?:com|org|net)|example-bfl\.ru)$/i.test(domain)) return null;
+  return `info@${domain}`;
+}
+
+export function getMetrikaCounterId(): number | null {
+  const { NEXT_PUBLIC_METRIKA_ID } = process.env;
+  const value = metrikaCounterId.safeParse(NEXT_PUBLIC_METRIKA_ID);
+  return value.success ? value.data : null;
+}
+
+export function hasDatabaseUrl(): boolean {
+  return Boolean(process.env.DATABASE_URL);
+}
+
+export function getEnv(): AppEnv {
+  // Empty values in .env.example behave like missing optional settings.
+  const values = Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key, value === '' ? undefined : value]));
+  const result = envSchema.safeParse(values);
+  if (!result.success) {
+    // Do not include input values (URLs and credentials) in diagnostics.
+    throw new Error(`Invalid environment: ${result.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
+  }
+  return result.data;
+}
+
+export function getDatabaseUrl(): string {
+  const url = getEnv().DATABASE_URL;
+  if (!url) throw new Error('Missing environment variable: DATABASE_URL');
+  return url;
+}

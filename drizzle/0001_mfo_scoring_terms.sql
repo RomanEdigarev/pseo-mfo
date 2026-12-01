@@ -1,0 +1,1 @@
+ALTER TABLE "offers" ADD COLUMN "mfo_scoring_terms" jsonb;
