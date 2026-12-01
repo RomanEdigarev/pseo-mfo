@@ -105,7 +105,7 @@ docker compose exec -T db sh -ec 'psql -U "$POSTGRES_USER" -d app_restore -c "SE
 
 ## Постбэк Leadgid
 
-Примените миграции командой `npm run db:migrate`. Для оффера Leadgid добавьте в его запись `OFFER_PARTNERS_JSON` объект `leadgid` с массивом `payoutGoalIds`. Укажите в нём строковые идентификаторы целей, за которые сеть платит. Для МФО с оплатой за выдачу укажите цели первой и повторной выдачи согласно условиям оффера в кабинете. UUID из `sub4` передаётся Leadgid также в `aff_sub`.
+Примените миграции командой `npm run db:migrate`. Для оффера Leadgid добавьте в его запись `OFFER_PARTNERS_JSON` объект `leadgid` с массивом `payoutGoalIds`. Укажите в нём строковые идентификаторы целей, за которые сеть платит. Для МФО с оплатой за выдачу укажите цели, оплачиваемые по условиям оффера в кабинете. UUID перехода передаётся Leadgid в `aff_sub` и `aff_sub4`, сегмент в `aff_sub2`, позиция в `aff_sub3`. Постбэк использует `aff_sub`.
 
 Настройте тестовый постбэк на точный HTTPS-адрес `/api/postback` и сверьте названия макросов с кабинетом. Маршрут принимает `aff_sub` (UUID перехода), `lead_id`, `goal_id`, `status` (`pending`, `approved`, `rejected`), `payout` (рубли с точностью до копейки) и `currency=RUB`. Для GET передайте `POSTBACK_SECRET` полем `secret`. Для POST передайте эти поля JSON-объектом и секрет заголовком `Authorization: Bearer …`. На обратном прокси оставьте отключённым журнал запросов к этому пути, чтобы секрет из GET оставался приватным. [Руководство Leadgid по тестированию постбэков](https://cpa.leadgid.com/articles/leadgid-dashboard-tutorial-loan-affiliates)
 

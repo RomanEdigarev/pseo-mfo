@@ -21,6 +21,7 @@ describe('Leadgid MCP tools', () => {
         return Response.json({ data: {
           legacy_id: 2973, name: 'Пилотный заём', default_erid: 'Ab012Cd345',
           affiliate_status: 'approved', confirmations: { requires_advertiser_approval: true },
+          goals: [{ id: 12478, name: 'Выдача', payout: { model: 'cpa', type: 'fixed', currency: 'RUB', amount: 2185 } }],
           description: '<p>Контекстная реклама разрешена</p> https://partner.invalid/private',
           privateAccount: 'sensitive-fixture',
         } });
@@ -72,6 +73,7 @@ describe('Leadgid MCP tools', () => {
       expect(offer.structuredContent).toMatchObject({
         inMyOffers: true, affiliateStatus: 'approved', requiresAdvertiserApproval: true,
         erid: 'Ab012Cd345', terms: 'Контекстная реклама разрешена',
+        goals: [{ id: '12478', name: 'Выдача', currency: 'rub', payout: '2185.00' }],
       });
       expect(JSON.stringify(offer)).not.toContain('sensitive-fixture');
       expect(JSON.stringify(offer)).not.toContain('partner.invalid');

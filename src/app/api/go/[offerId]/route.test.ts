@@ -20,7 +20,7 @@ function go(id: string, query = '', cookie = ''): Promise<Response> {
 describe('GET /api/go/[offerId]', () => {
   it('waits for the recorded click and returns a non-cacheable 302 with the original tracking labels', async () => {
     recordClick.mockImplementation(async (_, attribution) => trackingUrl(
-      'https://cpa.invalid/out?campaign=14&sub4=old&aff_sub=old#details', clickId, attribution, true,
+      'https://cpa.invalid/out?campaign=14&sub4=old&aff_sub=old&aff_sub4=old#details', clickId, attribution, true,
     ));
 
     const response = await go('17', 'pageSlug=podbor-zaima&calcSegment=mfo_standard&pos=3&sub4=foreign');
@@ -35,7 +35,8 @@ describe('GET /api/go/[offerId]', () => {
     expect(location.origin).toBe('https://cpa.invalid');
     expect(location.hash).toBe('#details');
     expect(Object.fromEntries(location.searchParams)).toEqual({
-      campaign: '14', sub1: 'podbor-zaima', sub2: 'mfo_standard', sub3: '3', sub4: clickId, aff_sub: clickId,
+      campaign: '14', sub1: 'podbor-zaima', sub2: 'mfo_standard', sub3: '3', sub4: clickId,
+      aff_sub: clickId, aff_sub2: 'mfo_standard', aff_sub3: '3', aff_sub4: clickId,
     });
   });
 

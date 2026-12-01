@@ -97,7 +97,13 @@ function projectOffer(row: Record<string, unknown>, fallbackId?: string) {
       const id = safeId(data.goal_id ?? data.id);
       const name = plainText(field(data, ['name', 'goal_name', 'title']));
       if (id === null || name === null) return [];
-      return [{ id, name, currency: safeCode(data.currency), payout: normalAmount(field(data, ['payout', 'cost', 'amount'])) }];
+      const payout = upstreamObject.safeParse(data.payout).data;
+      return [{
+        id,
+        name,
+        currency: safeCode(payout?.currency ?? data.currency),
+        payout: normalAmount(payout ? payout.amount : field(data, ['payout', 'cost', 'amount'])),
+      }];
     }) : [],
     terms: plainText(field(row, ['description', 'offer_description', 'terms']), 4000),
     readyForErir: typeof row.ready_for_erir === 'boolean' ? row.ready_for_erir : null,

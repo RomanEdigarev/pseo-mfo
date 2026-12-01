@@ -30,7 +30,13 @@ export function trackingUrl(affiliateUrl: string, clickId: string, attribution: 
   url.searchParams.set('sub2', attribution.calcSegment);
   url.searchParams.set('sub3', String(attribution.position));
   url.searchParams.set('sub4', clickId);
-  if (leadgid) url.searchParams.set('aff_sub', clickId);
+  if (leadgid) {
+    // Leadgid uses SubID 1 in the existing conversion postback.
+    url.searchParams.set('aff_sub', clickId);
+    url.searchParams.set('aff_sub2', attribution.calcSegment);
+    url.searchParams.set('aff_sub3', String(attribution.position));
+    url.searchParams.set('aff_sub4', clickId);
+  }
   return url;
 }
 
