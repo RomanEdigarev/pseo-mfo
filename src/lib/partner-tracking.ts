@@ -42,12 +42,12 @@ export const rublePayout = z.union([z.string(), z.number().finite().transform(St
   });
 
 export const leadgidPostback = z.object({
-  aff_sub: z.string().uuid().transform((value) => value.toLowerCase()),
+  aff_sub: z.string().trim().toLowerCase().uuid(),
   lead_id: z.string().regex(/^[1-9]\d{0,19}$/),
   goal_id: z.string().regex(/^(?:0|[1-9]\d{0,19})$/),
-  status: z.enum(['pending', 'approved', 'rejected']),
+  status: z.string().trim().toLowerCase().pipe(z.enum(['pending', 'approved', 'rejected'])),
   payout: z.union([rublePayout, z.literal('').transform(() => undefined)]).optional(),
-  currency: z.literal('RUB'),
+  currency: z.string().trim().toUpperCase().pipe(z.literal('RUB')),
 }).transform(({ aff_sub, lead_id, goal_id, status, payout }) => ({
   clickId: aff_sub,
   leadId: lead_id,

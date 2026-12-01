@@ -197,7 +197,7 @@ export function BankruptcyQuiz({ partners, metrikaCounterId, pageSlug = 'bankrot
   if (complete) {
     return (
       <div className="ym-hide-content min-w-0 space-y-5">
-        <BankruptcyResult assessment={complete} partners={partners} heading={heading} pageSlug={pageSlug} />
+        <BankruptcyResult assessment={complete} partners={partners} heading={heading} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={secondaryButton} onClick={() => reopen(steps.length - 1)}>
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0" /> Изменить ответы

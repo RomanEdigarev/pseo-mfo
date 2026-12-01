@@ -17,6 +17,27 @@ describe('MFO pilot attribution', () => {
     expect(response.headers.get('set-cookie')).not.toContain(yclid);
   });
 
+  it('marks the campaign cookie secure when Nginx forwards HTTPS to local HTTP', () => {
+    const response = middleware(new NextRequest(`http://127.0.0.1:3000${landing}?${tags}&yclid=${yclid}`, {
+      headers: { 'x-forwarded-proto': 'https' },
+    }));
+    expect(response.cookies.get(mfoPilotCookie)).toMatchObject({
+      value: mfoPilotCampaign, path: '/api/go', maxAge: 1800, httpOnly: true, secure: true, sameSite: 'lax',
+    });
+  });
+
+  it('uses the first forwarded protocol when the header lists several schemes', () => {
+    const response = middleware(new NextRequest(`http://127.0.0.1:3000${landing}?${tags}&yclid=${yclid}`, {
+      headers: { 'x-forwarded-proto': 'https, http' },
+    }));
+    expect(response.cookies.get(mfoPilotCookie)?.secure).toBe(true);
+  });
+
+  it('leaves the campaign cookie insecure on plain local HTTP', () => {
+    const response = middleware(new NextRequest(`http://localhost:3000${landing}?${tags}&yclid=${yclid}`));
+    expect(response.cookies.get(mfoPilotCookie)?.secure).toBe(false);
+  });
+
   it.each([
     landing,
     `${landing}?${tags}`,

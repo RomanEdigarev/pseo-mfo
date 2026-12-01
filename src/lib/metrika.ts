@@ -1,4 +1,4 @@
-type Goal = 'calc_bfl_complete' | 'calc_mfo_complete' | 'calc_mfo_scoring_complete';
+type Goal = 'calc_bfl_complete' | 'calc_mfo_complete' | 'calc_mfo_scoring_complete' | 'offer_click';
 
 const counterOptions = {
   defer: true,

@@ -251,7 +251,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
       </div>
       {!showPreview && <div className={`${rightColumn} mt-5 lg:mt-0`}>
         {calculation ? (
-          <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} pageSlug={pageSlug} />
+          <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} />
         ) : (
           <aside className="rounded-2xl border border-teal-900/10 bg-[#e8efea] p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Что покажет расчёт</h2>

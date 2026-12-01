@@ -11,10 +11,13 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
   day: '2-digit',
 });
 
-export async function MfoScoringTool({ pageSlug = 'podbor-zaima', preset, showOffers = true }: {
+export async function MfoScoringTool({
+  pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(),
+}: {
   pageSlug?: string;
   preset?: MfoIntentPreset;
   showOffers?: boolean;
+  metrikaCounterId?: number | null;
 }) {
   const available = showOffers ? await loadMfoCatalog() : [];
   const catalog = available && preset ? filterIntentCatalog(available, preset) : available;
@@ -24,10 +27,12 @@ export async function MfoScoringTool({ pageSlug = 'podbor-zaima', preset, showOf
       key={pageSlug}
       catalog={catalog}
       today={moscowDate.format(new Date())}
-      metrikaCounterId={getMetrikaCounterId()}
+      metrikaCounterId={metrikaCounterId}
       pageSlug={pageSlug}
       preset={preset}
-      preview={preset && <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} />}
+      preview={preset && (
+        <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} />
+      )}
     />
   );
 }

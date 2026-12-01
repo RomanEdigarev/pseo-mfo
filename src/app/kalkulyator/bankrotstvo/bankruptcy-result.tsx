@@ -15,8 +15,8 @@ function status(value: boolean | null, yes: string, no: string) {
   return value ? yes : no;
 }
 
-function PartnerSelection({ partners, debt, result, pageSlug }: {
-  partners: PublicOffer[] | null; debt: number; result: QuizResult; pageSlug: string;
+function PartnerSelection({ partners, debt, result, pageSlug, metrikaCounterId }: {
+  partners: PublicOffer[] | null; debt: number; result: QuizResult; pageSlug: string; metrikaCounterId?: number | null;
 }) {
   const categories = new Set<PublicOffer['category']>(result.recommendedOfferCategories);
   const matching = partners?.filter((partner) => categories.has(partner.category) &&
@@ -28,7 +28,7 @@ function PartnerSelection({ partners, debt, result, pageSlug }: {
       {matching?.length ? (
         <div className="mt-4 grid gap-3">
           {matching.map((offer, index) => (
-            <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment={result.calcSegment} position={index + 1} />
+            <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment={result.calcSegment} position={index + 1} metrikaCounterId={metrikaCounterId} />
           ))}
         </div>
       ) : (
@@ -40,8 +40,9 @@ function PartnerSelection({ partners, debt, result, pageSlug }: {
   );
 }
 
-export function BankruptcyResult({ assessment, partners, heading, pageSlug }: {
+export function BankruptcyResult({ assessment, partners, heading, pageSlug, metrikaCounterId }: {
   assessment: CompletedQuiz; partners: PublicOffer[] | null; heading: Ref<HTMLHeadingElement>; pageSlug: string;
+  metrikaCounterId?: number | null;
 }) {
   const { result, totalDebtRub } = assessment;
   const costs = result.estimatedCourtMandatoryCostsRub;
@@ -148,7 +149,7 @@ export function BankruptcyResult({ assessment, partners, heading, pageSlug }: {
         ) : <p className="mt-2 text-sm text-slate-600">По отмеченным ответам дополнительные риски для имущества и долгов не выявлены.</p>}
       </section>
 
-      {totalDebtRub > 0 && <PartnerSelection partners={partners} debt={totalDebtRub} result={result} pageSlug={pageSlug} />}
+      {totalDebtRub > 0 && <PartnerSelection partners={partners} debt={totalDebtRub} result={result} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} />}
     </div>
   );
 }

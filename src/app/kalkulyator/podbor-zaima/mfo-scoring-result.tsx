@@ -11,14 +11,15 @@ const rub = new Intl.NumberFormat('ru-RU', {
 });
 const pct = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
 
-function MatchCard({ match, details, pageSlug, calcSegment, position }: {
+function MatchCard({ match, details, pageSlug, calcSegment, position, metrikaCounterId }: {
   match: RankedMfoMatch; details: PublicMfoOffer; pageSlug: string; calcSegment: string; position: number;
+  metrikaCounterId?: number | null;
 }) {
   const { offer, estimatedApprovalPct, estimatedReturnRub, appliedPskPct, creditLimitWarning, zeroPercentApplied } = match;
   const rate = zeroPercentApplied ? 0 : offer.dailyRatePct;
 
   return (
-    <OfferCard offer={details} pageSlug={pageSlug} calcSegment={calcSegment} position={position} zeroPercentApplied={zeroPercentApplied}>
+    <OfferCard offer={details} pageSlug={pageSlug} calcSegment={calcSegment} position={position} zeroPercentApplied={zeroPercentApplied} metrikaCounterId={metrikaCounterId}>
       <p className="mt-3 text-sm text-slate-700">
         {appliedPskPct !== null && <>ПСК для расчёта {pct.format(appliedPskPct)}% годовых · </>}
         Ставка для расчёта {pct.format(rate)}% в день
@@ -41,12 +42,13 @@ function MatchCard({ match, details, pageSlug, calcSegment, position }: {
   );
 }
 
-export function MfoScoringResultView({ input, result, heading, catalog, pageSlug }: {
+export function MfoScoringResultView({ input, result, heading, catalog, pageSlug, metrikaCounterId }: {
   input: MfoScoringInput;
   result: MfoScoringResult;
   heading: Ref<HTMLHeadingElement>;
   catalog: PublicMfoOffer[] | null;
   pageSlug: string;
+  metrikaCounterId?: number | null;
 }) {
   const { approvalIndexPct, matches, shouldCrossSellBfl } = result;
   const publicOffers = new Map(catalog?.map((offer) => [offer.id, offer]));
@@ -100,7 +102,7 @@ export function MfoScoringResultView({ input, result, heading, catalog, pageSlug
               const details = publicOffers.get(match.offer.id);
               return details && (
                 <li key={match.offer.id}>
-                  <MatchCard match={match} details={details} pageSlug={pageSlug} calcSegment={result.calcSegment} position={index + 1} />
+                  <MatchCard match={match} details={details} pageSlug={pageSlug} calcSegment={result.calcSegment} position={index + 1} metrikaCounterId={metrikaCounterId} />
                 </li>
               );
             })}

@@ -78,6 +78,33 @@ describe('/api/postback', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Approved', 'approved'],
+    ['PENDING', 'pending'],
+    [' Rejected ', 'rejected'],
+  ] as const)('normalizes status %j to %s', async (status, normalized) => {
+    expect((await post({ ...event, status })).status).toBe(200);
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ status: normalized }));
+  });
+
+  it('normalizes lowercase currency and an uppercase click id', async () => {
+    expect((await post({
+      ...event,
+      currency: 'rub',
+      aff_sub: ` ${event.aff_sub.toUpperCase()} `,
+    })).status).toBe(200);
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ clickId: event.aff_sub }));
+  });
+
+  it.each([
+    { status: 'Complete' },
+    { currency: 'eur' },
+    { aff_sub: 'NOT-A-UUID' },
+  ])('rejects invalid values after case normalization %o', async (fields) => {
+    expect((await post({ ...event, ...fields })).status).toBe(400);
+    expect(record).not.toHaveBeenCalled();
+  });
+
   it.each(['pending', 'rejected'])('accepts a %s event without a payout', async (status) => {
     expect((await post({ ...event, status, payout: '' })).status).toBe(200);
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ status, payoutRub: undefined }));

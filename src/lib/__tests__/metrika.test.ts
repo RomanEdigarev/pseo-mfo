@@ -45,6 +45,17 @@ describe('Metrika', () => {
     expect(metrikaPageUrl('/zaimy/na-30-dney')).toBe('https://example.org/zaimy/na-30-dney?yclid=42&utm_source=yandex');
   });
 
+  it('sends offer_click without parameters and skips a missing counter', () => {
+    const ym = vi.fn();
+    vi.stubGlobal('window', { ym });
+
+    expect(sendMetrikaGoal(null, 'offer_click')).toBe(false);
+    expect(ym).not.toHaveBeenCalled();
+    expect(sendMetrikaGoal(12345678, 'offer_click')).toBe(true);
+    expect(ym).toHaveBeenCalledTimes(1);
+    expect(ym).toHaveBeenCalledWith(12345678, 'reachGoal', 'offer_click');
+  });
+
   it('ignores a missing counter and tolerates a failing tag', () => {
     const ym = vi.fn(() => { throw new Error('Tag failed'); });
     vi.stubGlobal('window', { ym });

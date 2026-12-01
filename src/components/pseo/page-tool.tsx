@@ -6,17 +6,25 @@ import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { getMfoIntentPreset } from '@/lib/mfo/intent';
 import type { PublishedPage } from '@/lib/pseo/page-record';
 
-function PresetScoring({ page }: { page: PublishedPage }) {
+function PresetScoring({ page, metrikaCounterId }: { page: PublishedPage; metrikaCounterId: number | null }) {
   const { slug, contentJson, filterRulesJson: rules } = page;
   const example = contentJson.kind === 'mfo_intent' ? contentJson.costExample : undefined;
-  return <MfoScoringTool pageSlug={slug} preset={getMfoIntentPreset(rules, example)} showOffers={rules.categories.includes('mfo')} />;
+  return (
+    <MfoScoringTool
+      pageSlug={slug}
+      preset={getMfoIntentPreset(rules, example)}
+      showOffers={rules.categories.includes('mfo')}
+      metrikaCounterId={metrikaCounterId}
+    />
+  );
 }
 
 export function LoanIntentTools({ page }: { page: PublishedPage }) {
   const { defaultCalculator } = page.filterRulesJson;
+  const metrikaCounterId = getMetrikaCounterId();
   return (
     <>
-      <PresetScoring page={page} />
+      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} />
       {defaultCalculator !== 'mfo_scoring' && (
         <details className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
           <summary className="min-h-11 cursor-pointer py-2 text-xl font-semibold text-teal-900">
@@ -41,6 +49,6 @@ export async function PageTool({ page }: { page: PublishedPage }) {
     case 'mfo_cap':
       return <div className="mt-6"><MfoCalculator metrikaCounterId={metrikaCounterId} /></div>;
     case 'mfo_scoring':
-      return <PresetScoring page={page} />;
+      return <PresetScoring page={page} metrikaCounterId={metrikaCounterId} />;
   }
 }

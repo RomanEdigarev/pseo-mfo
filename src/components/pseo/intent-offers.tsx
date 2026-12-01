@@ -4,10 +4,11 @@ import { getIntentPreview, type MfoIntentPreset } from '@/lib/mfo/intent';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 
-export function IntentOffers({ catalog, preset, pageSlug }: {
+export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId }: {
   catalog: PublicMfoOffer[] | null;
   preset: MfoIntentPreset;
   pageSlug: string;
+  metrikaCounterId?: number | null;
 }) {
   const offers = catalog && getIntentPreview(catalog, preset).slice(0, 3);
 
@@ -28,7 +29,7 @@ export function IntentOffers({ catalog, preset, pageSlug }: {
         <ul className="mt-3 space-y-3">
           {offers.map((offer, index) => (
             <li key={offer.id}>
-              <OfferCard offer={offer} pageSlug={pageSlug} calcSegment="direct" position={index + 1}>
+              <OfferCard offer={offer} pageSlug={pageSlug} calcSegment="direct" position={index + 1} metrikaCounterId={metrikaCounterId}>
                 {preset.zeroPercentOnly && <p className="mt-2 text-sm text-slate-700">Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.</p>}
               </OfferCard>
             </li>

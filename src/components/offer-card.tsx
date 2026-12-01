@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PartnerGoLink } from '@/components/partner-go-link';
 import type { PublicOffer } from '@/lib/offer-publication';
 
 const bankruptcyWarning = 'Банкротство влечет негативные последствия, в том числе ограничения на получение кредита и повторное банкротство в течение пяти лет. Предварительно обратитесь к своему кредитору и в МФЦ.';
@@ -10,12 +11,13 @@ const categoryLabels = {
   credit_card: 'Кредитная карта',
 } satisfies Record<PublicOffer['category'], string>;
 
-export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, children }: {
+export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, children }: {
   offer: PublicOffer;
   pageSlug: string;
   calcSegment: string;
   position: number;
   zeroPercentApplied?: boolean;
+  metrikaCounterId?: number | null;
   children?: ReactNode;
 }) {
   const query = new URLSearchParams({ pageSlug, calcSegment, pos: String(position) });
@@ -49,9 +51,9 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
           </ul>
         )}
         {children}
-        <a href={`/api/go/${offer.id}?${query}`} rel="nofollow sponsored" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-teal-900">
+        <PartnerGoLink href={`/api/go/${offer.id}?${query}`} metrikaCounterId={metrikaCounterId} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-teal-900">
           Перейти к предложению
-        </a>
+        </PartnerGoLink>
       </div>
       {offer.category === 'bfl' ? (
         <p className="flex min-h-16 items-center bg-amber-50 px-4 py-3 text-sm font-medium leading-relaxed text-slate-900">{bankruptcyWarning}</p>
