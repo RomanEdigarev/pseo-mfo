@@ -1,8 +1,9 @@
 import { OfferCard } from '@/components/offer-card';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getIntentPreview, type MfoIntentPreset } from '@/lib/mfo/intent';
+import { getIntentPreview, isPresetZeroPercentEligible, type MfoIntentPreset } from '@/lib/mfo/intent';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
+const maxIntentOffers = 5;
 
 export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId }: {
   catalog: PublicMfoOffer[] | null;
@@ -10,7 +11,7 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId }: {
   pageSlug: string;
   metrikaCounterId?: number | null;
 }) {
-  const offers = catalog && getIntentPreview(catalog, preset).slice(0, 3);
+  const offers = catalog && getIntentPreview(catalog, preset).slice(0, maxIntentOffers);
 
   return (
     <section aria-labelledby="intent-offers-title" className="min-w-0">
@@ -27,13 +28,16 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId }: {
       )}
       {offers && offers.length > 0 && (
         <ul className="mt-3 space-y-3">
-          {offers.map((offer, index) => (
-            <li key={offer.id}>
-              <OfferCard offer={offer} pageSlug={pageSlug} calcSegment="direct" position={index + 1} metrikaCounterId={metrikaCounterId}>
-                {preset.zeroPercentOnly && <p className="mt-2 text-sm text-slate-700">Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.</p>}
-              </OfferCard>
-            </li>
-          ))}
+          {offers.map((offer, index) => {
+            const zeroPercentApplied = isPresetZeroPercentEligible(offer, preset);
+            return (
+              <li key={offer.id}>
+                <OfferCard offer={offer} pageSlug={pageSlug} calcSegment="direct" position={index + 1} zeroPercentApplied={zeroPercentApplied} metrikaCounterId={metrikaCounterId}>
+                  {zeroPercentApplied && <p className="mt-2 text-sm text-slate-700">Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.</p>}
+                </OfferCard>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

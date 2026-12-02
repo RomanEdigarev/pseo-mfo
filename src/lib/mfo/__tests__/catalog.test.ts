@@ -43,10 +43,14 @@ const partner = {
 describe('getPublicMfoOffer', () => {
   it('exposes verified terms without credentials and preserves missing exact PSK', () => {
     const match = getPublicMfoOffer(publicRow, partner);
-    expect(match).toMatchObject({ firstLoanPromotion: terms.firstLoanPromotion, dailyRatePct: 0.8, epcRub: 30 });
+    expect(match).toMatchObject({ firstLoanPromotion: terms.firstLoanPromotion, dailyRatePct: 0.8, epcRub: 30, priorityWeight: 100 });
     expect(match?.standardPskPct).toBeUndefined();
     expect(match).not.toHaveProperty('affiliateUrl');
     expect(match).not.toHaveProperty('mfo');
+  });
+
+  it('keeps an explicit priority weight', () => {
+    expect(getPublicMfoOffer({ ...publicRow, priorityWeight: 150 }, partner)?.priorityWeight).toBe(150);
   });
 
   it('keeps a standard offer when the promotional terms are outside the product bounds', () => {

@@ -41,10 +41,17 @@ export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntent
   );
 }
 
+export function isPresetZeroPercentEligible(offer: PublicMfoOffer, preset: MfoIntentPreset): boolean {
+  const promo = offer.firstLoanPromotion;
+  if (!promo || promo.pskPct !== 0 || promo.minAmountRub > promo.maxAmountRub || promo.minTermDays > promo.maxTermDays) return false;
+  return preset.amountRub >= promo.minAmountRub && preset.amountRub <= promo.maxAmountRub &&
+    preset.termDays >= promo.minTermDays && preset.termDays <= promo.maxTermDays;
+}
+
 export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset) {
   return catalog.filter((offer) => {
     const terms = preset.zeroPercentOnly ? offer.firstLoanPromotion : offer;
     return terms && preset.amountRub >= terms.minAmountRub && preset.amountRub <= terms.maxAmountRub &&
       preset.termDays >= terms.minTermDays && preset.termDays <= terms.maxTermDays;
-  }).sort((a, b) => b.epcRub - a.epcRub || a.id - b.id);
+  }).sort((a, b) => b.priorityWeight - a.priorityWeight || b.epcRub - a.epcRub || a.id - b.id);
 }

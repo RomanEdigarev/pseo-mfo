@@ -36,16 +36,17 @@ const catalogRow = z.object({
   approvalRatePct: z.number().min(0).max(100),
   payoutMethods: z.array(z.enum(['card_mir', 'card_visa_mc', 'sbp', 'yoomoney', 'bank_account'])).nonempty(),
   epcRub: z.string().regex(/^\d+(\.\d+)?$/).transform(Number).pipe(z.number().finite()),
+  priorityWeight: z.number().int().default(100),
   mfoScoringTerms,
 });
 
-export type PublicMfoOffer = PreparedMfoOffer & CreditOffer & { category: 'mfo' };
+export type PublicMfoOffer = PreparedMfoOffer & CreditOffer & { category: 'mfo'; priorityWeight: number };
 
 export function getPublicMfoOffer(row: unknown, partner: OfferPartner | undefined): PublicMfoOffer | null {
   const parsed = catalogRow.safeParse(row);
   if (!parsed.success) return null;
 
-  const { mfoScoringTerms: terms, ...scoring } = parsed.data;
+  const { mfoScoringTerms: terms, priorityWeight, ...scoring } = parsed.data;
   const publication = getOfferForPublication(row, partner, terms.officialTermsUrl);
   if (publication?.offer.category !== 'mfo' || scoring.minTermDays > scoring.maxTermDays || scoring.ageMin > scoring.ageMax) return null;
 
@@ -57,5 +58,5 @@ export function getPublicMfoOffer(row: unknown, partner: OfferPartner | undefine
     promo.minTermDays <= promo.maxTermDays && promo.maxTermDays <= scoring.maxTermDays
     ? promo : undefined;
   const prepared = prepareMfoOffer({ ...offer, ...scoring, affiliateUrl, standardPskPct: terms.standardPskPct, firstLoanPromotion });
-  return prepared ? { ...prepared, ...offer, category: 'mfo' } : null;
+  return prepared ? { ...prepared, ...offer, category: 'mfo', priorityWeight } : null;
 }

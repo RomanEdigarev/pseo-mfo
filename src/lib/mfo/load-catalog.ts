@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { offers } from '../../db/schema';
 import { getOfferPartners, hasDatabaseUrl } from '../env';
 import { getPublicMfoOffer, type PublicMfoOffer } from './catalog';
@@ -12,7 +12,7 @@ export async function loadMfoCatalog(): Promise<PublicMfoOffer[] | null> {
     const { db } = await import('../../db');
     const rows = await db.select().from(offers)
       .where(and(eq(offers.category, 'mfo'), eq(offers.isActive, true)))
-      .orderBy(offers.id);
+      .orderBy(desc(offers.priorityWeight), desc(offers.epcRub), offers.id);
 
     return rows.flatMap((row) => {
       const offer = getPublicMfoOffer(row, partners.get(row.slug));
