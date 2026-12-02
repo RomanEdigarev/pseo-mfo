@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LeadgidPilotOffer } from '../../src/lib/env';
 import { networkConversionSchema } from './client';
-import { reconcilePilot, type LocalPilot } from './pilot';
+import { reconcilePilot, summarizeConversions, type LocalPilot } from './pilot';
 
 const paidClick = '9d285c8b-a07f-4904-a5e5-b9648b1430f4';
 const organicClick = 'a4d285c8-a07f-4904-a5e5-b9648b1430f4';
@@ -59,6 +59,12 @@ describe('Leadgid pilot reconciliation', () => {
     });
   });
 
+  it('recognizes an unpaid invoice status from the financial API', async () => {
+    const local = { clickIds: new Set([paidClick]), conversions: [] };
+    expect(await reconcilePilot(local, [row()], offer, async () => ({ id: '15', status: 'not_paid' })))
+      .toMatchObject({ paidRub: '0.00', confirmedRub: '2.10', unverifiedPaymentRub: '0.00' });
+  });
+
   it('flags uncovered network rows, unsupported currency and unmapped paid goals', async () => {
     const local = { clickIds: new Set([paidClick]), conversions: [] };
     const invoice = vi.fn();
@@ -76,5 +82,29 @@ describe('Leadgid pilot reconciliation', () => {
   it('rejects conflicting duplicates instead of counting both payouts', async () => {
     const local = { clickIds: new Set([paidClick]), conversions: [] };
     await expect(reconcilePilot(local, [row(), row({ payout: '2.11' })], offer, vi.fn())).rejects.toThrow('противоречивые');
+  });
+});
+
+describe('Leadgid conversion summary', () => {
+  it('deduplicates conversions without mixing currencies, goals or pending amounts', () => {
+    const result = summarizeConversions([
+      row(), row(),
+      row({ conversion_id: '2', payout: '0.09' }),
+      row({ conversion_id: '3', currency: 'USD' }),
+      row({ conversion_id: '4', goal_id: 3501, status: 'pending' }),
+      row({ conversion_id: '5', goal_id: 3501, payout: null }),
+    ]);
+    expect(result.conversionCount).toBe(5);
+    expect(result.groups).toEqual([
+      { goalId: '3498', status: 'approved', currency: 'RUB', count: 2, confirmedPayout: '2.19', missingPayoutCount: 0 },
+      { goalId: '3498', status: 'approved', currency: 'USD', count: 1, confirmedPayout: '2.10', missingPayoutCount: 0 },
+      { goalId: '3501', status: 'pending', currency: 'RUB', count: 1, confirmedPayout: null, missingPayoutCount: 0 },
+      { goalId: '3501', status: 'approved', currency: 'RUB', count: 1, confirmedPayout: null, missingPayoutCount: 1 },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(paidClick);
+  });
+
+  it('rejects conflicting duplicates instead of counting both payouts', () => {
+    expect(() => summarizeConversions([row(), row({ payout: '2.11' })])).toThrow('противоречивые');
   });
 });

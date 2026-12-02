@@ -5,7 +5,7 @@ import { LeadgidClient } from './client';
 import { createLeadgidMcp } from './server';
 
 async function main() {
-  const { token, databaseUrl, pilotOffers } = getLeadgidMcpEnv();
+  const { token, markingPlatformId, databaseUrl, pilotOffers } = getLeadgidMcpEnv();
   const database = databaseUrl ? new Pool({
     connectionString: databaseUrl,
     options: '-c default_transaction_read_only=on -c statement_timeout=6000',
@@ -14,7 +14,7 @@ async function main() {
     allowExitOnIdle: true,
   }) : undefined;
   database?.on('error', () => console.error('Leadgid MCP: отключилось соединение с PostgreSQL.'));
-  const server = createLeadgidMcp({ api: new LeadgidClient(token), database, pilotOffers });
+  const server = createLeadgidMcp({ api: new LeadgidClient(token), database, pilotOffers, markingPlatformId });
   server.server.onclose = () => {
     void database?.end().catch(() => console.error('Leadgid MCP: ошибка при закрытии PostgreSQL.'));
   };

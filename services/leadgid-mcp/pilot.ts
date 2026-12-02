@@ -65,6 +65,41 @@ function rubles(value: bigint): string {
   return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`;
 }
 
+export function summarizeConversions(rows: NetworkConversion[]) {
+  const seen = new Map<string, NetworkConversion>();
+  const groups = new Map<string, {
+    goalId: string; status: string; currency: string | null; count: number; known: bigint; missing: number;
+  }>();
+  for (const row of rows) {
+    const { conversion_id, goal_id: goalId, status, currency, payout } = row;
+    const key = `${conversion_id}/${goalId}`;
+    const prior = seen.get(key);
+    if (prior) {
+      if (prior.status !== status || (prior.currency ?? null) !== (currency ?? null) || prior.payout !== payout) {
+        throw new LeadgidError('Leadgid вернул противоречивые записи одной конверсии. Повторите запрос.');
+      }
+      continue;
+    }
+    seen.set(key, row);
+    const groupKey = `${goalId}/${status}/${currency ?? ''}`;
+    const group = groups.get(groupKey) ?? { goalId, status, currency: currency ?? null, count: 0, known: 0n, missing: 0 };
+    group.count += 1;
+    if (status === 'approved') {
+      if (currency && payout !== null) group.known += kopecks(payout);
+      else group.missing += 1;
+    }
+    groups.set(groupKey, group);
+  }
+  return {
+    conversionCount: seen.size,
+    groups: [...groups.values()].map(({ known, missing, ...group }) => ({
+      ...group,
+      confirmedPayout: group.status === 'approved' && missing === 0 ? rubles(known) : null,
+      missingPayoutCount: missing,
+    })),
+  };
+}
+
 function groupByClickGoal<T extends { clickId: string }>(rows: readonly T[], goal: (row: T) => string) {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
@@ -128,7 +163,7 @@ function compareConversions(local: LocalConversion[], network: PilotConversion[]
   return { differences, matchedByClickAndGoal };
 }
 
-const unpaidStatuses = new Set(['unpaid', 'pending', 'new', 'created', 'cancelled', 'canceled', 'rejected']);
+const unpaidStatuses = new Set(['unpaid', 'not_paid', 'pending', 'new', 'created', 'cancelled', 'canceled', 'rejected']);
 
 export async function reconcilePilot(
   local: LocalPilot, rows: NetworkConversion[], offer: LeadgidPilotOffer, invoice: (id: string) => Promise<InvoiceState>,

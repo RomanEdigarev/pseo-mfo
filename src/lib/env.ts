@@ -34,6 +34,7 @@ export type LeadgidPilotOffer = z.output<typeof leadgidPilotOffer>;
 
 const leadgidMcpEnvSchema = z.object({
   LEADGID_MCP_TOKEN: z.string().trim().regex(/^[A-Za-z0-9._-]+$/),
+  LEADGID_MCP_MARKING_PLATFORM_ID: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().safe()).optional(),
   LEADGID_MCP_DATABASE_URL: z.string().url().refine((value) => /^postgres(ql)?:/.test(value)).optional(),
   LEADGID_MCP_PILOT_OFFERS_JSON: z.string().default('{}'),
 });
@@ -41,6 +42,7 @@ const leadgidMcpEnvSchema = z.object({
 export function getLeadgidMcpEnv() {
   const result = leadgidMcpEnvSchema.safeParse({
     LEADGID_MCP_TOKEN: process.env.LEADGID_MCP_TOKEN,
+    LEADGID_MCP_MARKING_PLATFORM_ID: process.env.LEADGID_MCP_MARKING_PLATFORM_ID || undefined,
     LEADGID_MCP_DATABASE_URL: process.env.LEADGID_MCP_DATABASE_URL || undefined,
     LEADGID_MCP_PILOT_OFFERS_JSON: process.env.LEADGID_MCP_PILOT_OFFERS_JSON || undefined,
   });
@@ -53,6 +55,7 @@ export function getLeadgidMcpEnv() {
     const data: unknown = JSON.parse(env.LEADGID_MCP_PILOT_OFFERS_JSON);
     return {
       token: env.LEADGID_MCP_TOKEN,
+      markingPlatformId: env.LEADGID_MCP_MARKING_PLATFORM_ID,
       databaseUrl: env.LEADGID_MCP_DATABASE_URL,
       pilotOffers: new Map(Object.entries(pilotOffers.parse(data))),
     };

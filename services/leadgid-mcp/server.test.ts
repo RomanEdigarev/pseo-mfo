@@ -9,7 +9,7 @@ import { createLeadgidMcp } from './server';
 const fakeToken = 'fixture-token';
 
 describe('Leadgid MCP tools', () => {
-  it('serves the four read-only tools, searches offers and checks account access', async () => {
+  it('discovers the tools, searches offers and checks account access', async () => {
     const fetchLeadgid: typeof fetch = vi.fn(async (input, init) => {
       const url = new URL(String(input));
       expect(url.origin).toBe('https://api.leadgid.com');
@@ -64,8 +64,14 @@ describe('Leadgid MCP tools', () => {
     await client.connect(clientTransport);
     try {
       const { tools } = await client.listTools();
-      expect(tools.map((tool) => tool.name).sort()).toEqual(['get_offer', 'list_notifications', 'reconcile_pilot', 'search_offers']);
-      expect(tools.every(({ annotations }) => annotations?.readOnlyHint === true)).toBe(true);
+      expect(tools.map((tool) => tool.name).sort()).toEqual([
+        'generate_referral_link', 'get_conversion_summary', 'get_invoice_breakdown', 'get_invoice_status',
+        'get_offer', 'get_offer_metrics', 'get_offer_redirects', 'get_payout_overview', 'get_top_offers',
+        'get_traffic_stats', 'list_invoices', 'list_notifications', 'list_tracking_domains',
+        'lookup_offers', 'reconcile_pilot', 'search_offers',
+      ]);
+      expect(tools.filter(({ annotations }) => annotations?.readOnlyHint === false).map(({ name }) => name))
+        .toEqual(['generate_referral_link']);
 
       const search = await client.callTool({ name: 'search_offers', arguments: { filters: { countries: [1] } } });
       expect(search.structuredContent).toMatchObject({ offers: [{ id: '2973', name: 'Пилотный заём' }], leadgidTotal: 3 });
@@ -95,6 +101,139 @@ describe('Leadgid MCP tools', () => {
       await client.close();
       await server.close();
     }
+  });
+
+  it('uses the cabinet offer ID and returns a marked HTTPS link only for that platform', async () => {
+    const fetchLeadgid: typeof fetch = vi.fn(async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/offers/2973')) {
+        return Response.json({ data: {
+          id: 18, legacy_id: 2973, name: 'Онлайн-заём', status: 'active', ready_for_erir: true,
+          default_erid: 'Ab012Cd345',
+        } });
+      }
+      expect(path).toBe('/offers/v1/affiliates/offers/2973/ref-url');
+      expect(init?.method).toBe('POST');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        tracking_domain: 'go.leadgid.ru',
+        marking_link: true,
+        marking_platform: 12,
+        marking_creative: 14,
+        subid1: 'organic',
+      });
+      return Response.json({ data: { link: 'https://go.leadgid.ru/aff_c?offer_id=2973&p=12&erid=Sp456Xy789' } });
+    });
+    const server = createLeadgidMcp({ api: new LeadgidClient(fakeToken, fetchLeadgid), pilotOffers: new Map() });
+    const client = new Client({ name: 'leadgid-mcp-tests', version: '0.1.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    try {
+      const result = await client.callTool({
+        name: 'generate_referral_link', arguments: { offerId: '2973', platformId: 12, creativeId: 14, subIds: ['organic'] },
+      });
+      expect(result.structuredContent).toMatchObject({ offerId: '2973', erid: 'Sp456Xy789', matchesDefaultErid: false });
+      const missingPlatform = await client.callTool({ name: 'generate_referral_link', arguments: { offerId: '2973' } });
+      expect(missingPlatform.isError).toBe(true);
+      expect(fetchLeadgid).toHaveBeenCalledTimes(2);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it.each([
+    'https://go.leadgid.ru/aff_c?offer_id=2973&p=12',
+    'https://go.leadgid.ru/aff_c?offer_id=2973&p=12&p=99&erid=Ab012Cd345',
+    'https://go.leadgid.ru/aff_c?offer_id=18&p=12&erid=Ab012Cd345',
+    'https://other-tracker.invalid/aff_c?offer_id=2973&p=12&erid=Ab012Cd345',
+  ])('rejects an unverified link from Leadgid', async (link) => {
+    const api = new LeadgidClient(fakeToken, async (url) => Response.json({
+      data: String(url).endsWith('/ref-url') ? { link }
+        : { legacy_id: 2973, name: 'Онлайн-заём', status: 'active', ready_for_erir: true },
+    }));
+    await expect(api.generateReferralLink({ offerId: '2973', platformId: 12, trackingDomain: 'go.leadgid.ru' }))
+      .rejects.toThrow('не вернул HTTPS-ссылку с ERID');
+  });
+
+  it('paginates the network offer list without skipping offers filtered by the firewall', async () => {
+    const api = new LeadgidClient(fakeToken, async (input) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get('limit')).toBe('5');
+      expect(url.searchParams.get('offset')).toBe('2');
+      expect(url.searchParams.get('department[]')).toBe('1');
+      return Response.json({ data: [
+        { legacy_id: 10, name: blockedBrandExamples[0] },
+        { legacy_id: 11, name: 'Предложение номер один' },
+        { legacy_id: 12, name: 'Следующее предложение' },
+      ] });
+    });
+    const result = await api.searchOffers({ limit: 2, offset: 2, filters: { departments: [1] } });
+    expect(result).toMatchObject({ offset: 2, nextOffset: 4, offers: [{ id: '11' }] });
+  });
+
+  it('projects day and hour metrics without returning other provider fields', async () => {
+    const api = new LeadgidClient(fakeToken, async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/metrics-hourly')) {
+        expect(url.searchParams.get('date')).toBe('2026-12-01');
+        return Response.json({ data: { '2026-12-01': [{ hour: 1, approval_time: '22', extra: 'server-only value' }] } });
+      }
+      if (url.pathname.endsWith('/metrics-daily/days')) {
+        expect(url.searchParams.get('days')).toBe('5');
+        return Response.json({ data: { '2026-12-01': { cr: 12, epc: '45.12' } } });
+      }
+      return Response.json({ data: { legacy_id: 2973, name: 'Онлайн-заём' } });
+    });
+    const days = await api.getOfferMetrics('2973', { kind: 'days', days: 5 });
+    expect(days.dates).toMatchObject([{ date: '2026-12-01', crPct: 12, epc: 45.12 }]);
+    const hours = await api.getOfferMetrics('2973', { kind: 'hourly', date: '2026-12-01' });
+    expect(hours.dates).toMatchObject([{ date: '2026-12-01', hours: [{ hour: 1, approvalTimeSeconds: 22 }] }]);
+    expect(JSON.stringify(hours)).not.toContain('server-only value');
+  });
+
+  it('strips undesired fields and distinguishes currencies in traffic reports', async () => {
+    const api = new LeadgidClient(fakeToken, async (input, init) => {
+      expect(new URL(String(input)).pathname).toBe('/stats/v1/affiliates/stats');
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        columns: ['dm_offer_id', 'mt_payout_approved', 'dm_offer_currency'],
+        filters: [
+          { column: 'dm_lead_date', operator: 'between', values: ['2026-12-01', '2026-12-02'] },
+          { column: 'dm_offer_id', operator: 'in', values: [2973] },
+          { column: 'dm_erir_platform_id', operator: 'eq', values: [12] },
+        ],
+      });
+      expect(new Headers(init?.headers).get('conversions-source-type')).toBe('conversion-click');
+      return Response.json({ data: {
+        report: [
+          { dm_offer_id: 2973, dm_offer_currency: 'RUB', mt_payout_approved: '1456.50', dm_aff_sub1: 'private' },
+          { dm_offer_id: 19, dm_offer_name: blockedBrandExamples[0], dm_offer_currency: 'RUB', mt_payout_approved: '23' },
+        ],
+        summary: { mt_payout_approved: 1479.5 },
+      } });
+    });
+    const report = await api.getStats({
+      from: '2026-12-01', to: '2026-12-02', dimensions: ['dm_offer_id'], metrics: ['mt_payout_approved'],
+      offerIds: ['2973'], platformId: 12, conversionSource: 'conversion-click', limit: 25,
+    });
+    expect(report.rows).toEqual([{ dm_offer_id: 2973, dm_offer_currency: 'RUB', mt_payout_approved: '1456.50' }]);
+    expect(report.rowCount).toBe(2);
+    expect(report.summary).toMatchObject([{ mt_payout_approved: null }]);
+  });
+
+  it('projects invoice summaries and omits partner names from the breakdown', async () => {
+    const api = new LeadgidClient(fakeToken, async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/affiliates')) {
+        return Response.json({ data: [{ affiliate_id: 17, affiliate_name: 'Private identity', leads_num: 2, payout: 42.25 }] });
+      }
+      return Response.json({ data: [{ id: 71, status: 'paid', currency: 'RUB', total_amount: '42.25' }] });
+    });
+    const page = await api.listInvoices({ limit: 10, offset: 0 });
+    expect(page.invoices).toMatchObject([{ id: '71', status: 'paid', totalAmount: '42.25', currency: 'RUB' }]);
+    const result = await api.invoiceBreakdown({ id: '71', by: 'affiliates', limit: 25 });
+    expect(result.rows).toEqual([{ affiliateId: '17', leadCount: 2, payout: '42.25' }]);
+    expect(JSON.stringify(result)).not.toContain('Private identity');
   });
 
   it('paginates conversions over the documented report endpoint', async () => {
