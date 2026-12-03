@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown } from 'lucide-react';
+import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
 import { getExpensiveCreditThreshold, scorePreparedMfoOffers, type MfoScoringInput, type MfoScoringResult } from '@/lib/finance/mfo-scoring';
-import { moneyInputPattern } from '@/lib/form-values';
+import { moneyInputPattern, rubInput } from '@/lib/form-values';
 import { sendMetrikaGoal } from '@/lib/metrika';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { defaultMfoScoringParams, payoutLabels, type MfoIntentPreset } from '@/lib/mfo/intent';
@@ -14,6 +15,8 @@ import { MfoScoringResultView } from './mfo-scoring-result';
 const control = 'ym-disable-keys mt-1.5 min-h-12 w-full min-w-0 rounded-xl border border-slate-400 bg-white px-3 text-base text-slate-900';
 const moneyField = { inputMode: 'decimal', pattern: moneyInputPattern, maxLength: 24 } as const;
 const countField = { type: 'number', inputMode: 'numeric', min: 0, step: 1 } as const;
+const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const assessmentLink = 'inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline underline-offset-2';
 const filters = [
   { id: 'zeroPercent', label: '0%' },
   { id: 'sbp', label: 'СБП' },
@@ -36,27 +39,31 @@ function Field({ name, id = name, label, hint, ...props }: InputHTMLAttributes<H
 
 type Calculation = { input: MfoScoringInput; result: MfoScoringResult };
 
-export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, preview }: {
+export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, preview, compactOnMobile = false }: {
   catalog: PublicMfoOffer[] | null;
   today: string;
   metrikaCounterId: number | null;
   pageSlug?: string;
   preset?: MfoIntentPreset;
   preview?: ReactNode;
+  compactOnMobile?: boolean;
 }) {
+  const { amountRub, termDays } = preset ?? defaultMfoScoringParams;
   const [ready, setReady] = useState(false);
+  const [summaryAmount, setSummaryAmount] = useState<number | null>(amountRub);
+  const [summaryTerm, setSummaryTerm] = useState<number | null>(termDays);
   const [applicationDate, setApplicationDate] = useState(today);
   const [zeroPercent, setZeroPercent] = useState(Boolean(preset?.zeroPercentOnly));
   const [error, setError] = useState('');
   const [hasCompleted, setHasCompleted] = useState(false);
   const [calculation, setCalculation] = useState<Calculation | null>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
+  const parametersDisclosure = useRef<HTMLDetailsElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const focusResult = useRef(false);
   const goalSent = useRef(false);
   const expensiveThreshold = getExpensiveCreditThreshold(applicationDate || today);
   const promoOffers = catalog?.filter((offer) => offer.firstLoanPromotion) ?? [];
-  const { amountRub, termDays } = preset ?? defaultMfoScoringParams;
   const fixedFilters = {
     zeroPercent: Boolean(preset?.zeroPercentOnly),
     sbp: preset?.payoutMethod === 'sbp',
@@ -122,13 +129,21 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
   }
 
   function reset() {
+    setSummaryAmount(amountRub);
+    setSummaryTerm(termDays);
     setApplicationDate(today);
     setZeroPercent(Boolean(preset?.zeroPercentOnly));
     setCalculation(null);
     setHasCompleted(false);
     setError('');
     goalSent.current = false;
-    formHeading.current?.focus();
+    const summary = parametersDisclosure.current?.querySelector('summary');
+    if (summary?.offsetWidth) summary.focus();
+    else formHeading.current?.focus();
+  }
+
+  function showParameterFields() {
+    if (parametersDisclosure.current) parametersDisclosure.current.open = true;
   }
 
   return (
@@ -137,35 +152,60 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
       onChange={(event) => calculate(event, false)}
       onReset={reset}
       autoComplete="off" aria-labelledby="scoring-form-title"
-      className="ym-hide-content ym-disable-submit mt-6 grid items-start lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8"
+      className={`ym-hide-content ym-disable-submit mt-6 grid items-start lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 ${compactOnMobile ? 'max-md:mt-3' : ''}`}
     >
-      <div className={`min-w-0 rounded-t-2xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-start-1 lg:row-start-1 ${showPreview ? 'rounded-b-2xl lg:rounded-b-none lg:border-b-0' : 'border-b-0'}`}>
-        <h2 id="scoring-form-title" ref={formHeading} tabIndex={-1} className="text-xl font-semibold sm:text-2xl">Параметры займа</h2>
-        <noscript><p className="mt-3 text-sm text-slate-700">Включите JavaScript, чтобы выполнить расчёт в браузере.</p></noscript>
-        <fieldset disabled={!ready} className="mt-4 min-w-0 space-y-5">
-          <div className="grid min-w-0 grid-cols-2 gap-3">
-            <Field name="amountRub" label="Сумма займа, ₽" defaultValue={amountRub} required {...moneyField} />
-            <Field id={preset ? 'scoring-term-days' : undefined} name="termDays" label="Срок, дней" defaultValue={termDays} required {...countField} min={1} max={365} />
+      <div className={`min-w-0 rounded-t-2xl border border-slate-200 bg-white lg:col-start-1 lg:row-start-1 ${showPreview ? 'rounded-b-2xl lg:rounded-b-none lg:border-b-0' : 'border-b-0'} ${compactOnMobile ? 'group/parameters px-3 py-1.5 md:p-6' : 'p-4 sm:p-6'}`}>
+        <h2 id="scoring-form-title" ref={formHeading} tabIndex={-1} className={`text-xl font-semibold sm:text-2xl ${compactOnMobile ? 'max-md:sr-only' : ''}`}>Параметры займа</h2>
+        {compactOnMobile && (
+          <details ref={parametersDisclosure} className="group/disclosure md:hidden">
+            <summary aria-controls="scoring-loan-parameters" className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <span>{summaryAmount === null ? '— ₽' : rub.format(summaryAmount)} · {summaryTerm ?? '—'} дн.</span>
+              <span className="flex shrink-0 items-center gap-1 text-teal-800">
+                <span className="group-open/disclosure:hidden">Изменить</span>
+                <span className="hidden group-open/disclosure:inline">Свернуть</span>
+                <ChevronDown aria-hidden="true" className="size-4 group-open/disclosure:rotate-180" />
+              </span>
+            </summary>
+            <ScoringPrivacyNote className="pb-2" />
+          </details>
+        )}
+        <noscript><p className={`mt-3 text-sm text-slate-700 ${compactOnMobile ? 'max-md:hidden max-md:group-has-[>details[open]]/parameters:block' : ''}`}>Включите JavaScript, чтобы выполнить расчёт в браузере.</p></noscript>
+        <fieldset disabled={!ready} className={`mt-4 min-w-0 space-y-5 ${compactOnMobile ? 'max-md:mt-0 max-md:space-y-0' : ''}`}>
+          <div id={compactOnMobile ? 'scoring-loan-parameters' : undefined} className={`grid min-w-0 grid-cols-2 gap-3 ${compactOnMobile ? 'max-md:hidden max-md:pb-2 max-md:pt-1 max-md:group-has-[>details[open]]/parameters:grid' : ''}`}>
+            <Field name="amountRub" label="Сумма займа, ₽" defaultValue={amountRub} required {...moneyField}
+              onInvalid={compactOnMobile ? showParameterFields : undefined}
+              onChange={compactOnMobile ? (event) => {
+                const amount = rubInput.safeParse(event.target.value);
+                setSummaryAmount(amount.success ? amount.data : null);
+              } : undefined}
+            />
+            <Field id={preset ? 'scoring-term-days' : undefined} name="termDays" label="Срок, дней" defaultValue={termDays} required {...countField} min={1} max={365}
+              onInvalid={compactOnMobile ? showParameterFields : undefined}
+              onChange={compactOnMobile ? (event) => {
+                const term = event.target.valueAsNumber;
+                setSummaryTerm(Number.isFinite(term) ? term : null);
+              } : undefined}
+            />
           </div>
 
-          <fieldset className="min-w-0 border-t border-slate-200">
-            <legend className="pr-3 font-semibold">Желаемые условия</legend>
-            <div className="mt-3 flex flex-wrap gap-2">
+          <fieldset className={`min-w-0 border-t border-slate-200 ${compactOnMobile ? 'max-md:border-t-0' : ''}`}>
+            <legend className={`pr-3 font-semibold ${compactOnMobile ? 'max-md:sr-only' : ''}`}>Желаемые условия</legend>
+            <div className={`mt-3 flex flex-wrap gap-2 ${compactOnMobile ? 'max-md:-mx-1 max-md:mt-0 max-md:flex-nowrap max-md:overflow-x-auto max-md:p-1' : ''}`}>
               {filters.filter(({ id }) => id !== 'sbp' || !preset?.payoutMethod || fixedFilters.sbp).map(({ id, label }) => (
-                <label key={id} className="relative cursor-pointer">
+                <label key={id} className={`relative cursor-pointer ${compactOnMobile ? 'max-md:shrink-0 max-md:whitespace-nowrap' : ''}`}>
                   <input
                     type="checkbox" name={id} className="ym-disable-keys peer sr-only"
                     defaultChecked={fixedFilters[id]} disabled={fixedFilters[id]}
                     onChange={id === 'zeroPercent' ? (event) => setZeroPercent(event.target.checked) : undefined}
                   />
-                  <span className="inline-flex min-h-11 items-center rounded-full border border-slate-400 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 peer-checked:border-teal-800 peer-checked:bg-teal-50 peer-checked:text-teal-900 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-700 peer-checked:[&>svg]:block">
+                  <span className={`inline-flex min-h-11 items-center rounded-full border border-slate-400 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 peer-checked:border-teal-800 peer-checked:bg-teal-50 peer-checked:text-teal-900 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-700 peer-checked:[&>svg]:block ${compactOnMobile ? 'max-md:min-h-9 max-md:px-3 max-md:py-1' : ''}`}>
                     <Check aria-hidden="true" className="mr-1 hidden size-4 shrink-0" />{label}
                   </span>
                 </label>
               ))}
             </div>
             {Boolean(showPresetLabels) && preset && (
-              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-700">
+              <ul className={`mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-700 ${compactOnMobile ? 'max-md:hidden max-md:group-has-[>details[open]]/parameters:flex' : ''}`}>
                 {preset.payoutMethod && preset.payoutMethod !== 'sbp' && <li>{payoutLabels[preset.payoutMethod]}</li>}
                 {preset.roundTheClockOnly && <li>Круглосуточное оформление</li>}
                 {preset.badCreditOk && <li>Рассматривают заявки со сложной кредитной историей</li>}
@@ -179,9 +219,10 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
       </div>
 
       {showPreview && (
-        <div className={`${rightColumn} my-4 lg:my-0`}>
-          <a href="#scoring-personal-data" className="mb-2 inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline underline-offset-2 lg:hidden">Перейти к данным для оценки</a>
+        <div className={`${rightColumn} my-4 lg:my-0 ${compactOnMobile ? 'max-md:my-3' : ''}`}>
+          <a href="#scoring-personal-data" className={`${assessmentLink} mb-2 lg:hidden ${compactOnMobile ? 'max-md:hidden' : ''}`}>Перейти к данным для оценки</a>
           {preview}
+          {compactOnMobile && <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>}
         </div>
       )}
 

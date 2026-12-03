@@ -45,13 +45,14 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
   return facts;
 }
 
-export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, children }: {
+export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, children }: {
   offer: OfferCardOffer;
   pageSlug: string;
   calcSegment: string;
   position: number;
   zeroPercentApplied?: boolean;
   metrikaCounterId?: number | null;
+  compactOnMobile?: boolean;
   children?: ReactNode;
 }) {
   const query = new URLSearchParams({ pageSlug, calcSegment, pos: String(position) });
@@ -67,22 +68,22 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
 
   return (
     <article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white [overflow-wrap:anywhere]">
-      <p className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs leading-relaxed text-slate-500">
+      <p className={`border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs leading-relaxed text-slate-500 ${compactOnMobile ? 'max-md:px-3 max-md:py-1.5' : ''}`}>
         Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}
       </p>
-      <div className="p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div className={compactOnMobile ? 'p-3 md:p-5' : 'p-4 sm:p-5'}>
+        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${compactOnMobile ? 'max-md:gap-2' : ''}`}>
           <div className="min-w-0 sm:col-start-1 sm:row-start-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <h4 className="text-xl font-bold text-slate-900">{offer.title}</h4>
+            <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${compactOnMobile ? 'max-md:gap-x-2 max-md:gap-y-1' : ''}`}>
+              <h4 className={`text-xl font-bold text-slate-900 ${compactOnMobile ? 'max-md:text-lg max-md:leading-tight' : ''}`}>{offer.title}</h4>
               {badges.length > 0 && (
                 <ul className="flex min-w-0 flex-wrap gap-1.5">
                   {badges.map((badge) => (
                     <li
                       key={badge.label}
-                      className={badge.tone === 'teal'
+                      className={`${badge.tone === 'teal'
                         ? 'rounded-lg bg-teal-50 px-2 py-1 text-sm font-medium text-teal-950'
-                        : 'rounded-lg bg-slate-100 px-2 py-1 text-sm font-medium text-slate-600'}
+                        : 'rounded-lg bg-slate-100 px-2 py-1 text-sm font-medium text-slate-600'} ${compactOnMobile ? 'max-md:py-0.5 max-md:text-xs' : ''}`}
                     >
                       {badge.label}
                     </li>
@@ -91,7 +92,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               )}
             </div>
             {facts.length > 0 && (
-              <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+              <dl className={`mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 ${compactOnMobile ? 'max-md:mt-2 max-md:gap-x-3 max-md:gap-y-1 max-md:p-2' : ''}`}>
                 {facts.map((fact) => (
                   <div key={fact.label} className="min-w-0">
                     <dt className="text-xs text-slate-500">{fact.label}</dt>

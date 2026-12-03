@@ -12,12 +12,13 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
 });
 
 export async function MfoScoringTool({
-  pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(),
+  pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(), compactOnMobile,
 }: {
   pageSlug?: string;
   preset?: MfoIntentPreset;
   showOffers?: boolean;
   metrikaCounterId?: number | null;
+  compactOnMobile?: boolean;
 }) {
   const available = showOffers ? await loadMfoCatalog() : [];
   const catalog = available && preset ? filterIntentCatalog(available, preset) : available;
@@ -30,8 +31,9 @@ export async function MfoScoringTool({
       metrikaCounterId={metrikaCounterId}
       pageSlug={pageSlug}
       preset={preset}
+      compactOnMobile={compactOnMobile}
       preview={preset && (
-        <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} />
+        <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} compactOnMobile={compactOnMobile} />
       )}
     />
   );

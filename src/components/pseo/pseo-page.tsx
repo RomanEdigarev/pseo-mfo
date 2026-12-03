@@ -1,5 +1,5 @@
-import { LockKeyhole } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
 import type { CostExample, PublishedPage } from '@/lib/pseo/page-record';
 import { LoanIntentTools, PageTool } from './page-tool';
@@ -107,15 +107,12 @@ export function PseoPage({ page, loanIntent = false, relatedLinks }: {
   const scoring = loanIntent || filterRulesJson.defaultCalculator === 'mfo_scoring';
 
   return (
-    <main id="main" className="page-container py-7 sm:py-10">
+    <main id="main" data-loan-intent={loanIntent || undefined} className={`page-container ${loanIntent ? 'pb-7 pt-3 sm:pb-10 md:pt-10' : 'py-7 sm:py-10'}`}>
       <SchemaPage title={title} description={description} faq={content.faq} />
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">{h1}</h1>
+        <h1 className={`font-semibold tracking-tight ${loanIntent ? 'text-xl leading-tight md:text-5xl' : 'text-3xl sm:text-5xl'}`}>{h1}</h1>
         {!scoring && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
-        <p className="mt-3 flex items-start gap-2 text-sm font-medium text-teal-900">
-          <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Ответы остаются в браузере. Имя и телефон не нужны.
-        </p>
+        <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />
       </header>
       {loanIntent ? <LoanIntentTools page={page} /> : <PageTool page={page} />}
       <div className="mt-10 max-w-3xl space-y-8">

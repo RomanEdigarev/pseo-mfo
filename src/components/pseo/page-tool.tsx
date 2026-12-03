@@ -6,7 +6,11 @@ import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { getMfoIntentPreset } from '@/lib/mfo/intent';
 import type { PublishedPage } from '@/lib/pseo/page-record';
 
-function PresetScoring({ page, metrikaCounterId }: { page: PublishedPage; metrikaCounterId: number | null }) {
+function PresetScoring({ page, metrikaCounterId, compactOnMobile }: {
+  page: PublishedPage;
+  metrikaCounterId: number | null;
+  compactOnMobile?: boolean;
+}) {
   const { slug, contentJson, filterRulesJson: rules } = page;
   const example = contentJson.kind === 'mfo_intent' ? contentJson.costExample : undefined;
   return (
@@ -15,6 +19,7 @@ function PresetScoring({ page, metrikaCounterId }: { page: PublishedPage; metrik
       preset={getMfoIntentPreset(rules, example)}
       showOffers={rules.categories.includes('mfo')}
       metrikaCounterId={metrikaCounterId}
+      compactOnMobile={compactOnMobile}
     />
   );
 }
@@ -24,7 +29,7 @@ export function LoanIntentTools({ page }: { page: PublishedPage }) {
   const metrikaCounterId = getMetrikaCounterId();
   return (
     <>
-      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} />
+      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} compactOnMobile />
       {defaultCalculator !== 'mfo_scoring' && (
         <details className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
           <summary className="min-h-11 cursor-pointer py-2 text-xl font-semibold text-teal-900">

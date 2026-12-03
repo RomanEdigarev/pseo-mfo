@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body>
         {metrikaCounterId !== null && <MetrikaCounter counterId={metrikaCounterId} />}
         <a href="#main" className="skip-link">Перейти к содержимому</a>
-        <header className="border-b border-slate-200">
+        <header className="site-header border-b border-slate-200">
           <div className="page-container flex flex-wrap items-center justify-between gap-4 py-5">
             <Link href="/" aria-label="Опора — главная" className="inline-flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900">
               <Scale aria-hidden="true" className="h-7 w-7 text-teal-800" />

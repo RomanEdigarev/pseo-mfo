@@ -18,6 +18,10 @@
     @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
   }
 
+  .site-header:has(~ [data-loan-intent]) > .page-container {
+    @apply max-md:gap-2 max-md:py-2;
+  }
+
   .skip-link {
     @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4;
   }
