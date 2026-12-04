@@ -1,3 +1,4 @@
+import { BflCityLinks } from '@/components/pseo/bfl-city-links';
 import { PseoPage } from '@/components/pseo/pseo-page';
 import { getPseoMetadata, loadPublishedPage } from '@/lib/pseo/load-page';
 
@@ -8,6 +9,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function CityBankruptcyPage({ params }: Props) {
-  const page = await loadPublishedPage('bfl_city', (await params).city);
-  return <PseoPage page={page} />;
+  const { city } = await params;
+  const page = await loadPublishedPage('bfl_city', city);
+  return <PseoPage page={page} relatedLinks={<BflCityLinks slug={city} page={page} />} />;
 }

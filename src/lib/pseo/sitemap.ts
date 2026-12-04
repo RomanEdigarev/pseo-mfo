@@ -1,6 +1,6 @@
 import { getSiteOrigin } from '@/lib/env';
 import { listPublishedPages } from './load-page';
-import { calculatorPaths, pseoPath, sitePaths } from './urls';
+import { calculatorPaths, clusterPaths, pseoPath, sitePaths } from './urls';
 
 const sitemaps = [
   { cluster: 'site', path: '/sitemap-site.xml' },
@@ -15,6 +15,7 @@ async function getPaths(cluster: SitemapCluster) {
   if (cluster === 'site') return Object.values(sitePaths);
   const published = await listPublishedPages(cluster);
   const paths = new Set<string>(cluster === 'calculator' ? Object.values(calculatorPaths) : []);
+  if (cluster === 'bfl_city' || cluster === 'mfo_intent') paths.add(clusterPaths[cluster]);
   for (const { slug } of published) paths.add(pseoPath(cluster, slug));
   return [...paths].sort();
 }

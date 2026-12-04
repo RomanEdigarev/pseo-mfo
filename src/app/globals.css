@@ -22,6 +22,14 @@
     @apply max-md:gap-2 max-md:py-2;
   }
 
+  .site-header:has(~ [data-loan-intent]) .site-navigation {
+    @apply max-md:gap-x-2;
+  }
+
+  .site-header:has(~ [data-loan-intent]) .site-navigation-about {
+    @apply max-md:hidden;
+  }
+
   body:has([data-mobile-offer-sticky]) > footer {
     @apply max-md:pb-[calc(6.5rem+env(safe-area-inset-bottom))];
   }

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Scale } from 'lucide-react';
 import { MetrikaCounter } from '@/components/metrika-counter';
 import { getMetrikaCounterId } from '@/lib/env';
-import { sitePaths } from '@/lib/pseo/urls';
+import { clusterPaths, sitePaths } from '@/lib/pseo/urls';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -31,9 +31,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               <Scale aria-hidden="true" className="h-7 w-7 text-teal-800" />
               опора<span className="text-teal-700">.</span>
             </Link>
-            <nav aria-label="Основная навигация" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-slate-600">
+            <nav aria-label="Основная навигация" className="site-navigation flex flex-wrap gap-x-3 gap-y-2 text-sm font-medium text-slate-600 sm:gap-x-5">
               <Link href="/#tools" className="hover:text-teal-800">Инструменты</Link>
-              <Link href={sitePaths.about} className="hover:text-teal-800">О сервисе</Link>
+              <Link href={clusterPaths.mfo_intent} className="hover:text-teal-800">Займы</Link>
+              <Link href={clusterPaths.bfl_city} className="hover:text-teal-800">Банкротство</Link>
+              <Link href={sitePaths.about} className="site-navigation-about hover:text-teal-800">О сервисе</Link>
             </nav>
           </div>
         </header>
@@ -41,6 +43,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <footer className="mt-16 border-t border-slate-200 py-8 text-sm leading-relaxed text-slate-600">
           <div className="page-container grid gap-4 sm:grid-cols-[1fr_2fr]">
             <nav aria-label="Информация о сервисе" className="flex flex-wrap gap-x-5 gap-y-2 font-medium text-teal-800">
+              <Link href={clusterPaths.mfo_intent} className="hover:underline">Займы</Link>
+              <Link href={clusterPaths.bfl_city} className="hover:underline">Банкротство по городам</Link>
               <Link href={sitePaths.about} className="hover:underline">Дисклеймер</Link>
               <Link href={sitePaths.privacy} className="hover:underline">Политика конфиденциальности</Link>
               <Link href={sitePaths.contacts} className="hover:underline">Контакты</Link>

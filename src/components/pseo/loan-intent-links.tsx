@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getRelatedIntents } from '@/lib/mfo/related-intents';
 import { listPublishedPages } from '@/lib/pseo/load-page';
 import type { PublishedPage } from '@/lib/pseo/page-record';
-import { calculatorPaths, pseoPath } from '@/lib/pseo/urls';
+import { calculatorPaths, clusterPaths, pseoPath } from '@/lib/pseo/urls';
 
 const links = 'inline-flex min-h-11 items-center py-2 font-medium text-teal-800 underline underline-offset-4 hover:text-teal-950';
 
@@ -14,6 +14,7 @@ export async function LoanIntentLinks({ page, slug }: { page: PublishedPage; slu
   ];
   return (
     <nav aria-label="Связанные страницы" className="mt-10 max-w-3xl space-y-6 border-t border-slate-200 pt-6">
+      <Link href={clusterPaths.mfo_intent} className={links}>Все подборки займов</Link>
       {groups.filter(({ items }) => items.length > 0).map(({ title, items }) => (
         <section key={title}>
           <h2 className="text-xl font-semibold">{title}</h2>
