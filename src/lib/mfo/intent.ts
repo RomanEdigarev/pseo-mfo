@@ -1,10 +1,8 @@
 import type { CostExample, PageFilters } from '../pseo/page-record';
+import type { MfoLoanTerms } from '../finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from './catalog';
 
-export type MfoIntentPreset = {
-  amountRub: number;
-  termDays: number;
-} & Pick<PageFilters,
+export type MfoIntentPreset = MfoLoanTerms & Pick<PageFilters,
   'minAmountRub' | 'maxAmountRub' | 'zeroPercentOnly' | 'badCreditOk' |
   'roundTheClockOnly' | 'noPhoneCallsOnly' | 'payoutMethod'>;
 
@@ -41,11 +39,11 @@ export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntent
   );
 }
 
-export function isPresetZeroPercentEligible(offer: PublicMfoOffer, preset: MfoIntentPreset): boolean {
+export function isPresetZeroPercentEligible(offer: PublicMfoOffer, terms: MfoLoanTerms): boolean {
   const promo = offer.firstLoanPromotion;
   if (!promo || promo.pskPct !== 0 || promo.minAmountRub > promo.maxAmountRub || promo.minTermDays > promo.maxTermDays) return false;
-  return preset.amountRub >= promo.minAmountRub && preset.amountRub <= promo.maxAmountRub &&
-    preset.termDays >= promo.minTermDays && preset.termDays <= promo.maxTermDays;
+  return terms.amountRub >= promo.minAmountRub && terms.amountRub <= promo.maxAmountRub &&
+    terms.termDays >= promo.minTermDays && terms.termDays <= promo.maxTermDays;
 }
 
 export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset) {

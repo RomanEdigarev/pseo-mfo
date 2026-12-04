@@ -1,4 +1,3 @@
-import { IntentOffers } from '@/components/pseo/intent-offers';
 import { getMetrikaCounterId } from '@/lib/env';
 import { filterIntentCatalog, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
@@ -32,9 +31,6 @@ export async function MfoScoringTool({
       pageSlug={pageSlug}
       preset={preset}
       compactOnMobile={compactOnMobile}
-      preview={preset && (
-        <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} compactOnMobile={compactOnMobile} />
-      )}
     />
   );
 }

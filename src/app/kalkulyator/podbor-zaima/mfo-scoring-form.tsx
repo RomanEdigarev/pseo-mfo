@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { ArrowRight, Check, ChevronDown } from 'lucide-react';
+import { IntentOffers } from '@/components/pseo/intent-offers';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
 import { getExpensiveCreditThreshold, scorePreparedMfoOffers, type MfoScoringInput, type MfoScoringResult } from '@/lib/finance/mfo-scoring';
@@ -39,13 +40,12 @@ function Field({ name, id = name, label, hint, ...props }: InputHTMLAttributes<H
 
 type Calculation = { input: MfoScoringInput; result: MfoScoringResult };
 
-export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, preview, compactOnMobile = false }: {
+export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false }: {
   catalog: PublicMfoOffer[] | null;
   today: string;
   metrikaCounterId: number | null;
   pageSlug?: string;
   preset?: MfoIntentPreset;
-  preview?: ReactNode;
   compactOnMobile?: boolean;
 }) {
   const { amountRub, termDays } = preset ?? defaultMfoScoringParams;
@@ -69,7 +69,9 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
     sbp: preset?.payoutMethod === 'sbp',
     noCalls: Boolean(preset?.noPhoneCallsOnly),
   };
-  const showPreview = Boolean(preview && !calculation);
+  const showPreview = Boolean(preset && !calculation);
+  const selectedTerms = summaryAmount === null || summaryTerm === null
+    ? null : { amountRub: summaryAmount, termDays: summaryTerm };
   const rightColumn = 'min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1';
   const showPresetLabels = preset && (preset.payoutMethod && preset.payoutMethod !== 'sbp' ||
     preset.roundTheClockOnly || preset.badCreditOk || preset.minAmountRub || preset.maxAmountRub);
@@ -183,7 +185,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
               onInvalid={compactOnMobile ? showParameterFields : undefined}
               onChange={compactOnMobile ? (event) => {
                 const term = event.target.valueAsNumber;
-                setSummaryTerm(Number.isFinite(term) ? term : null);
+                setSummaryTerm(Number.isSafeInteger(term) ? term : null);
               } : undefined}
             />
           </div>
@@ -218,10 +220,12 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
         </fieldset>
       </div>
 
-      {showPreview && (
+      {preset && showPreview && (
         <div className={`${rightColumn} my-4 lg:my-0 ${compactOnMobile ? 'max-md:my-3' : ''}`}>
           <a href="#scoring-personal-data" className={`${assessmentLink} mb-2 lg:hidden ${compactOnMobile ? 'max-md:hidden' : ''}`}>Перейти к данным для оценки</a>
-          {preview}
+          <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId}
+            compactOnMobile={compactOnMobile} loanTerms={compactOnMobile ? selectedTerms : undefined}
+          />
           {compactOnMobile && <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>}
         </div>
       )}
@@ -292,7 +296,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
       </div>
       {!showPreview && <div className={`${rightColumn} mt-5 lg:mt-0`}>
         {calculation ? (
-          <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} />
+          <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} showRepaymentEstimate={compactOnMobile} />
         ) : (
           <aside className="rounded-2xl border border-teal-900/10 bg-[#e8efea] p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Что покажет расчёт</h2>

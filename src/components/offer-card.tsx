@@ -45,7 +45,7 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
   return facts;
 }
 
-export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, children }: {
+export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, children }: {
   offer: OfferCardOffer;
   pageSlug: string;
   calcSegment: string;
@@ -53,6 +53,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   zeroPercentApplied?: boolean;
   metrikaCounterId?: number | null;
   compactOnMobile?: boolean;
+  repaymentEstimate?: ReactNode;
   children?: ReactNode;
 }) {
   const query = new URLSearchParams({ pageSlug, calcSegment, pos: String(position) });
@@ -72,7 +73,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
         Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}
       </p>
       <div className={compactOnMobile ? 'p-3 md:p-5' : 'p-4 sm:p-5'}>
-        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${compactOnMobile ? 'max-md:gap-2' : ''}`}>
+        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${compactOnMobile ? 'max-md:gap-2' : ''} ${repaymentEstimate ? 'max-md:gap-y-1' : ''}`}>
           <div className="min-w-0 sm:col-start-1 sm:row-start-1">
             <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${compactOnMobile ? 'max-md:gap-x-2 max-md:gap-y-1' : ''}`}>
               <h4 className={`text-xl font-bold text-slate-900 ${compactOnMobile ? 'max-md:text-lg max-md:leading-tight' : ''}`}>{offer.title}</h4>
@@ -103,7 +104,8 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
             )}
             {children}
           </div>
-          <div className="min-w-0 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:w-auto sm:max-w-full sm:self-center sm:justify-self-end">
+          <div className={`min-w-0 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:max-w-full sm:self-center sm:justify-self-end ${repaymentEstimate ? 'sm:w-56' : 'sm:w-auto'}`}>
+            {repaymentEstimate}
             <PartnerGoLink
               href={`/api/go/${offer.id}?${query}`}
               metrikaCounterId={metrikaCounterId}

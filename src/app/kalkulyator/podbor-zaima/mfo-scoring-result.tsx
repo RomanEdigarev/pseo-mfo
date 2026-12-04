@@ -1,8 +1,10 @@
 import type { Ref } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Scale } from 'lucide-react';
+import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
 import { OfferCard } from '@/components/offer-card';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
+import { estimateMfoOfferRepayment, type MfoLoanTerms } from '@/lib/finance/mfo-offer-repayment';
 import type { MfoScoringInput, MfoScoringResult, RankedMfoMatch } from '@/lib/finance/mfo-scoring';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 
@@ -11,15 +13,19 @@ const rub = new Intl.NumberFormat('ru-RU', {
 });
 const pct = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
 
-function MatchCard({ match, details, pageSlug, calcSegment, position, metrikaCounterId }: {
+function MatchCard({ match, details, pageSlug, calcSegment, position, metrikaCounterId, loanTerms }: {
   match: RankedMfoMatch; details: PublicMfoOffer; pageSlug: string; calcSegment: string; position: number;
   metrikaCounterId?: number | null;
+  loanTerms?: MfoLoanTerms;
 }) {
   const { offer, estimatedApprovalPct, estimatedReturnRub, appliedPskPct, creditLimitWarning, zeroPercentApplied } = match;
   const rate = zeroPercentApplied ? 0 : offer.dailyRatePct;
+  const repayment = loanTerms && estimateMfoOfferRepayment(details, loanTerms);
 
   return (
-    <OfferCard offer={details} pageSlug={pageSlug} calcSegment={calcSegment} position={position} zeroPercentApplied={zeroPercentApplied} metrikaCounterId={metrikaCounterId}>
+    <OfferCard offer={details} pageSlug={pageSlug} calcSegment={calcSegment} position={position} zeroPercentApplied={zeroPercentApplied} metrikaCounterId={metrikaCounterId}
+      repaymentEstimate={repayment && <MfoRepaymentEstimate estimate={repayment} zeroPercent={zeroPercentApplied} />}
+    >
       <p className="mt-3 text-sm text-slate-700">
         {appliedPskPct !== null && <>ПСК для расчёта {pct.format(appliedPskPct)}% годовых · </>}
         Ставка для расчёта {pct.format(rate)}% в день
@@ -27,28 +33,31 @@ function MatchCard({ match, details, pageSlug, calcSegment, position, metrikaCou
       </p>
       {details.acceptsBadCredit && <p className="mt-1 text-sm text-slate-700">Рассматривает заявки со сложной кредитной историей</p>}
       {details.noPhoneCalls && <p className="mt-1 text-sm text-slate-700">Без звонков оператора</p>}
-      <dl className="mt-3 grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+      <dl className={`mt-3 grid min-w-0 gap-3 rounded-xl bg-slate-50 p-3 ${repayment ? '' : 'grid-cols-2'}`}>
         <div className="min-w-0">
           <dt className="text-sm text-slate-700">Оценка шансов</dt>
           <dd className="mt-1 text-lg font-semibold tabular-nums">{estimatedApprovalPct}%</dd>
         </div>
-        <div className="min-w-0">
-          <dt className="text-sm text-slate-700">К возврату в срок</dt>
-          <dd className="mt-1 text-lg font-semibold tabular-nums">{rub.format(estimatedReturnRub)}</dd>
-        </div>
+        {!repayment && (
+          <div className="min-w-0">
+            <dt className="text-sm text-slate-700">К возврату в срок</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums">{rub.format(estimatedReturnRub)}</dd>
+          </div>
+        )}
       </dl>
       {creditLimitWarning && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{creditLimitWarning}</p>}
     </OfferCard>
   );
 }
 
-export function MfoScoringResultView({ input, result, heading, catalog, pageSlug, metrikaCounterId }: {
+export function MfoScoringResultView({ input, result, heading, catalog, pageSlug, metrikaCounterId, showRepaymentEstimate }: {
   input: MfoScoringInput;
   result: MfoScoringResult;
   heading: Ref<HTMLHeadingElement>;
   catalog: PublicMfoOffer[] | null;
   pageSlug: string;
   metrikaCounterId?: number | null;
+  showRepaymentEstimate?: boolean;
 }) {
   const { approvalIndexPct, matches, shouldCrossSellBfl } = result;
   const publicOffers = new Map(catalog?.map((offer) => [offer.id, offer]));
@@ -102,7 +111,7 @@ export function MfoScoringResultView({ input, result, heading, catalog, pageSlug
               const details = publicOffers.get(match.offer.id);
               return details && (
                 <li key={match.offer.id}>
-                  <MatchCard match={match} details={details} pageSlug={pageSlug} calcSegment={result.calcSegment} position={index + 1} metrikaCounterId={metrikaCounterId} />
+                  <MatchCard match={match} details={details} pageSlug={pageSlug} calcSegment={result.calcSegment} position={index + 1} metrikaCounterId={metrikaCounterId} loanTerms={showRepaymentEstimate ? input : undefined} />
                 </li>
               );
             })}
