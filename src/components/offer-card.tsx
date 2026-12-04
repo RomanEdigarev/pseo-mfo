@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { Check, LoaderCircle } from 'lucide-react';
 import { PartnerGoLink } from '@/components/partner-go-link';
+import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { PublicOffer } from '@/lib/offer-publication';
+import { partnerGoHref } from '@/lib/partner-tracking';
 
 const bankruptcyWarning = 'Банкротство влечет негативные последствия, в том числе ограничения на получение кредита и повторное банкротство в течение пяти лет. Предварительно обратитесь к своему кредитору и в МФЦ.';
 
@@ -45,7 +48,7 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
   return facts;
 }
 
-export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, children }: {
+export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, application, updating, showTermsMatch, listScore, adMarkingInFooter, children }: {
   offer: OfferCardOffer;
   pageSlug: string;
   calcSegment: string;
@@ -54,9 +57,14 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   metrikaCounterId?: number | null;
   compactOnMobile?: boolean;
   repaymentEstimate?: ReactNode;
+  updating?: boolean;
+  showTermsMatch?: boolean;
+  listScore?: number;
+  adMarkingInFooter?: boolean;
+  application?: { label?: string; onActivate: () => void };
   children?: ReactNode;
 }) {
-  const query = new URLSearchParams({ pageSlug, calcSegment, pos: String(position) });
+  const Article = application ? PartnerOfferArticle : 'article';
   const badges: Array<{ label: string; tone: 'teal' | 'slate' }> = [];
   if (offer.category !== 'mfo') badges.push({ label: categoryLabels[offer.category], tone: 'slate' });
   if (offer.category === 'mfo' && zeroPercentApplied) badges.push({ label: '0% первый заём', tone: 'teal' });
@@ -66,17 +74,33 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   const psk = offer.pskText.replace(/^(?:ПСК|полная стоимость кредита \(займа\))\s*[·:–-]?\s*/i, '');
   const bflPsk = offer.pskText.replace(/^ПСК\s*[·:–-]?\s*/i, '');
   const rate = offer.rateText.replace(/^ставка\s+/i, '');
+  const heading = <h4 className={`min-w-0 text-xl font-bold text-slate-900 ${compactOnMobile ? 'max-md:text-lg max-md:leading-tight' : ''}`}>{offer.title}</h4>;
+  const showFooterMarking = adMarkingInFooter && offer.category === 'mfo';
+  const adMarking = <>Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}</>;
+  const loanPricing = <>
+    <p>{`Полная стоимость кредита (займа) ${psk}`.replace(/(\S)\s+(годовых)$/u, '$1\u00A0$2')}</p>
+    <p>Ставка {rate}</p>
+  </>;
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white [overflow-wrap:anywhere]">
-      <p className={`border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs leading-relaxed text-slate-500 ${compactOnMobile ? 'max-md:px-3 max-md:py-1.5' : ''}`}>
-        Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}
-      </p>
-      <div className={compactOnMobile ? 'p-3 md:p-5' : 'p-4 sm:p-5'}>
+    <Article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white [overflow-wrap:anywhere]">
+      {!showFooterMarking && (
+        <p className={`border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs leading-relaxed text-slate-500 ${compactOnMobile ? 'max-md:px-3 max-md:py-1.5' : ''}`}>
+          {adMarking}
+        </p>
+      )}
+      <div data-offer-click-area={Boolean(application) || undefined} className={`${compactOnMobile ? 'p-3 md:p-5' : 'p-4 sm:p-5'} ${application ? 'cursor-pointer' : ''}`}>
         <div className={`grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${compactOnMobile ? 'max-md:gap-2' : ''} ${repaymentEstimate ? 'max-md:gap-y-1' : ''}`}>
           <div className="min-w-0 sm:col-start-1 sm:row-start-1">
             <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${compactOnMobile ? 'max-md:gap-x-2 max-md:gap-y-1' : ''}`}>
-              <h4 className={`text-xl font-bold text-slate-900 ${compactOnMobile ? 'max-md:text-lg max-md:leading-tight' : ''}`}>{offer.title}</h4>
+              {listScore === undefined ? heading : (
+                <div className="flex min-w-0 items-center gap-1.5">
+                  {heading}
+                  <span data-offer-list-score={listScore} title="Условный балл в подборке" className="shrink-0 whitespace-nowrap rounded bg-teal-50 px-1 text-xs font-semibold leading-4 text-teal-950">
+                    Рейтинг {listScore}%
+                  </span>
+                </div>
+              )}
               {badges.length > 0 && (
                 <ul className="flex min-w-0 flex-wrap gap-1.5">
                   {badges.map((badge) => (
@@ -96,7 +120,15 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               <dl className={`mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 ${compactOnMobile ? 'max-md:mt-2 max-md:gap-x-3 max-md:gap-y-1 max-md:p-2' : ''}`}>
                 {facts.map((fact) => (
                   <div key={fact.label} className="min-w-0">
-                    <dt className="text-xs text-slate-500">{fact.label}</dt>
+                    <dt className="text-xs text-slate-500">
+                      {fact.label}
+                      {showTermsMatch && (fact.label === 'Сумма' || fact.label === 'Срок') && (
+                        <span data-offer-term-match className="ml-1 inline-flex rounded bg-teal-100 px-0.5 align-middle text-teal-900" title="В пределах условий оффера">
+                          <Check aria-hidden="true" className="size-3" />
+                          <span className="sr-only">в пределах условий оффера</span>
+                        </span>
+                      )}
+                    </dt>
                     <dd className="mt-0.5 text-sm font-semibold text-slate-900">{fact.value}</dd>
                   </div>
                 ))}
@@ -104,46 +136,63 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
             )}
             {children}
           </div>
-          <div className={`min-w-0 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:max-w-full sm:self-center sm:justify-self-end ${repaymentEstimate ? 'sm:w-56' : 'sm:w-auto'}`}>
+          <div className={`min-w-0 sm:col-start-2 sm:row-start-1 sm:max-w-full sm:self-center sm:justify-self-end ${showFooterMarking ? '' : 'sm:row-span-2'} ${repaymentEstimate ? 'sm:w-56' : 'sm:w-auto'}`}>
             {repaymentEstimate}
             <PartnerGoLink
-              href={`/api/go/${offer.id}?${query}`}
+              href={partnerGoHref(offer.id, pageSlug, calcSegment, position)}
               metrikaCounterId={metrikaCounterId}
-              className="flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 px-5 py-3 text-center text-base font-semibold text-white shadow-sm transition hover:bg-teal-900 sm:w-auto sm:min-w-56"
+              newTab={Boolean(application)}
+              onActivate={application?.onActivate}
+              className={`relative flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 py-3 text-center font-semibold text-white shadow-sm transition hover:bg-teal-900 sm:w-auto sm:min-w-56 ${application ? 'px-3 text-sm leading-tight' : 'px-5 text-base'}`}
             >
-              {offer.category === 'mfo' ? 'Подать заявку онлайн →' : 'Перейти к предложению →'}
+              <span className={updating ? 'invisible' : undefined}>
+                {application?.label ?? (offer.category === 'mfo' ? 'Подать заявку онлайн →' : 'Перейти к предложению →')}
+              </span>
+              {updating && (
+                <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center gap-2">
+                  <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" />
+                  Пересчитываем…
+                </span>
+              )}
             </PartnerGoLink>
             {offer.category === 'mfo' && offer.isRoundTheClock && (
               <p className="mt-2 text-center text-xs font-normal text-slate-500">Онлайн-оформление 24/7</p>
             )}
           </div>
-          <div className={offer.category === 'bfl'
-            ? 'min-w-0 space-y-1 text-sm font-normal text-slate-600 sm:col-start-1 sm:row-start-2'
-            : 'min-w-0 space-y-0.5 text-xs font-normal leading-relaxed text-slate-500 sm:col-start-1 sm:row-start-2'}>
-            {offer.category === 'bfl' ? (
-              <>
-                <p>ПСК · {bflPsk}</p>
-                <p>Стоимость услуг · {offer.rateText}</p>
-              </>
-            ) : (
-              <>
-                <p>{`Полная стоимость кредита (займа) ${psk}`.replace(/(\S)\s+(годовых)$/u, '$1\u00A0$2')}</p>
-                <p>Ставка {rate}</p>
-              </>
-            )}
-          </div>
+          {!showFooterMarking && (
+            <div className={offer.category === 'bfl'
+              ? 'min-w-0 space-y-1 text-sm font-normal text-slate-600 sm:col-start-1 sm:row-start-2'
+              : 'min-w-0 space-y-0.5 text-xs font-normal leading-relaxed text-slate-500 sm:col-start-1 sm:row-start-2'}>
+              {offer.category === 'bfl' ? (
+                <>
+                  <p>ПСК · {bflPsk}</p>
+                  <p>Стоимость услуг · {offer.rateText}</p>
+                </>
+              ) : loanPricing}
+            </div>
+          )}
         </div>
       </div>
       {offer.category === 'bfl' ? (
         <p className="flex min-h-16 items-center bg-amber-50 px-4 py-3 text-sm font-medium leading-relaxed text-slate-900">{bankruptcyWarning}</p>
       ) : (
-        <div className="border-t border-slate-200 bg-slate-50 text-sm leading-relaxed text-slate-700">
-          <a href={offer.officialTermsUrl} rel="nofollow sponsored" className="flex min-h-14 items-center border-b border-slate-200 px-4 py-3 font-medium text-teal-800 underline underline-offset-2">
+        <footer className={showFooterMarking
+          ? 'mx-3 mb-2 rounded-lg bg-slate-50/70 py-1 text-xs leading-[15px] text-slate-700'
+          : 'border-t border-slate-200 bg-slate-50 text-sm leading-relaxed text-slate-700'}>
+          <a href={offer.officialTermsUrl} rel="nofollow sponsored" className={showFooterMarking
+            ? 'flex min-h-[30px] items-center px-2 font-medium underline decoration-slate-400 underline-offset-2 hover:text-teal-800'
+            : 'flex min-h-14 items-center border-b border-slate-200 px-4 py-3 font-medium text-teal-800 underline underline-offset-2'}>
             Изучите все условия кредита (займа)
           </a>
-          <p className="flex min-h-14 items-center px-4 py-3">Оценивайте свои финансовые возможности и риски</p>
-        </div>
+          <p className={showFooterMarking ? 'flex min-h-8 items-center px-2 py-0.5' : 'flex min-h-14 items-center px-4 py-3'}>Оценивайте свои финансовые возможности и риски</p>
+          {showFooterMarking && (
+            <>
+              <div className="px-2 pb-0.5 text-slate-600">{loanPricing}</div>
+              <p className="px-2 text-[11px] leading-[14px] text-slate-600">{adMarking}</p>
+            </>
+          )}
+        </footer>
       )}
-    </article>
+    </Article>
   );
 }

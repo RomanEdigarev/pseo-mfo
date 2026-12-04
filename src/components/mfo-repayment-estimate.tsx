@@ -10,7 +10,7 @@ export function MfoRepaymentEstimate({ estimate, zeroPercent }: {
   zeroPercent: boolean;
 }) {
   return (
-    <div className="mb-1 rounded-lg bg-slate-50 px-2 py-0.5 text-xs leading-[14px] text-slate-600">
+    <div className={`mb-1 rounded-lg bg-slate-50 text-xs leading-[14px] text-slate-600 ${estimate && !zeroPercent ? 'px-3 py-1.5' : 'px-2 py-0.5'}`}>
       {estimate ? (
         <>
           <p className="text-sm font-semibold leading-4 text-slate-900">
@@ -18,7 +18,7 @@ export function MfoRepaymentEstimate({ estimate, zeroPercent }: {
               ? `К возврату: ${rub.format(estimate.amountRub)} · переплата 0\u00a0₽*`
               : `К возврату за ${estimate.termDays} дн.: до ${rub.format(estimate.totalReturnRub)}`}
           </p>
-          <p>
+          <p className={zeroPercent ? undefined : 'text-[0.6875rem] leading-[0.875rem]'}>
             {zeroPercent
               ? `*Для новых клиентов при возврате в срок. Без акции — до ${rub.format(estimate.totalReturnRub)} (+${rub.format(estimate.overpaymentRub)}).`
               : `Ориентировочно при ставке до ${pct.format(estimate.dailyRatePct)}%/день (переплата до ${rub.format(estimate.overpaymentRub)})`}

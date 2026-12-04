@@ -54,6 +54,8 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
   const [summaryTerm, setSummaryTerm] = useState<number | null>(termDays);
   const [applicationDate, setApplicationDate] = useState(today);
   const [zeroPercent, setZeroPercent] = useState(Boolean(preset?.zeroPercentOnly));
+  const [sbp, setSbp] = useState(preset?.payoutMethod === 'sbp');
+  const [noCalls, setNoCalls] = useState(Boolean(preset?.noPhoneCallsOnly));
   const [error, setError] = useState('');
   const [hasCompleted, setHasCompleted] = useState(false);
   const [calculation, setCalculation] = useState<Calculation | null>(null);
@@ -72,6 +74,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
   const showPreview = Boolean(preset && !calculation);
   const selectedTerms = summaryAmount === null || summaryTerm === null
     ? null : { amountRub: summaryAmount, termDays: summaryTerm };
+  const updateFilter = { zeroPercent: setZeroPercent, sbp: setSbp, noCalls: setNoCalls };
   const rightColumn = 'min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1';
   const showPresetLabels = preset && (preset.payoutMethod && preset.payoutMethod !== 'sbp' ||
     preset.roundTheClockOnly || preset.badCreditOk || preset.minAmountRub || preset.maxAmountRub);
@@ -135,6 +138,8 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
     setSummaryTerm(termDays);
     setApplicationDate(today);
     setZeroPercent(Boolean(preset?.zeroPercentOnly));
+    setSbp(preset?.payoutMethod === 'sbp');
+    setNoCalls(Boolean(preset?.noPhoneCallsOnly));
     setCalculation(null);
     setHasCompleted(false);
     setError('');
@@ -198,7 +203,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
                   <input
                     type="checkbox" name={id} className="ym-disable-keys peer sr-only"
                     defaultChecked={fixedFilters[id]} disabled={fixedFilters[id]}
-                    onChange={id === 'zeroPercent' ? (event) => setZeroPercent(event.target.checked) : undefined}
+                    onChange={(event) => updateFilter[id](event.target.checked)}
                   />
                   <span className={`inline-flex min-h-11 items-center rounded-full border border-slate-400 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 peer-checked:border-teal-800 peer-checked:bg-teal-50 peer-checked:text-teal-900 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-700 peer-checked:[&>svg]:block ${compactOnMobile ? 'max-md:min-h-9 max-md:px-3 max-md:py-1' : ''}`}>
                     <Check aria-hidden="true" className="mr-1 hidden size-4 shrink-0" />{label}
@@ -225,6 +230,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
           <a href="#scoring-personal-data" className={`${assessmentLink} mb-2 lg:hidden ${compactOnMobile ? 'max-md:hidden' : ''}`}>Перейти к данным для оценки</a>
           <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId}
             compactOnMobile={compactOnMobile} loanTerms={compactOnMobile ? selectedTerms : undefined}
+            preferences={compactOnMobile ? { zeroPercent, sbp, noCalls } : undefined}
           />
           {compactOnMobile && <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>}
         </div>

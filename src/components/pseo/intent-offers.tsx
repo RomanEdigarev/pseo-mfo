@@ -1,27 +1,54 @@
-import { OfferCard } from '@/components/offer-card';
-import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
+import { useEffect, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { MfoOfferList } from '@/components/mfo-offer-list';
 import { estimateMfoOfferRepayment, type MfoLoanTerms } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getIntentPreview, isPresetZeroPercentEligible, type MfoIntentPreset } from '@/lib/mfo/intent';
+import { getIntentPreview, isPresetZeroPercentEligible, type MfoIntentPreferences, type MfoIntentPreset } from '@/lib/mfo/intent';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const maxIntentOffers = 5;
+const previewDelayMs = 800;
 
-export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms }: {
+export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms, preferences }: {
   catalog: PublicMfoOffer[] | null;
   preset: MfoIntentPreset;
   pageSlug: string;
   metrikaCounterId?: number | null;
   compactOnMobile?: boolean;
   loanTerms?: MfoLoanTerms | null;
+  preferences?: MfoIntentPreferences;
 }) {
-  const offers = catalog && getIntentPreview(catalog, preset).slice(0, maxIntentOffers);
-  const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 ? 'Сейчас подходящих предложений нет.' : '';
-  const displayTerms = loanTerms === undefined ? preset : loanTerms;
+  const { amountRub, termDays } = (loanTerms === undefined ? preset : loanTerms) ?? {};
+  const { zeroPercent = false, sbp = false, noCalls = false } = preferences ?? {};
+  const [applied, setApplied] = useState({ amountRub, termDays, zeroPercent, sbp, noCalls });
+  const updating = Boolean(compactOnMobile && (
+    applied.amountRub !== amountRub || applied.termDays !== termDays ||
+    applied.zeroPercent !== zeroPercent || applied.sbp !== sbp || applied.noCalls !== noCalls
+  ));
+
+  useEffect(() => {
+    if (!updating) return;
+    const timer = window.setTimeout(() => setApplied({ amountRub, termDays, zeroPercent, sbp, noCalls }), previewDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [updating, amountRub, termDays, zeroPercent, sbp, noCalls]);
+
+  const displayTerms = applied.amountRub && applied.termDays && applied.termDays >= 1 && applied.termDays <= 365
+    ? { amountRub: applied.amountRub, termDays: applied.termDays } : null;
+  const offers = catalog && (displayTerms ? getIntentPreview(catalog, { ...preset, ...displayTerms }, applied).slice(0, maxIntentOffers) : []);
+  const emptyStatus = displayTerms ? 'Сейчас подходящих предложений нет.' : 'Укажите сумму и срок займа.';
+  const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 ? emptyStatus : '';
 
   return (
-    <section aria-labelledby="intent-offers-title" className="min-w-0">
+    <section aria-labelledby="intent-offers-title" className="relative min-w-0">
       <h2 id="intent-offers-title" className={`text-xl font-semibold ${compactOnMobile ? 'max-md:text-base max-md:leading-tight' : ''}`}>Предложения МФО</h2>
+      {compactOnMobile && (
+        <div role="status" className={updating ? 'pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 rounded-md bg-teal-50 px-2 py-0.5 text-xs leading-4 text-teal-950' : 'sr-only'}>
+          {updating && <>
+            <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />
+            {amountRub && termDays ? `Обновляем подбор на ${rub.format(amountRub)} · ${termDays} дн.` : 'Обновляем подбор по параметрам займа'}
+          </>}
+        </div>
+      )}
       {(displayTerms || status) && (
         <p className={`mt-1 text-sm text-slate-700 ${compactOnMobile && !status ? 'max-md:hidden' : ''}`}>
           {displayTerms && <span className={compactOnMobile ? 'max-md:hidden' : undefined}>
@@ -36,22 +63,18 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
         </a>
       )}
       {offers && offers.length > 0 && (
-        <ul className={`mt-3 space-y-3 ${compactOnMobile ? 'max-md:mt-2' : ''}`}>
-          {offers.map((offer, index) => {
-            const repayment = loanTerms ? estimateMfoOfferRepayment(offer, loanTerms) : null;
+        <MfoOfferList pageSlug={pageSlug} calcSegment="direct" metrikaCounterId={metrikaCounterId} loanIntent={compactOnMobile}
+          updating={updating} showTermsMatch={compactOnMobile}
+          items={offers.map((offer, index) => {
+            const repayment = compactOnMobile && displayTerms ? estimateMfoOfferRepayment(offer, displayTerms) : undefined;
             const offerTerms = repayment ?? displayTerms;
             const zeroPercentApplied = offerTerms !== null && isPresetZeroPercentEligible(offer, offerTerms);
-            return (
-              <li key={offer.id}>
-                <OfferCard offer={offer} pageSlug={pageSlug} calcSegment="direct" position={index + 1} zeroPercentApplied={zeroPercentApplied} metrikaCounterId={metrikaCounterId} compactOnMobile={compactOnMobile}
-                  repaymentEstimate={loanTerms !== undefined && <MfoRepaymentEstimate estimate={repayment} zeroPercent={zeroPercentApplied} />}
-                >
-                  {loanTerms === undefined && zeroPercentApplied && <p className="mt-2 text-sm text-slate-700">Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.</p>}
-                </OfferCard>
-              </li>
-            );
+            return {
+              offer, repayment, zeroPercentApplied, position: index + 1,
+              children: repayment === undefined && zeroPercentApplied && <p className="mt-2 text-sm text-slate-700">Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.</p>,
+            };
           })}
-        </ul>
+        />
       )}
     </section>
   );

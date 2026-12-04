@@ -6,6 +6,8 @@ export type MfoIntentPreset = MfoLoanTerms & Pick<PageFilters,
   'minAmountRub' | 'maxAmountRub' | 'zeroPercentOnly' | 'badCreditOk' |
   'roundTheClockOnly' | 'noPhoneCallsOnly' | 'payoutMethod'>;
 
+export type MfoIntentPreferences = { zeroPercent: boolean; sbp: boolean; noCalls: boolean };
+
 export const defaultMfoScoringParams = { amountRub: 10_000, termDays: 14 };
 
 export const payoutLabels = {
@@ -46,10 +48,15 @@ export function isPresetZeroPercentEligible(offer: PublicMfoOffer, terms: MfoLoa
     terms.termDays >= promo.minTermDays && terms.termDays <= promo.maxTermDays;
 }
 
-export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset) {
+export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset, preferences?: MfoIntentPreferences) {
+  const { amountRub, termDays } = preset;
+  if (amountRub < (preset.minAmountRub ?? 1) || amountRub > (preset.maxAmountRub ?? Infinity)) return [];
+
   return catalog.filter((offer) => {
-    const terms = preset.zeroPercentOnly ? offer.firstLoanPromotion : offer;
-    return terms && preset.amountRub >= terms.minAmountRub && preset.amountRub <= terms.maxAmountRub &&
-      preset.termDays >= terms.minTermDays && preset.termDays <= terms.maxTermDays;
+    if (preferences?.sbp && !offer.payoutMethods.includes('sbp')) return false;
+    if (preferences?.noCalls && !offer.noPhoneCalls) return false;
+    if (amountRub < offer.minAmountRub || amountRub > offer.maxAmountRub ||
+        termDays < offer.minTermDays || termDays > offer.maxTermDays) return false;
+    return !(preset.zeroPercentOnly || preferences?.zeroPercent) || isPresetZeroPercentEligible(offer, preset);
   }).sort((a, b) => b.priorityWeight - a.priorityWeight || b.epcRub - a.epcRub || a.id - b.id);
 }

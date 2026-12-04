@@ -22,6 +22,10 @@
     @apply max-md:gap-2 max-md:py-2;
   }
 
+  body:has([data-mobile-offer-sticky]) > footer {
+    @apply max-md:pb-[calc(6.5rem+env(safe-area-inset-bottom))];
+  }
+
   .skip-link {
     @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4;
   }

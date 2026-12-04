@@ -14,6 +14,11 @@ export const clickAttribution = z.object({
 
 export type ClickAttribution = z.output<typeof clickAttribution>;
 
+export function partnerGoHref(offerId: number, pageSlug: string, calcSegment: string, position: number): string {
+  const query = new URLSearchParams({ pageSlug, calcSegment, pos: String(position) });
+  return `/api/go/${offerId}?${query}`;
+}
+
 export function readQueryFields(query: URLSearchParams, fields: readonly string[]): Record<string, string | undefined> | null {
   const entries: Record<string, string | undefined> = {};
   for (const field of fields) {

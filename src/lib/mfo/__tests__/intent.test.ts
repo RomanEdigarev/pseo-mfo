@@ -28,6 +28,25 @@ describe('getIntentPreview', () => {
     ];
     expect(getIntentPreview(catalog, preset).map(({ id }) => id)).toEqual([1, 2, 3, 4]);
   });
+
+  it('проверяет выбранную сумму и срок по ограничениям оффера и страницы', () => {
+    const catalog = [offer(1), offer(2, { maxAmountRub: 15_000 }), offer(3, { maxTermDays: 14 })];
+    expect(getIntentPreview(catalog, preset).map(({ id }) => id)).toEqual([1]);
+    expect(getIntentPreview(catalog, { ...preset, amountRub: 15_000, termDays: 14 }).map(({ id }) => id)).toEqual([1, 2, 3]);
+    expect(getIntentPreview(catalog, { ...preset, maxAmountRub: 10_000 })).toEqual([]);
+  });
+
+  it('сочетает чипсы с опубликованными условиями, включая границы акции 0%', () => {
+    const catalog = [
+      offer(1, { firstLoanPromotion: promotion, payoutMethods: ['sbp'], noPhoneCalls: true }),
+      offer(2, { firstLoanPromotion: { ...promotion, maxTermDays: 14 }, payoutMethods: ['sbp'], noPhoneCalls: true }),
+      offer(3, { firstLoanPromotion: promotion, payoutMethods: ['card_mir'], noPhoneCalls: true }),
+      offer(4, { firstLoanPromotion: promotion, payoutMethods: ['sbp'], noPhoneCalls: false }),
+    ];
+    expect(getIntentPreview(catalog, preset, { zeroPercent: true, sbp: true, noCalls: true }).map(({ id }) => id)).toEqual([1]);
+    expect(getIntentPreview(catalog, { ...preset, zeroPercentOnly: true }, { zeroPercent: false, sbp: true, noCalls: false })
+      .map(({ id }) => id)).toEqual([1, 4]);
+  });
 });
 
 describe('isPresetZeroPercentEligible', () => {
