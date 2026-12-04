@@ -16,9 +16,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const campaign = request.cookies.get(mfoPilotCookie)?.value === mfoPilotCampaign ? mfoPilotCampaign : undefined;
-    const destination = await recordPartnerClick(id.data, attribution.data, campaign);
-    if (!destination) return new Response(null, { status: 404, headers });
-    return new Response(null, { status: 302, headers: { ...headers, Location: destination.href } });
+    const click = await recordPartnerClick(id.data, attribution.data, campaign);
+    if (!click) return new Response(null, { status: 404, headers });
+
+    // Nginx generates this ID and replaces any incoming value on the public route.
+    const requestId = request.headers.get('x-request-id');
+    if (requestId && /^[0-9a-f]{32}$/.test(requestId)) {
+      console.info(JSON.stringify({
+        event: 'partner_click_recorded', request_id: requestId, offer_id: id.data, click_id: click.clickId,
+      }));
+    }
+
+    return new Response(null, { status: 302, headers: { ...headers, Location: click.destination.href } });
   } catch {
     return new Response(null, { status: 503, headers });
   }

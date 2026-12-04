@@ -27,7 +27,7 @@ async function updateEpc(tx: Transaction, offerId: number): Promise<void> {
 
 export async function recordPartnerClick(
   offerId: number, attribution: ClickAttribution, campaign?: typeof mfoPilotCampaign,
-): Promise<URL | null> {
+): Promise<{ destination: URL; clickId: string } | null> {
   const partners = getOfferPartners();
   if (partners.size === 0) return null;
   const { db } = await import('../db');
@@ -48,7 +48,8 @@ export async function recordPartnerClick(
     }).returning({ clickId: clickLogs.clickId });
     if (!click) throw new Error('Click insert returned no identifier');
     await updateEpc(tx, offerId);
-    return trackingUrl(partner.affiliateUrl, click.clickId, source, Boolean(partner.leadgid));
+    const destination = trackingUrl(partner.affiliateUrl, click.clickId, source, Boolean(partner.leadgid));
+    return { destination, clickId: click.clickId };
   });
 }
 
