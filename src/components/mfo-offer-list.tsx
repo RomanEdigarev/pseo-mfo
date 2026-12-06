@@ -47,6 +47,7 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
   const [clicked, setClicked] = useState<number[]>([]);
   const [dismissed, setDismissed] = useState(false);
   const [pastFirstCta, setPastFirstCta] = useState(false);
+  const [activated, setActivated] = useState(false);
   const firstItem = useRef<HTMLLIElement>(null);
   const firstOfferId = items[0]?.offer.id;
   const List = ordered ? 'ol' : 'ul';
@@ -89,7 +90,10 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
   function recordClick(offerId: number) {
     const next = [...new Set([...clicked, ...readClickedOffers(), offerId])];
     // Let the activated link open its current offer before updating the bar.
-    window.setTimeout(() => setClicked((previous) => [...new Set([...previous, ...next])]), 0);
+    window.setTimeout(() => {
+      setClicked((previous) => [...new Set([...previous, ...next])]);
+      setActivated(true);
+    }, 0);
     try {
       window.localStorage.setItem(clickedKey, JSON.stringify(next));
     } catch {
@@ -106,7 +110,7 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
     }
   }
 
-  const nextOffer = loanIntent && pastFirstCta && !dismissed && !updating
+  const nextOffer = loanIntent && (activated || pastFirstCta) && !dismissed && !updating
     ? items.find(({ offer, repayment }) => repayment && !clicked.includes(offer.id))
     : undefined;
 
@@ -140,9 +144,10 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
         <p className="mt-2 text-xs text-slate-600">Рейтинг — условный балл. Решение по заявке принимает МФО</p>
       )}
       {nextOffer?.repayment && (
-        <aside data-mobile-offer-sticky aria-label="Предложение МФО" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-[0_-4px_16px_rgb(15_23_42_/_0.08)] md:hidden">
+        <aside data-mobile-offer-sticky data-offer-follow-up={activated || undefined} aria-label="Предложение МФО" className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-[0_-4px_16px_rgb(15_23_42_/_0.08)] ${activated ? '' : 'md:hidden'}`}>
           <div className="mx-auto flex max-w-md items-center gap-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <div className="min-w-0 flex-1">
+              {activated && <p className="mb-1 text-xs leading-tight text-slate-700">Повысьте шанс одобрения — выберите ещё 1–2 МФО из реестра ЦБ</p>}
               <p className="truncate text-sm font-semibold leading-tight" title={nextOffer.offer.title}>{nextOffer.offer.title}</p>
               <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
                 <span>Реклама</span>
@@ -151,7 +156,7 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
             </div>
             <PartnerGoLink
               href={partnerGoHref(nextOffer.offer.id, pageSlug, calcSegment, nextOffer.position)}
-              metrikaCounterId={metrikaCounterId} newTab onActivate={() => recordClick(nextOffer.offer.id)}
+              metrikaCounterId={metrikaCounterId} onActivate={() => recordClick(nextOffer.offer.id)}
               className="inline-flex min-h-11 min-w-0 max-w-[55%] items-center justify-center rounded-xl bg-teal-800 px-3 py-2 text-center text-sm font-semibold leading-tight text-white hover:bg-teal-900"
             >
               Забрать {rub.format(nextOffer.repayment.amountRub)} →

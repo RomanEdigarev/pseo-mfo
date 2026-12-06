@@ -14,7 +14,7 @@ const promotion = z.object({
   availableForRepeat: z.boolean().optional(),
 });
 
-const mfoScoringTerms = z.object({
+export const mfoScoringTerms = z.object({
   officialTermsUrl: z.string().url(),
   // Заполняется только если подтверждена для всего диапазона сумм и сроков.
   standardPskPct: z.number().min(0).max(292).optional(),

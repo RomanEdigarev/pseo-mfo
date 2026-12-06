@@ -5,6 +5,7 @@ import { getOfferPartners } from './env';
 import { getPublicMfoOffer } from './mfo/catalog';
 import type { mfoPilotCampaign } from './mfo/pilot-attribution';
 import { getOfferForPublication } from './offer-publication';
+import type { PartnerNetwork } from './partner-networks';
 import { trackingUrl, type ClickAttribution, type LeadgidPostback } from './partner-tracking';
 
 type Transaction = Parameters<Parameters<typeof database.transaction>[0]>[0];
@@ -42,38 +43,46 @@ export async function recordPartnerClick(
     const knownPage = staticPageSlugs.has(attribution.pageSlug) || (await tx.select({ id: pages.id }).from(pages)
       .where(and(eq(pages.slug, attribution.pageSlug), eq(pages.isPublished, true)))).length > 0;
     const source = knownPage ? attribution : { ...attribution, pageSlug: 'direct' };
+    const network = partner.network ?? 'leadgid';
     const [click] = await tx.insert(clickLogs).values({
-      offerId, ...source, campaign: offer.category === 'mfo' ? campaign : undefined,
+      offerId, ...source, network, campaign: offer.category === 'mfo' ? campaign : undefined,
       leadgidPayoutGoalIds: partner.leadgid?.payoutGoalIds,
+      payoutGoalIds: partner.tracking?.payoutGoalIds,
     }).returning({ clickId: clickLogs.clickId });
     if (!click) throw new Error('Click insert returned no identifier');
     await updateEpc(tx, offerId);
-    const destination = trackingUrl(partner.affiliateUrl, click.clickId, source, Boolean(partner.leadgid));
+    const destination = trackingUrl(partner.affiliateUrl, click.clickId, source, Boolean(partner.leadgid), partner.tracking?.clickIdParam);
     return { destination, clickId: click.clickId };
   });
 }
 
 type PostbackResult = 'ok' | 'not_found' | 'missing_payout' | 'conflicting_click';
 
-export async function recordLeadgidPostback(event: LeadgidPostback): Promise<PostbackResult> {
+export function recordLeadgidPostback(event: LeadgidPostback): Promise<PostbackResult> {
+  return recordPartnerPostback(event, 'leadgid');
+}
+
+export async function recordPartnerPostback(event: LeadgidPostback, network: PartnerNetwork): Promise<PostbackResult> {
   const { db } = await import('../db');
   return db.transaction(async (tx) => {
     const [click] = await tx.select().from(clickLogs).where(eq(clickLogs.clickId, event.clickId));
-    if (!click?.leadgidPayoutGoalIds) return 'not_found';
+    if (!click || click.network !== network) return 'not_found';
+    const goals = network === 'leadgid' ? click.leadgidPayoutGoalIds : click.payoutGoalIds;
+    if (!goals?.length) return 'not_found';
     const [offer] = await tx.select({ id: offers.id }).from(offers)
       .where(eq(offers.id, click.offerId)).for('update');
     if (!offer) return 'not_found';
 
     const { clickId, leadId, goalId } = event;
-    const payable = click.leadgidPayoutGoalIds.includes(goalId);
+    const payable = goals.includes(goalId);
     const confirmed = payable && event.status === 'approved';
     const payoutRub = confirmed ? event.payoutRub : '0.00';
     if (payoutRub === undefined) return 'missing_payout';
     const status = event.status;
 
-    const [written] = await tx.insert(leadgidConversions).values({ clickId, leadId, goalId, status, payoutRub })
+    const [written] = await tx.insert(leadgidConversions).values({ clickId, leadId, goalId, network, status, payoutRub })
       .onConflictDoUpdate({
-        target: [leadgidConversions.leadId, leadgidConversions.goalId],
+        target: [leadgidConversions.network, leadgidConversions.leadId, leadgidConversions.goalId],
         set: { status, payoutRub },
         // Отказ может отменить начисление. Запоздалый дубль не открывает его заново.
         setWhere: and(eq(leadgidConversions.clickId, clickId), ne(leadgidConversions.status, status), sql`
@@ -82,10 +91,10 @@ export async function recordLeadgidPostback(event: LeadgidPostback): Promise<Pos
       }).returning({ clickId: leadgidConversions.clickId });
 
     if (written) {
-      await updateClickFromConversions(tx, clickId, click.leadgidPayoutGoalIds);
+      await updateClickFromConversions(tx, clickId, goals);
     } else {
       const [existing] = await tx.select({ clickId: leadgidConversions.clickId }).from(leadgidConversions)
-        .where(and(eq(leadgidConversions.leadId, leadId), eq(leadgidConversions.goalId, goalId)));
+        .where(and(eq(leadgidConversions.network, network), eq(leadgidConversions.leadId, leadId), eq(leadgidConversions.goalId, goalId)));
       if (existing?.clickId !== clickId) return 'conflicting_click';
     }
     await updateEpc(tx, offer.id);

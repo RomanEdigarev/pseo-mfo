@@ -7,11 +7,15 @@ import {
   numeric,
   boolean,
   timestamp,
+  date,
+  real,
   jsonb,
   uuid,
   index,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import type { OfferMetadata } from '../lib/offer-metadata';
+import { partnerNetworks } from '../lib/partner-networks';
 
 export const offerCategoryEnum = pgEnum('offer_category', [
   'bfl',
@@ -33,6 +37,7 @@ export const clickStatusEnum = pgEnum('click_status', [
   'approved',
   'rejected',
 ]);
+export const partnerNetworkEnum = pgEnum('partner_network', partnerNetworks);
 
 export type PayoutMethod = 'card_mir' | 'card_visa_mc' | 'sbp' | 'yoomoney' | 'bank_account';
 
@@ -68,7 +73,7 @@ export const offers = pgTable(
     maxAmountRub: integer('max_amount_rub').notNull(),
     minTermDays: integer('min_term_days').default(7).notNull(),
     maxTermDays: integer('max_term_days').default(30).notNull(),
-    dailyRatePct: numeric('daily_rate_pct', { precision: 4, scale: 2 }).default('0.80').notNull(),
+    dailyRatePct: numeric('daily_rate_pct', { precision: 6, scale: 4 }).default('0.80').notNull(),
     rateText: text('rate_text').notNull(),
     pskText: text('psk_text').notNull(),
     mfoScoringTerms: jsonb('mfo_scoring_terms'),
@@ -81,6 +86,11 @@ export const offers = pgTable(
     approvalRatePct: integer('approval_rate_pct').default(75).notNull(),
     payoutMethods: jsonb('payout_methods').$type<PayoutMethod[]>().default(['card_mir', 'sbp']).notNull(),
     features: jsonb('features').$type<string[]>().default([]).notNull(),
+    cbrRegistryNumber: text('cbr_registry_number'),
+    cbrComplaintsPer100k: real('cbr_complaints_per_100k'),
+    termsVerifiedAt: date('terms_verified_at'),
+    intentTags: jsonb('intent_tags').$type<NonNullable<OfferMetadata['intentTags']>>().default([]).notNull(),
+    approvalProfile: jsonb('approval_profile').$type<NonNullable<OfferMetadata['approvalProfile']>>(),
     affiliateUrl: text('affiliate_url').notNull(),
     epcRub: numeric('epc_rub', { precision: 10, scale: 2 }).default('0.00').notNull(),
     priorityWeight: integer('priority_weight').default(100).notNull(),
@@ -186,6 +196,8 @@ export const clickLogs = pgTable(
     status: clickStatusEnum('status').default('clicked').notNull(),
     payoutRub: numeric('payout_rub', { precision: 10, scale: 2 }).default('0.00').notNull(),
     leadgidPayoutGoalIds: jsonb('leadgid_payout_goal_ids').$type<string[]>(),
+    network: partnerNetworkEnum('network').default('leadgid').notNull(),
+    payoutGoalIds: jsonb('payout_goal_ids').$type<string[]>(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -201,12 +213,13 @@ export const leadgidConversions = pgTable(
     id: serial('id').primaryKey(),
     leadId: text('lead_id').notNull(),
     goalId: text('goal_id').notNull(),
+    network: partnerNetworkEnum('network').default('leadgid').notNull(),
     clickId: uuid('click_id').notNull().references(() => clickLogs.clickId, { onDelete: 'cascade' }),
     status: clickStatusEnum('status').notNull(),
     payoutRub: numeric('payout_rub', { precision: 10, scale: 2 }).notNull(),
   },
   (table) => [
-    uniqueIndex('leadgid_conversions_lead_goal_idx').on(table.leadId, table.goalId),
+    uniqueIndex('partner_conversions_network_lead_goal_idx').on(table.network, table.leadId, table.goalId),
     index('leadgid_conversions_click_idx').on(table.clickId),
   ]
 );

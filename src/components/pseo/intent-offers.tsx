@@ -6,7 +6,7 @@ import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { getIntentPreview, isPresetZeroPercentEligible, type MfoIntentPreferences, type MfoIntentPreset } from '@/lib/mfo/intent';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const maxIntentOffers = 5;
+const maxIntentOffers = 12;
 const previewDelayMs = 800;
 
 export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms, preferences }: {
@@ -34,7 +34,7 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
 
   const displayTerms = applied.amountRub && applied.termDays && applied.termDays >= 1 && applied.termDays <= 365
     ? { amountRub: applied.amountRub, termDays: applied.termDays } : null;
-  const offers = catalog && (displayTerms ? getIntentPreview(catalog, { ...preset, ...displayTerms }, applied).slice(0, maxIntentOffers) : []);
+  const offers = catalog && (displayTerms ? getIntentPreview(catalog, { ...preset, ...displayTerms }, applied, pageSlug).slice(0, maxIntentOffers) : []);
   const emptyStatus = displayTerms ? 'Сейчас подходящих предложений нет.' : 'Укажите сумму и срок займа.';
   const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 ? emptyStatus : '';
 

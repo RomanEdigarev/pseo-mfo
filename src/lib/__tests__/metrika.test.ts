@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadMetrika, metrikaPageUrl, sendMetrikaGoal } from '../metrika';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('Metrika', () => {
   it('queues initialization once and preserves early page views and goals', () => {
@@ -65,5 +68,25 @@ describe('Metrika', () => {
     expect(sendMetrikaGoal(12345678, 'calc_mfo_complete')).toBe(false);
     expect(ym).toHaveBeenCalledTimes(1);
     expect(ym).toHaveBeenCalledWith(12345678, 'reachGoal', 'calc_mfo_complete');
+  });
+
+  it('sends an early click once when the counter becomes ready and stops polling after 2.5 seconds', () => {
+    vi.useFakeTimers();
+    const ym = vi.fn();
+    vi.stubGlobal('window', { setTimeout });
+
+    expect(sendMetrikaGoal(87654321, 'offer_click')).toBe(true);
+    vi.advanceTimersByTime(600);
+    window.ym = ym;
+    vi.advanceTimersByTime(3000);
+    expect(ym).toHaveBeenCalledTimes(1);
+    expect(ym).toHaveBeenCalledWith(87654321, 'reachGoal', 'offer_click');
+
+    delete window.ym;
+    expect(sendMetrikaGoal(87654321, 'offer_click')).toBe(true);
+    vi.advanceTimersByTime(2500);
+    window.ym = ym;
+    vi.advanceTimersByTime(1000);
+    expect(ym).toHaveBeenCalledTimes(1);
   });
 });

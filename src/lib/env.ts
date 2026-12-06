@@ -1,14 +1,12 @@
 import { z } from 'zod';
+import { otherPartnerNetworks, partnerEventId, partnerEventStatus, type OtherPartnerNetwork } from './partner-networks';
 
 const metrikaCounterId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().safe());
 const leadgidGoalId = z.string().regex(/^[1-9]\d{0,19}$/);
-const offerPartner = z.object({
+const partnerFields = z.object({
   affiliateUrl: z.string().trim().url(),
   erid: z.string(),
   officialTermsUrl: z.string().trim().url().optional(),
-  leadgid: z.object({
-    payoutGoalIds: z.array(leadgidGoalId).nonempty(),
-  }).optional(),
   mfo: z.object({
     trafficSources: z.array(z.string().trim().min(1)).nonempty(),
     firstIssuance: z.string().trim().min(1),
@@ -17,7 +15,40 @@ const offerPartner = z.object({
   }).optional(),
 });
 
+const offerPartner = z.union([
+  partnerFields.extend({
+    network: z.literal('leadgid').optional(),
+    leadgid: z.object({ payoutGoalIds: z.array(leadgidGoalId).nonempty() }).optional(),
+    tracking: z.never().optional(),
+  }),
+  partnerFields.extend({
+    network: z.enum(otherPartnerNetworks),
+    leadgid: z.never().optional(),
+    tracking: z.object({
+      clickIdParam: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/).refine((value) => !/^erid$/i.test(value)),
+      payoutGoalIds: z.array(partnerEventId).min(1).max(100).refine((ids) => new Set(ids).size === ids.length),
+    }).strict(),
+  }),
+]);
+
 export type OfferPartner = z.infer<typeof offerPartner>;
+
+const networkPostback = z.object({
+  secret: z.string().min(32),
+  statusMap: z.record(z.string().regex(/^[a-z0-9_-]{1,40}$/), partnerEventStatus).optional(),
+}).strict();
+
+export function getPartnerPostback(network: OtherPartnerNetwork): z.infer<typeof networkPostback> | null {
+  try {
+    const config: unknown = JSON.parse(process.env.PARTNER_POSTBACKS_JSON ?? '{}');
+    const parsed = z.record(z.unknown()).safeParse(config);
+    if (!parsed.success) return null;
+    const entry = networkPostback.safeParse(parsed.data[network]);
+    return entry.success ? entry.data : null;
+  } catch {
+    return null;
+  }
+}
 
 const leadgidPilotOffer = z.object({
   slug: z.string().max(100).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),

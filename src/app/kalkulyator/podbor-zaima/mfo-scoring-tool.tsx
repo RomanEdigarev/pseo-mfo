@@ -1,6 +1,7 @@
 import { getMetrikaCounterId } from '@/lib/env';
 import { filterIntentCatalog, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
+import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { MfoScoringForm } from './mfo-scoring-form';
 
 const moscowDate = new Intl.DateTimeFormat('sv-SE', {
@@ -19,13 +20,17 @@ export async function MfoScoringTool({
   metrikaCounterId?: number | null;
   compactOnMobile?: boolean;
 }) {
-  const available = showOffers ? await loadMfoCatalog() : [];
-  const catalog = available && preset ? filterIntentCatalog(available, preset) : available;
+  const [available, alternatives] = await Promise.all([
+    showOffers ? loadMfoCatalog() : [],
+    showOffers ? loadPartnerOffers(['credit_card', 'refinance']) : [],
+  ]);
+  const catalog = available && preset ? filterIntentCatalog(available, preset, pageSlug) : available;
 
   return (
     <MfoScoringForm
       key={pageSlug}
       catalog={catalog}
+      alternatives={alternatives ?? []}
       today={moscowDate.format(new Date())}
       metrikaCounterId={metrikaCounterId}
       pageSlug={pageSlug}

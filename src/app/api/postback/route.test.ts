@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordLeadgidPostback } from '@/lib/partner-tracking-store';
+import { recordLeadgidPostback, recordPartnerPostback } from '@/lib/partner-tracking-store';
 import { GET, POST } from './route';
 
-vi.mock('@/lib/partner-tracking-store', () => ({ recordLeadgidPostback: vi.fn() }));
+vi.mock('@/lib/partner-tracking-store', () => ({ recordLeadgidPostback: vi.fn(), recordPartnerPostback: vi.fn() }));
 const record = vi.mocked(recordLeadgidPostback);
+const recordPartner = vi.mocked(recordPartnerPostback);
 const secret = 'fixture-secret-for-local-unit-tests-only';
 const event = {
   aff_sub: '9d285c8b-a07f-4904-a5e5-b9648b1430f4',
@@ -22,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'test');
   vi.stubEnv('POSTBACK_SECRET', secret);
   record.mockResolvedValue('ok');
+  recordPartner.mockResolvedValue('ok');
 });
 
 afterEach(() => {
@@ -120,5 +122,30 @@ describe('/api/postback', () => {
   it('returns a retryable failure if the transaction fails', async () => {
     record.mockRejectedValue(new Error('database error'));
     expect((await post(event)).status).toBe(503);
+  });
+
+  it.each(['rafinad', 'leads_su', 'other'])('uses a distinct secret and normalizes mapped statuses for %s', async (network) => {
+    const networkSecret = 'other-network-secret-for-local-unit-tests';
+    vi.stubEnv('PARTNER_POSTBACKS_JSON', JSON.stringify({
+      [network]: { secret: networkSecret, statusMap: { accepted: 'approved' } },
+    }));
+    const query = new URLSearchParams({
+      ...event, network, secret, lead_id: 'external-485', goal_id: 'issuance', status: 'Accepted',
+    });
+    expect((await GET(new Request(`${endpoint}?${query}`))).status).toBe(401);
+    query.set('secret', networkSecret);
+    expect((await GET(new Request(`${endpoint}?${query}`))).status).toBe(200);
+    expect(recordPartner).toHaveBeenCalledTimes(1);
+    expect(recordPartner).toHaveBeenCalledWith({
+      clickId: event.aff_sub, leadId: 'external-485', goalId: 'issuance', status: 'approved', payoutRub: '1275.40',
+    }, network);
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate or unknown network selections before recording an event', async () => {
+    expect((await GET(new Request(`${endpoint}?network=rafinad&network=leadgid`))).status).toBe(400);
+    expect((await GET(new Request(`${endpoint}?network=unknown`))).status).toBe(400);
+    expect(record).not.toHaveBeenCalled();
+    expect(recordPartner).not.toHaveBeenCalled();
   });
 });

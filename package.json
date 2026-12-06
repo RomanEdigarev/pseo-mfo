@@ -14,6 +14,7 @@
     "check:firewall": "tsx scripts/check-firewall.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "offer:sync": "tsx scripts/sync-offers.ts",
     "pseo:generate": "tsx scripts/generate-pages.ts",
     "pseo:import": "tsx scripts/import-pages.ts",
     "verify": "npm run check:firewall && npm run typecheck && npm run lint && npm run test && npm run build",

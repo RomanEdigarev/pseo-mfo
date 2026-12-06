@@ -29,6 +29,20 @@
       "when": 1796123729074,
       "tag": "0003_mfo_pilot_attribution",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796573501907,
+      "tag": "0004_partner_networks_and_offer_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796575021934,
+      "tag": "0005_offer_daily_rate_precision",
+      "breakpoints": true
     }
   ]
 }

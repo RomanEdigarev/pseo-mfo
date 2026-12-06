@@ -2,10 +2,12 @@ import type { Ref } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Scale } from 'lucide-react';
 import { MfoOfferList } from '@/components/mfo-offer-list';
+import { OfferCard } from '@/components/offer-card';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
 import { estimateMfoOfferRepayment } from '@/lib/finance/mfo-offer-repayment';
 import type { MfoScoringInput, MfoScoringResult, RankedMfoMatch } from '@/lib/finance/mfo-scoring';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { PublicOffer } from '@/lib/offer-publication';
 
 const rub = new Intl.NumberFormat('ru-RU', {
   style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -46,17 +48,21 @@ function MatchDetails({ match, details, showRepaymentEstimate }: {
   );
 }
 
-export function MfoScoringResultView({ input, result, heading, catalog, pageSlug, metrikaCounterId, showRepaymentEstimate }: {
+export function MfoScoringResultView({ input, result, heading, catalog, alternatives, pageSlug, metrikaCounterId, showRepaymentEstimate }: {
   input: MfoScoringInput;
   result: MfoScoringResult;
   heading: Ref<HTMLHeadingElement>;
   catalog: PublicMfoOffer[] | null;
+  alternatives: PublicOffer[];
   pageSlug: string;
   metrikaCounterId?: number | null;
   showRepaymentEstimate?: boolean;
 }) {
   const { approvalIndexPct, matches, shouldCrossSellBfl } = result;
   const publicOffers = new Map(catalog?.map((offer) => [offer.id, offer]));
+  const showAlternatives = input.age >= 18 && ((input.overdueMfoCount ?? 0) > 0 || shouldCrossSellBfl);
+  const alternativeOffers = ['refinance', 'credit_card'].flatMap((category) =>
+    alternatives.find((offer) => offer.category === category) ?? []);
 
   return (
     <div className="min-w-0 space-y-4">
@@ -83,19 +89,6 @@ export function MfoScoringResultView({ input, result, heading, catalog, pageSlug
         <a href="#scoring-form-title" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-teal-900 underline underline-offset-2 lg:hidden">Изменить параметры</a>
       </section>
 
-      {shouldCrossSellBfl && (
-        <aside className="rounded-2xl border border-teal-900/15 bg-white p-4 sm:p-5" aria-labelledby="scoring-bfl-title">
-          <div className="flex items-start gap-2">
-            <Scale aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-teal-800" />
-            <h3 id="scoring-bfl-title" className="text-lg font-semibold">Проверьте варианты решения по долгам</h3>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-slate-700">{result.bflCrossSellMessage}</p>
-          <Link href="/kalkulyator/bankrotstvo" prefetch={false} className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-800 hover:underline">
-            Калькулятор банкротства <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-          </Link>
-        </aside>
-      )}
-
       <section aria-labelledby="scoring-offers-title" className="min-w-0">
         <h3 id="scoring-offers-title" className="text-lg font-semibold">Подходящие предложения</h3>
         <p role="status" className="mt-1 text-sm text-slate-700">
@@ -114,6 +107,27 @@ export function MfoScoringResultView({ input, result, heading, catalog, pageSlug
           />
         )}
       </section>
+
+      {showAlternatives && (
+        <aside className="rounded-2xl border border-teal-900/15 bg-white p-4 sm:p-5" aria-labelledby="scoring-bfl-title">
+          <div className="flex items-start gap-2">
+            <Scale aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-teal-800" />
+            <h3 id="scoring-bfl-title" className="text-lg font-semibold">Варианты решения по долгам</h3>
+          </div>
+          {shouldCrossSellBfl && <p className="mt-2 text-sm leading-relaxed text-slate-700">{result.bflCrossSellMessage}</p>}
+          <Link href="/kalkulyator/bankrotstvo" prefetch={false} className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-800 hover:underline">
+            Калькулятор банкротства <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+          </Link>
+          {alternativeOffers.length > 0 && (
+            <ul className="mt-2 space-y-3">
+              {alternativeOffers.map((offer, index) => (
+                <li key={offer.id}><OfferCard offer={offer} pageSlug={pageSlug} calcSegment={result.calcSegment}
+                  position={matches.length + index + 1} metrikaCounterId={metrikaCounterId} compactOnMobile /></li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      )}
     </div>
   );
 }

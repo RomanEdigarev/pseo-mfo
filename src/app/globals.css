@@ -34,6 +34,10 @@
     @apply max-md:pb-[calc(6.5rem+env(safe-area-inset-bottom))];
   }
 
+  body:has([data-offer-follow-up]) > footer {
+    @apply md:pb-20;
+  }
+
   .skip-link {
     @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4;
   }

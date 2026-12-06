@@ -19,14 +19,14 @@ function offer(id: number, patch: Partial<PublicMfoOffer> = {}): PublicMfoOffer 
 }
 
 describe('getIntentPreview', () => {
-  it('sorts by priority weight, then EPC, then id', () => {
+  it('sorts by EPC, then priority weight, then id', () => {
     const catalog = [
       offer(3, { priorityWeight: 150, epcRub: 10 }),
       offer(1, { priorityWeight: 150, epcRub: 20 }),
       offer(2, { priorityWeight: 150, epcRub: 20 }),
       offer(4, { priorityWeight: 110, epcRub: 90 }),
     ];
-    expect(getIntentPreview(catalog, preset).map(({ id }) => id)).toEqual([1, 2, 3, 4]);
+    expect(getIntentPreview(catalog, preset).map(({ id }) => id)).toEqual([4, 1, 2, 3]);
   });
 
   it('проверяет выбранную сумму и срок по ограничениям оффера и страницы', () => {
@@ -46,6 +46,26 @@ describe('getIntentPreview', () => {
     expect(getIntentPreview(catalog, preset, { zeroPercent: true, sbp: true, noCalls: true }).map(({ id }) => id)).toEqual([1]);
     expect(getIntentPreview(catalog, { ...preset, zeroPercentOnly: true }, { zeroPercent: false, sbp: true, noCalls: false })
       .map(({ id }) => id)).toEqual([1, 4]);
+  });
+
+  it.each(['zaimy-novye-mfo-2026', 'maloizvestnye-mfo'])('первые три позиции %s отводит под новые МФО', (slug) => {
+    const catalog = [
+      offer(1, { epcRub: 90 }), offer(2, { epcRub: 20, intentTags: ['new_mfo'] }),
+      offer(3, { epcRub: 30, intentTags: ['new_mfo'] }), offer(4, { epcRub: 40, intentTags: ['new_mfo'] }),
+      offer(5, { epcRub: 10, intentTags: ['new_mfo'] }),
+    ];
+    expect(getIntentPreview(catalog, preset, undefined, slug).map(({ id }) => id)).toEqual([4, 3, 2, 1, 5]);
+  });
+
+  it('соблюдает условия маршрута при отборе суммы, 0% и займов для нерезидентов', () => {
+    const catalog = [
+      offer(1, { maxAmountRub: 55_000 }), offer(2, { intentTags: ['non_resident'] }),
+      offer(3, { firstLoanPromotion: promotion }),
+      offer(4, { firstLoanPromotion: { ...promotion, maxTermDays: 14 }, intentTags: ['zero_pct'] }),
+    ];
+    expect(getIntentPreview(catalog, preset, undefined, 'zaimy-do-50000').map(({ id }) => id)).toEqual([1]);
+    expect(getIntentPreview(catalog, preset, undefined, 'zaimy-pod-0-procentov').map(({ id }) => id)).toEqual([3]);
+    expect(getIntentPreview(catalog, preset, undefined, 'zaimy-nerezidentam-uz').map(({ id }) => id)).toEqual([2]);
   });
 });
 

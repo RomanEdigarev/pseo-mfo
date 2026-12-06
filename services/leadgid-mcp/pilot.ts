@@ -25,9 +25,10 @@ export async function readPilot(
        FROM public.offers AS o
        LEFT JOIN public.click_logs AS c ON c.offer_id = o.id
         AND c.campaign = $1
+        AND c.network = 'leadgid'
         AND c.created_at >= ($3::date::timestamp AT TIME ZONE 'Europe/Moscow')
         AND c.created_at < ((($4::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow') + interval '30 minutes')
-       LEFT JOIN public.leadgid_conversions AS lc ON lc.click_id = c.click_id
+       LEFT JOIN public.leadgid_conversions AS lc ON lc.click_id = c.click_id AND lc.network = 'leadgid'
       WHERE o.slug = $2 AND o.category = 'mfo'`,
     [mfoPilotCampaign, slug, window.from, window.to],
   );

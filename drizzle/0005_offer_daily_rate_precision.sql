@@ -1,0 +1,1 @@
+ALTER TABLE "offers" ALTER COLUMN "daily_rate_pct" SET DATA TYPE numeric(6, 4);

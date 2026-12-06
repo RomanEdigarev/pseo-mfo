@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { offerCategoryEnum } from '../db/schema';
 import type { OfferPartner } from './env';
 import { isBlockedBrandText, isMisleadingPromiseText } from './firewall-guard';
+import { offerMetadata, type OfferMetadata } from './offer-metadata';
 
 const publicOfferFields = z.object({
   id: z.number().int().positive(),
@@ -15,7 +16,7 @@ const publicOfferFields = z.object({
   maxAmountRub: z.number().int().positive(),
 });
 
-const offerRow = publicOfferFields.extend({
+const offerRow = publicOfferFields.merge(offerMetadata).extend({
   slug: z.string().min(1),
   category: z.enum(offerCategoryEnum.enumValues),
   isActive: z.literal(true),
@@ -23,7 +24,7 @@ const offerRow = publicOfferFields.extend({
   payoutMethods: z.array(z.enum(['card_mir', 'card_visa_mc', 'sbp', 'yoomoney', 'bank_account'])),
 });
 
-type OfferDetails = z.infer<typeof publicOfferFields> & { hasSbp: boolean; isRoundTheClock: boolean };
+type OfferDetails = z.infer<typeof publicOfferFields> & OfferMetadata & { hasSbp: boolean; isRoundTheClock: boolean };
 export type CreditOffer = OfferDetails & {
   category: 'mfo' | 'refinance' | 'credit_card';
   officialTermsUrl: string;
@@ -43,15 +44,17 @@ export function getOfferForPublication(
 
   const { slug, category, isRoundTheClock, payoutMethods } = parsed.data;
   const details = publicOfferFields.parse(parsed.data);
+  const metadata = offerMetadata.parse(parsed.data);
   if (details.minAmountRub > details.maxAmountRub || details.erid !== partner.erid ||
-      placeholderErid.test(details.erid) || isBlockedBrandText(JSON.stringify({ slug, ...details })) ||
-      [details.title, details.legalEntity, details.erid, details.rateText, details.pskText].some((value) =>
+      placeholderErid.test(details.erid) || isBlockedBrandText(JSON.stringify({ slug, ...details, ...metadata })) ||
+      [details.title, details.legalEntity, details.erid, details.rateText, details.pskText,
+        ...(metadata.approvalProfile?.bestFor ?? []), ...(metadata.approvalProfile?.rejectReasons ?? [])].some((value) =>
         placeholder.test(value) || isMisleadingPromiseText(value))) {
     return null;
   }
 
   const { affiliateUrl } = partner;
-  const offer = { ...details, isRoundTheClock, hasSbp: payoutMethods.includes('sbp') };
+  const offer = { ...details, ...metadata, isRoundTheClock, hasSbp: payoutMethods.includes('sbp') };
   if (category === 'bfl') return { affiliateUrl, offer: { ...offer, category } };
 
   const officialTermsUrl = category === 'mfo' ? mfoOfficialTermsUrl : partner.officialTermsUrl;

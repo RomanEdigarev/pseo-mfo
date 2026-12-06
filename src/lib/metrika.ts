@@ -59,10 +59,24 @@ export function metrikaPageUrl(pathname: string): string {
 }
 
 export function sendMetrikaGoal(counterId: number | null, goal: Goal): boolean {
-  if (counterId === null || typeof window.ym !== 'function') return false;
+  if (counterId === null || typeof window === 'undefined') return false;
+  if (typeof window.ym !== 'function') {
+    if (goal !== 'offer_click') return false;
+    const deadline = Date.now() + 2500;
+    const retry = () => {
+      if (Date.now() > deadline) return;
+      if (typeof window.ym === 'function') deliverGoal(counterId, goal);
+      else if (Date.now() < deadline) window.setTimeout(retry, 100);
+    };
+    window.setTimeout(retry, 100);
+    return true;
+  }
+  return deliverGoal(counterId, goal);
+}
 
+function deliverGoal(counterId: number, goal: Goal): boolean {
   try {
-    window.ym(counterId, 'reachGoal', goal);
+    window.ym?.(counterId, 'reachGoal', goal);
     return true;
   } catch {
     // Analytics failures must not prevent the result from being shown.

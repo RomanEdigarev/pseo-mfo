@@ -9,6 +9,7 @@ import { getExpensiveCreditThreshold, scorePreparedMfoOffers, type MfoScoringInp
 import { moneyInputPattern, rubInput } from '@/lib/form-values';
 import { sendMetrikaGoal } from '@/lib/metrika';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { PublicOffer } from '@/lib/offer-publication';
 import { defaultMfoScoringParams, payoutLabels, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { creditHistoryLabels, incomeStabilityLabels, parseMfoScoringForm } from '@/lib/mfo/scoring-form';
 import { MfoScoringResultView } from './mfo-scoring-result';
@@ -40,8 +41,9 @@ function Field({ name, id = name, label, hint, ...props }: InputHTMLAttributes<H
 
 type Calculation = { input: MfoScoringInput; result: MfoScoringResult };
 
-export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false }: {
+export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false }: {
   catalog: PublicMfoOffer[] | null;
+  alternatives?: PublicOffer[];
   today: string;
   metrikaCounterId: number | null;
   pageSlug?: string;
@@ -302,7 +304,7 @@ export function MfoScoringForm({ catalog, today, metrikaCounterId, pageSlug = 'p
       </div>
       {!showPreview && <div className={`${rightColumn} mt-5 lg:mt-0`}>
         {calculation ? (
-          <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} showRepaymentEstimate={compactOnMobile} />
+          <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} alternatives={alternatives} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} showRepaymentEstimate={compactOnMobile} />
         ) : (
           <aside className="rounded-2xl border border-teal-900/10 bg-[#e8efea] p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Что покажет расчёт</h2>

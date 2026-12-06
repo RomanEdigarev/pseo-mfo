@@ -73,6 +73,10 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   if (offer.category === 'mfo' && zeroPercentApplied) {
     badges.push({ label: offer.firstLoanPromotion?.availableForRepeat ? '0% при возврате в срок' : '0% первый заём', tone: 'teal' });
   }
+  if (offer.category === 'mfo' && offer.intentTags?.includes('new_mfo')) badges.push({ label: 'Новое МФО', tone: 'teal' });
+  if (offer.category === 'mfo' && offer.maxAmountRub >= 50_000) {
+    badges.push({ label: `До ${rub.format(offer.maxAmountRub)} ₽`, tone: 'teal' });
+  }
   if (offer.hasSbp) badges.push({ label: 'СБП', tone: 'teal' });
   if (offer.isRoundTheClock) badges.push({ label: '24/7', tone: 'teal' });
   const facts = offerFacts(offer);
@@ -81,6 +85,10 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   const rate = offer.rateText.replace(/^ставка\s+/i, '');
   const heading = <h4 className={`min-w-0 text-xl font-bold text-slate-900 ${compactOnMobile ? 'max-md:text-lg max-md:leading-tight' : ''}`}>{offer.title}</h4>;
   const showFooterMarking = adMarkingInFooter && offer.category === 'mfo';
+  const registryDate = offer.cbrRegistryNumber && offer.termsVerifiedAt
+    ? offer.termsVerifiedAt.split('-').reverse().join('.') : null;
+  const profile = offer.approvalProfile;
+  const hasSupplement = Boolean(registryDate || profile);
   const adMarking = <>Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}</>;
   const loanPricing = <>
     <p>{`Полная стоимость кредита (займа) ${psk}`.replace(/(\S)\s+(годовых)$/u, '$1\u00A0$2')}</p>
@@ -108,7 +116,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               )}
               {badges.length > 0 && (
                 <ul className="flex min-w-0 flex-wrap gap-1.5">
-                  {badges.map((badge) => (
+                  {badges.slice(0, 2).map((badge) => (
                     <li
                       key={badge.label}
                       className={`${badge.tone === 'teal'
@@ -146,7 +154,6 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
             <PartnerGoLink
               href={partnerGoHref(offer.id, pageSlug, calcSegment, position)}
               metrikaCounterId={metrikaCounterId}
-              newTab={Boolean(application)}
               onActivate={application?.onActivate}
               className={`relative flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 py-3 text-center font-semibold text-white shadow-sm transition hover:bg-teal-900 sm:w-auto sm:min-w-56 ${application ? 'px-3 text-sm leading-tight' : 'px-5 text-base'}`}
             >
@@ -161,7 +168,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               )}
             </PartnerGoLink>
             {offer.category === 'mfo' && offer.isRoundTheClock && (
-              <p className="mt-2 text-center text-xs font-normal text-slate-500">Онлайн-оформление 24/7</p>
+              <p className={`mt-2 text-center text-xs font-normal text-slate-500 ${compactOnMobile ? 'max-md:hidden' : ''}`}>Онлайн-оформление 24/7</p>
             )}
           </div>
           {!showFooterMarking && (
@@ -182,18 +189,32 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
         <p className="flex min-h-16 items-center bg-amber-50 px-4 py-3 text-sm font-medium leading-relaxed text-slate-900">{bankruptcyWarning}</p>
       ) : (
         <footer className={showFooterMarking
-          ? 'mx-3 mb-2 rounded-lg bg-slate-50/70 py-1 text-xs leading-[15px] text-slate-700'
+          ? `mx-3 mb-2 rounded-lg bg-slate-50/70 ${hasSupplement ? 'py-0.5' : 'py-1'} text-xs leading-[15px] text-slate-700`
           : 'border-t border-slate-200 bg-slate-50 text-sm leading-relaxed text-slate-700'}>
           <a href={offer.officialTermsUrl} rel="nofollow sponsored" className={showFooterMarking
-            ? 'flex min-h-[30px] items-center px-2 font-medium underline decoration-slate-400 underline-offset-2 hover:text-teal-800'
+            ? `flex ${hasSupplement ? 'min-h-[22px]' : 'min-h-[30px]'} items-center px-2 font-medium underline decoration-slate-400 underline-offset-2 hover:text-teal-800`
             : 'flex min-h-14 items-center border-b border-slate-200 px-4 py-3 font-medium text-teal-800 underline underline-offset-2'}>
             Изучите все условия кредита (займа)
           </a>
-          <p className={showFooterMarking ? 'flex min-h-8 items-center px-2 py-0.5' : 'flex min-h-14 items-center px-4 py-3'}>Оценивайте свои финансовые возможности и риски</p>
+          <p className={showFooterMarking ? `flex ${hasSupplement ? 'min-h-[22px]' : 'min-h-8 py-0.5'} items-center px-2` : 'flex min-h-14 items-center px-4 py-3'}>Оценивайте свои финансовые возможности и риски</p>
           {showFooterMarking && (
             <>
               <div className="px-2 pb-0.5 text-slate-600">{loanPricing}</div>
               <p className="px-2 text-[11px] leading-[14px] text-slate-600">{adMarking}</p>
+              {hasSupplement && (
+                <div className="px-2 text-[11px] leading-[15px]">
+                  {profile ? (
+                    <details>
+                      <summary className="cursor-pointer font-medium text-teal-900">
+                        Кому одобряют / Почему отказ{registryDate && <span className="ml-1 inline-block bg-teal-50 px-1 font-normal text-teal-950">Реестр ЦБ · Проверено {registryDate}</span>}
+                      </summary>
+                      <p className="mt-1">Кому подходит: {profile.bestFor.join('; ')}.</p>
+                      <p className="mt-1">Причины отказа: {profile.rejectReasons.join('; ')}.</p>
+                      {registryDate && <p className="mt-1">Реестр ЦБ № {offer.cbrRegistryNumber} · Проверено {registryDate}</p>}
+                    </details>
+                  ) : <p title={`Запись № ${offer.cbrRegistryNumber}`}>Реестр ЦБ · Проверено {registryDate}</p>}
+                </div>
+              )}
             </>
           )}
         </footer>

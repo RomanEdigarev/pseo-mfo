@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partnerEventId, partnerEventStatus } from './partner-networks';
 
 export const positiveDatabaseInteger = z.string().regex(/^[1-9]\d{0,9}$/)
   .transform(Number).pipe(z.number().int().max(2_147_483_647));
@@ -29,7 +30,7 @@ export function readQueryFields(query: URLSearchParams, fields: readonly string[
   return entries;
 }
 
-export function trackingUrl(affiliateUrl: string, clickId: string, attribution: ClickAttribution, leadgid: boolean): URL {
+export function trackingUrl(affiliateUrl: string, clickId: string, attribution: ClickAttribution, leadgid: boolean, clickIdParam?: string): URL {
   const url = new URL(affiliateUrl);
   url.searchParams.set('sub1', attribution.pageSlug);
   url.searchParams.set('sub2', attribution.calcSegment);
@@ -42,6 +43,7 @@ export function trackingUrl(affiliateUrl: string, clickId: string, attribution: 
     url.searchParams.set('aff_sub3', String(attribution.position));
     url.searchParams.set('aff_sub4', clickId);
   }
+  if (clickIdParam) url.searchParams.set(clickIdParam, clickId);
   return url;
 }
 
@@ -52,19 +54,39 @@ export const rublePayout = z.union([z.string(), z.number().finite().transform(St
     return `${Number(rubles)}.${kopecks.padEnd(2, '0')}`;
   });
 
-export const leadgidPostback = z.object({
+const postbackFields = {
   aff_sub: z.string().trim().toLowerCase().uuid(),
-  lead_id: z.string().regex(/^[1-9]\d{0,19}$/),
-  goal_id: z.string().regex(/^(?:0|[1-9]\d{0,19})$/),
-  status: z.string().trim().toLowerCase().pipe(z.enum(['pending', 'approved', 'rejected'])),
   payout: z.union([rublePayout, z.literal('').transform(() => undefined)]).optional(),
   currency: z.string().trim().toUpperCase().pipe(z.literal('RUB')),
-}).transform(({ aff_sub, lead_id, goal_id, status, payout }) => ({
-  clickId: aff_sub,
-  leadId: lead_id,
-  goalId: goal_id,
-  status,
-  payoutRub: payout,
-}));
+};
+
+function normalizePostback({ aff_sub, lead_id, goal_id, status, payout }: {
+  aff_sub: string; lead_id: string; goal_id: string; status: z.infer<typeof partnerEventStatus>; payout?: string;
+}) {
+  return {
+    clickId: aff_sub,
+    leadId: lead_id,
+    goalId: goal_id,
+    status,
+    payoutRub: payout,
+  };
+}
+
+export const leadgidPostback = z.object({
+  ...postbackFields,
+  lead_id: z.string().regex(/^[1-9]\d{0,19}$/),
+  goal_id: z.string().regex(/^(?:0|[1-9]\d{0,19})$/),
+  status: z.string().trim().toLowerCase().pipe(partnerEventStatus),
+}).transform(normalizePostback);
+
+export function partnerPostback(statusMap: Record<string, z.infer<typeof partnerEventStatus>> = {}) {
+  return z.object({
+    ...postbackFields,
+    lead_id: partnerEventId,
+    goal_id: partnerEventId,
+    status: z.string().trim().toLowerCase().transform((status) =>
+      Object.hasOwn(statusMap, status) ? statusMap[status] : status).pipe(partnerEventStatus),
+  }).transform(normalizePostback);
+}
 
 export type LeadgidPostback = z.output<typeof leadgidPostback>;

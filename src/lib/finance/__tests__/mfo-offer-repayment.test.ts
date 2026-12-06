@@ -12,6 +12,9 @@ describe('Расчёт суммы к возврату в карточке МФО
     expect(estimateMfoOfferRepayment({ ...offer, dailyRatePct: 0 }, selected)).toMatchObject({
       dailyRatePct: 0, overpaymentRub: 0, totalReturnRub: 20_000,
     });
+    expect(estimateMfoOfferRepayment({ ...offer, dailyRatePct: 0.547 }, selected)).toMatchObject({
+      dailyRatePct: 0.547, overpaymentRub: 3_282, totalReturnRub: 23_282,
+    });
   });
 
   it.each([undefined, null, NaN, -1, 1])('применяет предел дневной ставки при значении %s', (dailyRatePct) => {

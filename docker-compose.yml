@@ -1,7 +1,15 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
@@ -17,6 +25,8 @@ services:
   web:
     build: .
     restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -30,6 +40,8 @@ services:
 
   db-tools:
     profiles: [tools]
+    mem_limit: 512m
+    logging: *logging
     build:
       context: .
       target: db-tools

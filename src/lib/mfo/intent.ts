@@ -10,6 +10,16 @@ export type MfoIntentPreferences = { zeroPercent: boolean; sbp: boolean; noCalls
 
 export const defaultMfoScoringParams = { amountRub: 10_000, termDays: 14 };
 
+export const intentBoostRules = {
+  priorityTag: 'new_mfo',
+  prioritySlugs: /^(?:novye|maloizvestnye)-mfo(?:-\d{4})?$/,
+  prioritySlots: 3,
+  residentsSlug: /^nerezidentam(?:-|$)/,
+  highLimitSlug: 'do-50000',
+  highLimitRub: 50_000,
+  promotionSlug: 'pod-0-procentov',
+} as const;
+
 export const payoutLabels = {
   card_mir: 'Карта МИР',
   card_visa_mc: 'Карта Visa или Mastercard',
@@ -31,13 +41,17 @@ export function getMfoIntentPreset(rules: PageFilters, example?: CostExample): M
   };
 }
 
-export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntentPreset) {
+export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntentPreset, pageSlug = '') {
+  const intent = pageSlug.replace(/^zaimy-/, '');
+  const { residentsSlug, highLimitSlug, highLimitRub, promotionSlug } = intentBoostRules;
   return catalog.filter((offer) =>
+    (!residentsSlug.test(intent) || offer.intentTags?.includes('non_resident')) &&
+    (intent !== highLimitSlug || offer.maxAmountRub >= highLimitRub) &&
     (!preset.payoutMethod || offer.payoutMethods.includes(preset.payoutMethod)) &&
     (!preset.badCreditOk || offer.acceptsBadCredit) &&
     (!preset.roundTheClockOnly || offer.isRoundTheClock) &&
     (!preset.noPhoneCallsOnly || offer.noPhoneCalls) &&
-    (!preset.zeroPercentOnly || offer.firstLoanPromotion)
+    (!(preset.zeroPercentOnly || intent === promotionSlug) || offer.firstLoanPromotion)
   );
 }
 
@@ -48,15 +62,23 @@ export function isPresetZeroPercentEligible(offer: PublicMfoOffer, terms: MfoLoa
     terms.termDays >= promo.minTermDays && terms.termDays <= promo.maxTermDays;
 }
 
-export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset, preferences?: MfoIntentPreferences) {
+export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPreset, preferences?: MfoIntentPreferences, pageSlug = '') {
   const { amountRub, termDays } = preset;
+  const intent = pageSlug.replace(/^zaimy-/, '');
   if (amountRub < (preset.minAmountRub ?? 1) || amountRub > (preset.maxAmountRub ?? Infinity)) return [];
 
-  return catalog.filter((offer) => {
+  const ranked = filterIntentCatalog(catalog, preset, pageSlug).filter((offer) => {
     if (preferences?.sbp && !offer.payoutMethods.includes('sbp')) return false;
     if (preferences?.noCalls && !offer.noPhoneCalls) return false;
     if (amountRub < offer.minAmountRub || amountRub > offer.maxAmountRub ||
         termDays < offer.minTermDays || termDays > offer.maxTermDays) return false;
-    return !(preset.zeroPercentOnly || preferences?.zeroPercent) || isPresetZeroPercentEligible(offer, preset);
-  }).sort((a, b) => b.priorityWeight - a.priorityWeight || b.epcRub - a.epcRub || a.id - b.id);
+    return !(preset.zeroPercentOnly || intent === intentBoostRules.promotionSlug || preferences?.zeroPercent) ||
+      isPresetZeroPercentEligible(offer, preset);
+  }).sort((a, b) => b.epcRub - a.epcRub || b.priorityWeight - a.priorityWeight || a.id - b.id);
+
+  if (!intentBoostRules.prioritySlugs.test(intent)) return ranked;
+  const promoted = ranked.filter((offer) => offer.intentTags?.includes(intentBoostRules.priorityTag))
+    .slice(0, intentBoostRules.prioritySlots);
+  const promotedIds = new Set(promoted.map(({ id }) => id));
+  return [...promoted, ...ranked.filter(({ id }) => !promotedIds.has(id))];
 }

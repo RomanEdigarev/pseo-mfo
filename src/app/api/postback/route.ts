@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { getEnv } from '@/lib/env';
-import { leadgidPostback, readQueryFields } from '@/lib/partner-tracking';
-import { recordLeadgidPostback } from '@/lib/partner-tracking-store';
+import { getEnv, getPartnerPostback } from '@/lib/env';
+import { partnerNetwork } from '@/lib/partner-networks';
+import { leadgidPostback, partnerPostback, readQueryFields } from '@/lib/partner-tracking';
+import { recordLeadgidPostback, recordPartnerPostback } from '@/lib/partner-tracking-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,22 +20,29 @@ function authorized(secret: string, candidate: string | undefined): boolean {
 
 async function postback(request: Request): Promise<Response> {
   const query = new URL(request.url).searchParams;
+  const selection = readQueryFields(query, ['network']);
+  const network = partnerNetwork.safeParse(selection?.network ?? 'leadgid');
+  if (!selection || !network.success) return result(400);
+
   const auth = request.headers.get('authorization');
   const secretInQuery = request.method === 'GET' ? readQueryFields(query, ['secret'])?.secret : undefined;
   const candidate = auth === null ? secretInQuery : /^Bearer (.+)$/i.exec(auth)?.[1];
 
   try {
-    const secret = getEnv().POSTBACK_SECRET;
+    const config = network.data === 'leadgid' ? null : getPartnerPostback(network.data);
+    const secret = network.data === 'leadgid' ? getEnv().POSTBACK_SECRET : config?.secret;
     if (!secret) return result(503);
     if (!authorized(secret, candidate)) return result(401);
 
     const fields: unknown = request.method === 'GET'
       ? readQueryFields(query, ['aff_sub', 'lead_id', 'goal_id', 'status', 'payout', 'currency'])
       : await request.json().catch(() => null);
-    const event = leadgidPostback.safeParse(fields);
+    const event = (network.data === 'leadgid' ? leadgidPostback : partnerPostback(config?.statusMap)).safeParse(fields);
     if (!event.success) return result(400);
 
-    const status = await recordLeadgidPostback(event.data);
+    const status = network.data === 'leadgid'
+      ? await recordLeadgidPostback(event.data)
+      : await recordPartnerPostback(event.data, network.data);
     return result({ ok: 200, not_found: 404, missing_payout: 400, conflicting_click: 409 }[status]);
   } catch {
     return result(503);
