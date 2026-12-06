@@ -113,7 +113,8 @@ export function getExpensiveCreditThreshold(applicationDate: string) {
   return applicationDate < '2027-04-01' ? 200 : 100;
 }
 
-function getExpensiveCreditLimit(input: ApplicationNumbers) {
+function getExpensiveCreditLimit(input: Pick<ApplicationNumbers, 'applicationDate' | 'outstandingOver200PskCount' |
+  'outstandingOver100PskCount' | 'daysSinceOver100PskSettlement'>) {
   const thresholdPct = getExpensiveCreditThreshold(input.applicationDate);
   if (thresholdPct === null) return null;
   if (thresholdPct === 200) {
@@ -147,6 +148,63 @@ function passesFirewall(offer: RankedMfoMatch['offer'], affiliateUrl: string): b
 }
 
 const pskPctSchema = z.number().finite().nonnegative();
+
+const DAY_MS = 86_400_000;
+const onlineMfoCheckInput = z.object({
+  applicationDate: z.string().date(),
+  lender: z.enum(['mfc', 'mcc']),
+  pskPct: pskPctSchema.optional(),
+  activeExpensiveCount: count.optional(),
+  lastExpensiveSettlement: z.string().date().nullable().optional(),
+  hasBiometrics: z.boolean().optional(),
+  hasSelfBan: z.boolean().optional(),
+  fraudDatabase: z.enum(['no', 'suspected', 'confirmed', 'unknown']),
+}).refine(({ applicationDate, lastExpensiveSettlement }) =>
+  !lastExpensiveSettlement || lastExpensiveSettlement <= applicationDate, { path: ['lastExpensiveSettlement'] });
+
+export type OnlineMfoCheckInput = z.input<typeof onlineMfoCheckInput>;
+
+export function checkOnlineMfoEligibility(input: OnlineMfoCheckInput) {
+  const parsed = onlineMfoCheckInput.safeParse(input);
+  if (!parsed.success) return null;
+  const { applicationDate, lender, pskPct, activeExpensiveCount, lastExpensiveSettlement,
+    hasBiometrics, hasSelfBan, fraudDatabase } = parsed.data;
+  const blockers: Array<'self_ban' | 'biometrics' | 'fraud_database' | 'expensive_count' | 'expensive_wait'> = [];
+  const unknown: Array<'self_ban' | 'biometrics' | 'fraud_database' | 'expensive_limit'> = [];
+  const biometricsRequired = applicationDate >= (lender === 'mfc' ? '2026-03-01' : '2027-03-01');
+  if (biometricsRequired && hasBiometrics === false) blockers.push('biometrics');
+  if (biometricsRequired && hasBiometrics === undefined) unknown.push('biometrics');
+  if (hasSelfBan === true) blockers.push('self_ban');
+  if (hasSelfBan === undefined) unknown.push('self_ban');
+  if (applicationDate >= '2026-03-01') {
+    if (fraudDatabase === 'confirmed') blockers.push('fraud_database');
+    if (fraudDatabase === 'suspected' || fraudDatabase === 'unknown') unknown.push('fraud_database');
+  }
+
+  const settlementTime = lastExpensiveSettlement ? Date.parse(lastExpensiveSettlement) : lastExpensiveSettlement === null ? null : undefined;
+  const elapsedDays = typeof settlementTime === 'number'
+    ? (Date.parse(applicationDate) - settlementTime) / DAY_MS
+    : settlementTime;
+  const creditLimit = getExpensiveCreditLimit({
+    applicationDate,
+    outstandingOver200PskCount: activeExpensiveCount,
+    outstandingOver100PskCount: activeExpensiveCount,
+    daysSinceOver100PskSettlement: elapsedDays,
+  });
+  let nextExpensiveDate: string | null = null;
+  if (creditLimit && (pskPct === undefined || pskPct > creditLimit.thresholdPct)) {
+    if (creditLimit.borrowerAtLimit && pskPct !== undefined) {
+      if (activeExpensiveCount !== undefined && activeExpensiveCount >= (creditLimit.thresholdPct === 100 ? 1 : 2)) {
+        blockers.push('expensive_count');
+      }
+      if (creditLimit.thresholdPct === 100 && typeof settlementTime === 'number' && typeof elapsedDays === 'number' && elapsedDays < 4) {
+        blockers.push('expensive_wait');
+        if (activeExpensiveCount === 0) nextExpensiveDate = new Date(settlementTime + 4 * DAY_MS).toISOString().slice(0, 10);
+      }
+    } else if (creditLimit.borrowerAtLimit !== false) unknown.push('expensive_limit');
+  }
+  return { blockers, unknown, biometricsRequired, thresholdPct: creditLimit?.thresholdPct ?? null, nextExpensiveDate };
+}
 
 export function prepareMfoOffer({ affiliateUrl, ...offer }: CatalogMfoOffer): PreparedMfoOffer | null {
   return offer.isActive && passesFirewall(offer, affiliateUrl) ? offer : null;

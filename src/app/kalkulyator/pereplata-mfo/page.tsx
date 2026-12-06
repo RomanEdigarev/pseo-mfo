@@ -6,6 +6,7 @@ import { SchemaPage } from '@/components/pseo/schema-page';
 import { getMetrikaCounterId } from '@/lib/env';
 import { calculatorPaths, canonicalMetadata } from '@/lib/pseo/urls';
 import { MfoCalculator } from './mfo-calculator';
+import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 
 const metadata = {
   title: 'Калькулятор переплаты по микрозайму — Опора',
@@ -38,6 +39,7 @@ export default async function MfoCalculatorPage() {
         </div>
         <MfoCalculator metrikaCounterId={getMetrikaCounterId()} />
       </div>
+      <OverdueSimulator contractDate={new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)} />
     </main>
   );
 }

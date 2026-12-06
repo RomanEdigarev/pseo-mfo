@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import Link from 'next/link';
 import { canonicalMetadata, sitePaths } from '@/lib/pseo/urls';
 
 export async function generateMetadata() {
@@ -16,6 +17,11 @@ export default function AboutPage() {
       <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">О сервисе «Опора»</h1>
       <div className="mt-5 max-w-3xl space-y-7 leading-relaxed text-slate-700">
         <p>«Опора» помогает разобраться в долговой нагрузке, сравнить условия микрозаймов и предварительно оценить варианты банкротства. Инструменты доступны без регистрации.</p>
+        <section aria-labelledby="review">
+          <h2 id="review" className="text-2xl font-semibold text-slate-900">Проверка материалов</h2>
+          <p className="mt-2">Редакционная сверка нормативных источников проведена <time dateTime="2026-12-07">7 декабря 2026 года</time>. Для материалов о займах проверены даты и условия применения 353-ФЗ, 545-ФЗ и 161-ФЗ по разъяснениям Банка России. Расчёты проверяются автоматическими тестами на пограничных значениях.</p>
+          <p className="mt-2"><Link href={sitePaths.methodology} className="font-medium text-teal-900 underline underline-offset-2">Методология и источники</Link></p>
+        </section>
         <section aria-labelledby="disclaimer">
           <h2 id="disclaimer" className="text-2xl font-semibold text-slate-900">Дисклеймер</h2>
           <p className="mt-2">Материалы и результаты расчётов носят справочный характер. Оценка переплаты зависит от условий договора и введённых данных. Для решения по конкретной ситуации может понадобиться консультация юриста.</p>

@@ -9,12 +9,13 @@ export const clusterPaths = {
   mfo_intent: '/zaimy',
 } as const satisfies Record<PageCluster, string>;
 
-export const sitePaths = { home: '/', about: '/about', privacy: '/privacy', contacts: '/contacts' } as const;
+export const sitePaths = { home: '/', about: '/about', privacy: '/privacy', contacts: '/contacts', methodology: '/metodologiya' } as const;
 export const sitemapIndexPath = '/sitemap.xml';
 export const calculatorPaths = {
   bfl: '/kalkulyator/bankrotstvo',
   mfo_cap: '/kalkulyator/pereplata-mfo',
   mfo_scoring: '/kalkulyator/podbor-zaima',
+  mfo_eligibility: '/kalkulyator/proverka-545-fz',
 } as const;
 
 export function pseoPath(cluster: PageCluster, slug: string) {

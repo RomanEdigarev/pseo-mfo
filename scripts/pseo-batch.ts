@@ -9,6 +9,12 @@ import { MfoIntentPageSchema, PseoPageContentSchema } from '../src/lib/schemas/p
 export const cityPreviewFile = 'generated-pages-preview.json';
 export const mfoPreviewFile = 'generated-mfo-pages-preview.json';
 
+const livePreview = z.object({ generation: z.object({ source: z.literal('llm'), model: z.string().min(1) }) });
+
+export function assertLiveBatch(...batches: unknown[]) {
+  for (const batch of batches) validatePseoData(z.array(livePreview), batch, 'live generation provenance');
+}
+
 export const cityPreviewSchema = z.object({
   slug: pseoSlug,
   cluster: z.literal('bfl_city'),
@@ -61,7 +67,7 @@ export function validatePseoData<T>(schema: z.ZodType<T>, input: unknown, label:
 }
 
 function parsePreview<T>(schema: z.ZodType<T>, input: unknown, filename: string): T[] {
-  const rows = validatePseoData(z.array(z.unknown()).nonempty(), input, filename);
+  const rows = validatePseoData(z.array(z.unknown()), input, filename);
   return rows.map((row, index) => {
     if (isBlockedBrandText(JSON.stringify(row))) {
       throw new Error(`Firewall violation in ${filename}, row ${index + 1}`);
@@ -85,6 +91,7 @@ export function assertUniqueTitles(rows: ReadonlyArray<{ slug: string; title: st
 export function parsePageBatch(cityData: unknown, mfoData: unknown): ImportedPage[] {
   const cities = parsePreview(cityPreviewSchema, cityData, cityPreviewFile);
   const intents = parsePreview(mfoPreviewSchema, mfoData, mfoPreviewFile);
+  if (!cities.length && !intents.length) throw new Error('Empty pSEO batch');
   const rows: ImportedPage[] = [...cities, ...intents].map((page) => {
     const { slug, cluster, data: { title, description, h1, ...contentJson } } = page;
     return {

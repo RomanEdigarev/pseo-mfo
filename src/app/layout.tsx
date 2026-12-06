@@ -46,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               <Link href={clusterPaths.mfo_intent} className="hover:underline">Займы</Link>
               <Link href={clusterPaths.bfl_city} className="hover:underline">Банкротство по городам</Link>
               <Link href={sitePaths.about} className="hover:underline">Дисклеймер</Link>
+              <Link href={sitePaths.methodology} className="hover:underline">Методология</Link>
               <Link href={sitePaths.privacy} className="hover:underline">Политика конфиденциальности</Link>
               <Link href={sitePaths.contacts} className="hover:underline">Контакты</Link>
             </nav>

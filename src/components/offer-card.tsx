@@ -3,6 +3,7 @@ import { Check, LoaderCircle } from 'lucide-react';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import { complaintsReport, getCbrComplaintIndicator } from '@/lib/mfo/cbr-complaints';
 import type { PublicOffer } from '@/lib/offer-publication';
 import { partnerGoHref } from '@/lib/partner-tracking';
 
@@ -16,6 +17,8 @@ const categoryLabels = {
 } satisfies Record<PublicOffer['category'], string>;
 
 const rub = new Intl.NumberFormat('ru-RU');
+const complaintNumber = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 5 });
+const complaintColors = { green: 'bg-green-600', amber: 'bg-amber-500', red: 'bg-red-600' };
 
 type OfferCardOffer = PublicOffer & Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'ageMin' | 'ageMax' | 'payoutMethods' | 'firstLoanPromotion'>>;
 
@@ -88,6 +91,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   const registryDate = offer.cbrRegistryNumber && offer.termsVerifiedAt
     ? offer.termsVerifiedAt.split('-').reverse().join('.') : null;
   const profile = offer.approvalProfile;
+  const complaints = offer.category === 'mfo' ? getCbrComplaintIndicator(offer.inn) : null;
   const hasSupplement = Boolean(registryDate || profile);
   const adMarking = <>Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}</>;
   const loanPricing = <>
@@ -217,6 +221,11 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               )}
             </>
           )}
+          {complaints && <a href={complaintsReport.url} className="flex min-h-6 items-center gap-1.5 px-2 py-1 text-[11px] leading-tight text-slate-700 underline decoration-slate-400 underline-offset-2">
+            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${complaintColors[complaints.tone]}`} />
+            {complaints.value === null ? `Вне таблиц жалоб ЦБ за ${complaintsReport.year} год` :
+              `${complaintNumber.format(complaints.value)} жалоб на 100 тыс. договоров · ЦБ, ${complaintsReport.year}`}
+          </a>}
         </footer>
       )}
     </Article>

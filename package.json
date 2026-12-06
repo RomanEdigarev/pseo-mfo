@@ -16,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "offer:sync": "tsx scripts/sync-offers.ts",
     "pseo:generate": "tsx scripts/generate-pages.ts",
+    "pseo:check-dup": "tsx scripts/check-uniqueness.ts",
     "pseo:import": "tsx scripts/import-pages.ts",
     "verify": "npm run check:firewall && npm run typecheck && npm run lint && npm run test && npm run build",
     "db:seed": "tsx scripts/seed.ts",

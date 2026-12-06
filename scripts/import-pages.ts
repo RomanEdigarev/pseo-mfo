@@ -1,12 +1,19 @@
 import '../src/lib/load-env';
+import { parseArgs } from 'node:util';
 import { inArray, sql } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { geoEntities, pages } from '../src/db/schema';
 import { parsePublishedPage } from '../src/lib/pseo/page-record';
-import { assertUniqueTitles, cityPreviewFile, mfoPreviewFile, parsePageBatch, readPreview } from './pseo-batch';
+import { assertLiveBatch, assertUniqueTitles, cityPreviewFile, mfoPreviewFile, parsePageBatch, readPreview } from './pseo-batch';
+import { assertUniqueCopy } from './pseo-uniqueness';
 
 async function importPages() {
-  const rows = parsePageBatch(readPreview(cityPreviewFile), readPreview(mfoPreviewFile));
+  const { values } = parseArgs({ options: { 'require-live': { type: 'boolean' } } });
+  const cityData = readPreview(cityPreviewFile);
+  const mfoData = readPreview(mfoPreviewFile);
+  if (values['require-live']) assertLiveBatch(cityData, mfoData);
+  const rows = parsePageBatch(cityData, mfoData);
+  assertUniqueCopy(rows);
   const citySlugs = rows.flatMap(({ geoSlug }) => geoSlug === null ? [] : [geoSlug]);
   const incoming = new Map(rows.map((row) => [row.slug, row]));
   const { db } = await import('../src/db');
@@ -28,6 +35,7 @@ async function importPages() {
 
       const existing = await tx.select({
         slug: pages.slug, cluster: pages.cluster, geoSlug: pages.geoSlug, title: pages.title,
+        contentJson: pages.contentJson,
       }).from(pages);
       for (const page of existing) {
         const replacement = incoming.get(page.slug);
@@ -36,6 +44,9 @@ async function importPages() {
         }
       }
       assertUniqueTitles([...existing.filter(({ slug }) => !incoming.has(slug)), ...rows]);
+      const preserved = existing.filter(({ slug, cluster }) =>
+        !incoming.has(slug) && (cluster === 'bfl_city' || cluster === 'mfo_intent'));
+      assertUniqueCopy(rows, preserved);
 
       const written = await tx.insert(pages)
         .values(rows.map((row) => ({ ...row, isPublished: false })))

@@ -5,6 +5,7 @@ dist/
 coverage/
 .env*
 !.env.example
+/.pseo-generation.json*
 *.log
 *.dump
 .app-db.*

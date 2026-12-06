@@ -244,3 +244,96 @@ export function calculateMfoLegalCap(input: MfoLoanInput): MfoCapResult {
     violations,
   };
 }
+
+/** Минимальное время передачи денег для стандартного договора, на который распространяется ст. 7 ч. 9.3. */
+export function loanDisbursementDelayHours(amountRub: number): 0 | 4 | 48 {
+  if (amountRub > 200_000) return 48;
+  return amountRub >= 50_000 ? 4 : 0;
+}
+
+const simulationInput = z.object({
+  contractDate: z.string().date().refine((date) => date >= MFO_LEGAL_LIMITS.CURRENT_ACCRUAL_CAP_START_DATE && date <= '9998-12-31'),
+  principalRub: z.number().int().min(1).max(1_000_000),
+  termDays: days.min(1).max(365),
+  overdueDays: days.max(365),
+  startsAtZero: z.boolean(),
+  schedule: z.enum(['single', 'fortnight', 'monthly']),
+});
+
+export type MfoSimulationInput = z.input<typeof simulationInput>;
+
+function installmentDates(contractDate: string, termDays: number, schedule: 'fortnight' | 'monthly') {
+  const dates: number[] = [];
+  const signed = new Date(contractDate);
+  for (let index = 1; ; index++) {
+    let offset = index * 14;
+    if (schedule === 'monthly') {
+      const due = new Date(signed);
+      due.setUTCDate(1);
+      due.setUTCMonth(due.getUTCMonth() + index + 1);
+      due.setUTCDate(0);
+      due.setUTCDate(Math.min(signed.getUTCDate(), due.getUTCDate()));
+      offset = (due.getTime() - signed.getTime()) / DAY_MS;
+    }
+    dates.push(Math.min(offset, termDays));
+    if (offset >= termDays) return dates;
+  }
+}
+
+export function simulateMfoOverdue(input: MfoSimulationInput) {
+  const parsed = simulationInput.safeParse(input);
+  if (!parsed.success) return null;
+  const { contractDate, principalRub, termDays, overdueDays, startsAtZero, schedule } = parsed.data;
+  const byInstallments = schedule !== 'single' && principalRub >= 30_000 && principalRub <= 100_000 && termDays > 30;
+  const maxRate = MFO_LEGAL_LIMITS.MAX_DAILY_RATE_PCT;
+  const cap = capAccruals(principalRub, MFO_LEGAL_LIMITS.CURRENT_ACCRUAL_CAP_RATIO);
+  if (byInstallments) {
+    const dates = installmentDates(contractDate, termDays, schedule);
+    const usualPrincipal = Math.floor(principalRub * 100 / dates.length) / 100;
+    let accrued = 0;
+    let interestThroughDue = 0;
+    let beforeLastPayment = principalRub;
+    const payments = dates.map((day, index) => {
+      const remaining = roundRub(principalRub - usualPrincipal * index);
+      const principal = index === dates.length - 1 ? remaining : usualPrincipal;
+      beforeLastPayment = remaining;
+      const periodInterest = interestRub(remaining, maxRate, day - (dates[index - 1] ?? 0));
+      interestThroughDue = roundRub(interestThroughDue + periodInterest);
+      const charged = Math.min(periodInterest, roundRub(cap - accrued));
+      accrued = roundRub(accrued + charged);
+      return { day, paymentRub: roundRub(principal + charged) };
+    });
+    const lateOnly = calculateMfoLegalCap({ contractDate, principalRub, termDays, dailyRatePct: maxRate,
+      overdueDays, overduePrincipalRub: beforeLastPayment, imposedAddonsRub: 0 });
+    if (lateOnly.status !== 'calculated') return null;
+    const total = roundRub(Math.min(cap, accrued + lateOnly.overdueInterestRub + lateOnly.overduePenaltyRub));
+    return {
+      totalRub: roundRub(principalRub + total), interestRub: interestThroughDue,
+      overdueInterestRub: lateOnly.overdueInterestRub, penaltyRub: lateOnly.overduePenaltyRub,
+      extraRub: roundRub(total - accrued), cappedLegalTotalRub: principalRub + cap,
+      capReached: total >= cap, capOverdueDay: null, extensionRub: null, payments,
+    };
+  }
+
+  const calc = (daysLate: number) => calculateMfoLegalCap({ contractDate, principalRub, termDays,
+    dailyRatePct: startsAtZero && daysLate === 0 ? 0 : maxRate, overdueDays: daysLate, imposedAddonsRub: 0 });
+  const result = calc(overdueDays);
+  const onTime = calc(0);
+  if (result.status !== 'calculated' || onTime.status !== 'calculated') return null;
+  let earliest = 0;
+  let latest = 365;
+  while (earliest < latest) {
+    const middle = Math.floor((earliest + latest) / 2);
+    const check = calc(middle);
+    if (check.status === 'calculated' && check.capReached) latest = middle;
+    else earliest = middle + 1;
+  }
+  return {
+    totalRub: result.cappedLegalTotalRub, interestRub: result.contractInterestRub,
+    overdueInterestRub: result.overdueInterestRub, penaltyRub: result.overduePenaltyRub,
+    extraRub: roundRub(result.cappedLegalTotalRub - onTime.cappedLegalTotalRub),
+    cappedLegalTotalRub: principalRub + cap, capReached: result.capReached, capOverdueDay: earliest,
+    extensionRub: overdueDays === 0 ? null : roundRub(principalRub + Math.min(cap, interestRub(principalRub, maxRate, termDays + overdueDays))),
+    payments: [],
+  };
+}

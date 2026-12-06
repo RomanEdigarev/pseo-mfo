@@ -143,11 +143,16 @@ npm run offer:sync -- /путь/к/офферам.json
 ```bash
 npm run db:migrate
 npm run db:seed
-LLM_MOCK_MODE=true npm run pseo:generate
-npm run pseo:import
+npm run pseo:generate -- --resume
+npm run pseo:check-dup -- --require-live
+npm run pseo:import -- --require-live
 ```
 
-Генератор пишет 25 городских страниц и 30 страниц интентов в `src/db/generated-pages-preview.json` и `src/db/generated-mfo-pages-preview.json`. Импорт проверяет оба файла, уникальность заголовков, наличие городов и соответствие примеров финансовому движку. Записи сохраняются одной транзакцией.
+Генератор пишет 25 городских страниц и 30 страниц интентов в `src/db/generated-pages-preview.json` и `src/db/generated-mfo-pages-preview.json`. Для прямого доступа к OpenAI задайте `LLM_BASE_URL=https://api.openai.com/v1`, `LLM_MODEL=gpt-6-luna`, `LLM_MOCK_MODE=false` и `LLM_API_KEY` в `.env.local`.
+
+Выборку можно сузить через `--cluster bfl_city`, `--cluster mfo_intent` и `--slugs slug1,slug2`. Опции `--limit`, `--concurrency`, `--retries` и `--max-completion-tokens` ограничивают запуск. `--resume` продолжает контрольную точку `.pseo-generation.json` с той же моделью и источником. Готовые записи и число токенов сохраняются после каждого ответа. Генератор без `--resume` начинает новую выборку и перезаписывает оба файла предпросмотра после её успешной проверки.
+
+Импорт проверяет происхождение страниц при `--require-live`, уникальность заголовков, наличие городов и соответствие примеров финансовому движку. Текстовые блоки сравниваются по совпадению последовательностей из 3 и 4 слов. Совпадение выше 35% останавливает импорт. В транзакции также проверяются сохранённые в БД страницы, которых нет в пакете. Новые записи сохраняются только после всех проверок.
 
 Новые страницы создаются черновиками (`is_published=false`). Импорт обновляет контент по `slug` и сохраняет текущий статус публикации. Повторный импорт идентичных файлов сохраняет ID и даты обновления.
 
