@@ -50,6 +50,7 @@ export interface CatalogMfoOffer {
     minTermDays: number;
     maxTermDays: number;
     pskPct?: number;
+    availableForRepeat?: boolean;
   };
   acceptsBadCredit: boolean;
   isRoundTheClock: boolean;

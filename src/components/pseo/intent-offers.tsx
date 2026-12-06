@@ -71,7 +71,11 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
             const zeroPercentApplied = offerTerms !== null && isPresetZeroPercentEligible(offer, offerTerms);
             return {
               offer, repayment, zeroPercentApplied, position: index + 1,
-              children: repayment === undefined && zeroPercentApplied && <p className="mt-2 text-sm text-slate-700">Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.</p>,
+              children: repayment === undefined && zeroPercentApplied && <p className="mt-2 text-sm text-slate-700">
+                {offer.firstLoanPromotion?.availableForRepeat
+                  ? 'Акция 0% доступна новым и повторным клиентам при возврате в срок.'
+                  : 'Акция 0% действует для первого займа в этой МФО при соблюдении условий акции.'}
+              </p>,
             };
           })}
         />

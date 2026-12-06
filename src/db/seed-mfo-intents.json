@@ -1,17 +1,17 @@
 [
   {
     "slug": "pod-0-procentov",
-    "h1": "Займы под 0% новым клиентам онлайн",
+    "h1": "Займы под 0% онлайн",
     "intentGroup": "zero_percent",
     "targetAmountRub": 15000,
-    "targetTermDays": 14,
+    "targetTermDays": 7,
     "filterRules": {
       "categories": [
         "mfo"
       ],
       "zeroPercentOnly": true,
       "targetAmountRub": 15000,
-      "targetTermDays": 14,
+      "targetTermDays": 7,
       "defaultCalculator": "mfo_scoring"
     }
   },

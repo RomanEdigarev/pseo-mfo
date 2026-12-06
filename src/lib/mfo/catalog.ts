@@ -11,6 +11,7 @@ const promotion = z.object({
   minTermDays: termDays,
   maxTermDays: termDays,
   pskPct: z.literal(0),
+  availableForRepeat: z.boolean().optional(),
 });
 
 const mfoScoringTerms = z.object({

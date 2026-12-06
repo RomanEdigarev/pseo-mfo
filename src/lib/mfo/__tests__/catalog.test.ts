@@ -53,6 +53,12 @@ describe('getPublicMfoOffer', () => {
     expect(getPublicMfoOffer({ ...publicRow, priorityWeight: 150 }, partner)?.priorityWeight).toBe(150);
   });
 
+  it('exposes confirmed eligibility for returning customers', () => {
+    const firstLoanPromotion = { ...terms.firstLoanPromotion, availableForRepeat: true };
+    expect(getPublicMfoOffer({ ...publicRow, mfoScoringTerms: { ...terms, firstLoanPromotion } }, partner))
+      .toMatchObject({ firstLoanPromotion });
+  });
+
   it('keeps a standard offer when the promotional terms are outside the product bounds', () => {
     expect(getPublicMfoOffer({
       ...publicRow, mfoScoringTerms: { ...terms, firstLoanPromotion: { ...terms.firstLoanPromotion, maxTermDays: 31 } },

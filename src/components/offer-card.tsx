@@ -17,7 +17,7 @@ const categoryLabels = {
 
 const rub = new Intl.NumberFormat('ru-RU');
 
-type OfferCardOffer = PublicOffer & Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'ageMin' | 'ageMax' | 'payoutMethods'>>;
+type OfferCardOffer = PublicOffer & Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'ageMin' | 'ageMax' | 'payoutMethods' | 'firstLoanPromotion'>>;
 
 function payoutText(offer: OfferCardOffer): string {
   const methods = offer.payoutMethods ?? [];
@@ -39,7 +39,10 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
     });
   }
   if (offer.minTermDays != null && offer.maxTermDays != null) {
-    facts.push({ label: 'Срок', value: `${offer.minTermDays} – ${offer.maxTermDays} дней` });
+    const term = offer.minTermDays === offer.maxTermDays
+      ? `${offer.minTermDays} дн.`
+      : `${offer.minTermDays} – ${offer.maxTermDays} дней`;
+    facts.push({ label: 'Срок', value: term });
   }
   facts.push({ label: 'Получение', value: payoutText(offer) });
   if (offer.ageMin != null && offer.ageMax != null) {
@@ -67,7 +70,9 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   const Article = application ? PartnerOfferArticle : 'article';
   const badges: Array<{ label: string; tone: 'teal' | 'slate' }> = [];
   if (offer.category !== 'mfo') badges.push({ label: categoryLabels[offer.category], tone: 'slate' });
-  if (offer.category === 'mfo' && zeroPercentApplied) badges.push({ label: '0% первый заём', tone: 'teal' });
+  if (offer.category === 'mfo' && zeroPercentApplied) {
+    badges.push({ label: offer.firstLoanPromotion?.availableForRepeat ? '0% при возврате в срок' : '0% первый заём', tone: 'teal' });
+  }
   if (offer.hasSbp) badges.push({ label: 'СБП', tone: 'teal' });
   if (offer.isRoundTheClock) badges.push({ label: '24/7', tone: 'teal' });
   const facts = offerFacts(offer);

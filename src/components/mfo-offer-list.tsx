@@ -122,7 +122,8 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
               listScore={listScores?.[index]}
               adMarkingInFooter={loanIntent}
               updating={updating}
-              repaymentEstimate={repayment !== undefined && <MfoRepaymentEstimate estimate={repayment} zeroPercent={zeroPercentApplied} />}
+              repaymentEstimate={repayment !== undefined && <MfoRepaymentEstimate estimate={repayment} zeroPercent={zeroPercentApplied}
+                availableForRepeat={offer.firstLoanPromotion?.availableForRepeat} />}
               application={loanIntent ? {
                 label: repayment ? (zeroPercentApplied
                   ? `Забрать ${rub.format(repayment.amountRub)} под 0% →`

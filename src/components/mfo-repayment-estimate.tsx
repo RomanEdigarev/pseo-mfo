@@ -5,9 +5,10 @@ const rub = new Intl.NumberFormat('ru-RU', {
 });
 const pct = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
-export function MfoRepaymentEstimate({ estimate, zeroPercent }: {
+export function MfoRepaymentEstimate({ estimate, zeroPercent, availableForRepeat }: {
   estimate: MfoOfferRepayment | null;
   zeroPercent: boolean;
+  availableForRepeat?: boolean;
 }) {
   return (
     <div className={`mb-1 rounded-lg bg-slate-50 text-xs leading-[14px] text-slate-600 ${estimate && !zeroPercent ? 'px-3 py-1.5' : 'px-2 py-0.5'}`}>
@@ -20,7 +21,7 @@ export function MfoRepaymentEstimate({ estimate, zeroPercent }: {
           </p>
           <p className={zeroPercent ? undefined : 'text-[0.6875rem] leading-[0.875rem]'}>
             {zeroPercent
-              ? `*Для новых клиентов при возврате в срок. Без акции — до ${rub.format(estimate.totalReturnRub)} (+${rub.format(estimate.overpaymentRub)}).`
+              ? `*Для ${availableForRepeat ? 'новых и повторных' : 'новых'} клиентов при возврате в срок. Без акции — до ${rub.format(estimate.totalReturnRub)} (+${rub.format(estimate.overpaymentRub)}).`
               : `Ориентировочно при ставке до ${pct.format(estimate.dailyRatePct)}%/день (переплата до ${rub.format(estimate.overpaymentRub)})`}
           </p>
           {estimate.adjusted && <p className="mt-0.5">Для {rub.format(estimate.amountRub)} на {estimate.termDays} дн.</p>}
