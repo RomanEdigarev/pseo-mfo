@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getSiteOrigin } from '@/lib/env';
+import { getSiteOrigin } from '../env';
 import type { PageCluster } from './page-record';
 
 export const clusterPaths = {

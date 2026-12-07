@@ -1,0 +1,434 @@
+[
+  {
+    "slug": "proverka-545-fz",
+    "url": "/kalkulyator/proverka-545-fz",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Чекер лимитов 545-ФЗ, ЕБС-2027, самозапрета и базы ЦБ/ФинЦЕРТ",
+    "mainKeyword": "проверка лимитов 545 фз и ебс",
+    "featureTag": "F1 (live)",
+    "wave": "existing_55",
+    "secondaryKeywords": [
+      "161 фз реестр цб",
+      "база данных по 161 фз"
+    ],
+    "wsExactSum": 0,
+    "wsBaseSum": 2527,
+    "sources": "04a_arsenkin_wordstat.xlsx, 04b_arsenkin_suggests.csv",
+    "h1": "Чекер лимитов 545-ФЗ, ЕБС-2027, самозапрета и базы ЦБ/ФинЦЕРТ"
+  },
+  {
+    "slug": "pereplata-mfo",
+    "url": "/kalkulyator/pereplata-mfo",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор переплаты и ПСК микрозайма (PDL и IL, 353-ФЗ)",
+    "mainKeyword": "калькулятор переплаты микрозайма",
+    "featureTag": "F7 (live)",
+    "wave": "existing_55",
+    "secondaryKeywords": [],
+    "wsExactSum": 0,
+    "wsBaseSum": 27,
+    "sources": "04a_arsenkin_wordstat.xlsx",
+    "h1": "Калькулятор переплаты и ПСК микрозайма (PDL и IL, 353-ФЗ)"
+  },
+  {
+    "slug": "stoimost-prodleniya-mfo",
+    "url": "/kalkulyator/stoimost-prodleniya-mfo",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Симулятор просрочки, «ловушки 0%» и стоимости пролонгации МФО",
+    "mainKeyword": "калькулятор продления и просрочки займа",
+    "featureTag": "F7",
+    "wave": "T5-18",
+    "secondaryKeywords": [],
+    "wsExactSum": 2642,
+    "wsBaseSum": 24358,
+    "sources": "01_mfo_intents.csv, 02b_refinance.csv",
+    "h1": "Симулятор просрочки, «ловушки 0%» и стоимости пролонгации МФО"
+  },
+  {
+    "slug": "mfo-ili-kreditnaya-karta",
+    "url": "/kalkulyator/mfo-ili-kreditnaya-karta",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Сравнитель «МФО vs Кредитная карта с грейс-периодом» (15–90 дней)",
+    "mainKeyword": "мфо или кредитная карта калькулятор",
+    "featureTag": "T5-18 Core",
+    "wave": "T5-18",
+    "secondaryKeywords": [],
+    "wsExactSum": 0,
+    "wsBaseSum": 42,
+    "sources": "04a_arsenkin_wordstat.xlsx",
+    "h1": "Сравнитель «МФО vs Кредитная карта с грейс-периодом» (15–90 дней)"
+  },
+  {
+    "slug": "konstruktor-zayavleniy",
+    "url": "/kalkulyator/konstruktor-zayavleniy",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Браузерный конструктор заявлений (страховка, 100%, 230-ФЗ, 161-ФЗ, 31-ФЗ)",
+    "mainKeyword": "конструктор заявлений в мфо и цб",
+    "featureTag": "F3 (SoloSuit zero-PII)",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "как написать отказ от взаимодействия с коллекторами",
+      "заявление на отказ от взаимодействия с коллекторами",
+      "как вернуть страховку по микрозайму через интернет"
+    ],
+    "wsExactSum": 992,
+    "wsBaseSum": 4059,
+    "sources": "03_scenarios.csv, 04_reg_cis.csv, 04a_arsenkin_wordstat.xlsx",
+    "h1": "Браузерный конструктор заявлений (страховка, 100%, 230-ФЗ, 161-ФЗ, 31-ФЗ)"
+  },
+  {
+    "slug": "kalkulyator-kreditnoy-karty",
+    "url": "/kalkulyator/kalkulyator-kreditnoy-karty",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор кредитной карты: грейс-период, проценты и график погашения",
+    "mainKeyword": "калькулятор кредитной карты",
+    "featureTag": "T5-18 Cards",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "калькулятор кредитной карты онлайн",
+      "калькулятор процентов по кредитной карте",
+      "кредитный калькулятор кредитной карты"
+    ],
+    "wsExactSum": 672,
+    "wsBaseSum": 8098,
+    "sources": "02a_cards.csv",
+    "h1": "Калькулятор кредитной карты: грейс-период, проценты и график погашения"
+  },
+  {
+    "slug": "kalkulyator-refinansirovaniya",
+    "url": "/kalkulyator/kalkulyator-refinansirovaniya",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор рефинансирования микрозаймов и кредитных карт",
+    "mainKeyword": "калькулятор рефинансирования кредита",
+    "featureTag": "T5-18 Refinance",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "ежемесячный платеж в результате рефинансирования кредита"
+    ],
+    "wsExactSum": 1001,
+    "wsBaseSum": 4418,
+    "sources": "02b_refinance.csv",
+    "h1": "Калькулятор рефинансирования микрозаймов и кредитных карт"
+  },
+  {
+    "slug": "dlinnyi-zaim-il",
+    "url": "/kalkulyator/dlinnyi-zaim-il",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор длинного займа (IL) с платежами раз в 2 недели или месяц",
+    "mainKeyword": "калькулятор долгосрочного займа на полгода",
+    "featureTag": "F7 (IL mode)",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "займ с ежемесячным платежом"
+    ],
+    "wsExactSum": 1154,
+    "wsBaseSum": 10521,
+    "sources": "01_mfo_intents.csv",
+    "h1": "Калькулятор длинного займа (IL) с платежами раз в 2 недели или месяц"
+  },
+  {
+    "slug": "podbor-zaima",
+    "url": "/kalkulyator/podbor-zaima",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Анонимный скоринг-тест шанса одобрения в МФО (без ПДн)",
+    "mainKeyword": "проверить шанс одобрения займа онлайн",
+    "featureTag": "Core Scoring",
+    "wave": "existing_55",
+    "secondaryKeywords": [
+      "займы которые одобряют всем без отказа",
+      "почему не одобряют рефинансирование",
+      "какие займы одобряют 100 процентов на карту без отказа",
+      "как часто обновляется кредитный рейтинг",
+      "займы которые одобряют всем"
+    ],
+    "wsExactSum": 474,
+    "wsBaseSum": 1356,
+    "sources": "01_mfo_intents.csv, 03_scenarios.csv",
+    "h1": "Анонимный скоринг-тест шанса одобрения в МФО (без ПДн)"
+  },
+  {
+    "slug": "raschet-pdn",
+    "url": "/kalkulyator/raschet-pdn",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор показателя долговой нагрузки (ПДН) по методике ЦБ РФ",
+    "mainKeyword": "калькулятор пдн долговой нагрузки",
+    "featureTag": "Core Finance",
+    "wave": "T5-18",
+    "secondaryKeywords": [],
+    "wsExactSum": 0,
+    "wsBaseSum": 0,
+    "sources": "",
+    "h1": "Калькулятор показателя долговой нагрузки (ПДН) по методике ЦБ РФ"
+  },
+  {
+    "slug": "vozvrat-strahovki-mfo",
+    "url": "/kalkulyator/vozvrat-strahovki-mfo",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор суммы возврата страховки и допуслуг МФО за 30 дней",
+    "mainKeyword": "калькулятор возврата страховки по микрозайму",
+    "featureTag": "F3 Companion",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "как вернуть страховку по займу в мфо",
+      "как вернуть страховку по кредиту из микрозаймов",
+      "как вернуть страховку в микрозаймах",
+      "как вернуть страховку по микрозайму"
+    ],
+    "wsExactSum": 42,
+    "wsBaseSum": 106,
+    "sources": "03_scenarios.csv, 04_reg_cis.csv",
+    "h1": "Калькулятор суммы возврата страховки и допуслуг МФО за 30 дней"
+  },
+  {
+    "slug": "kalkulyator-limita-100-procentov",
+    "url": "/kalkulyator/kalkulyator-limita-100-procentov",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор предельного лимита переплаты 100% / 130% по 545-ФЗ",
+    "mainKeyword": "калькулятор лимита переплаты мфо 100 процентов",
+    "featureTag": "545-FZ Tool",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "лимит переплаты мфо 100"
+    ],
+    "wsExactSum": 0,
+    "wsBaseSum": 5,
+    "sources": "04a_arsenkin_wordstat.xlsx",
+    "h1": "Калькулятор предельного лимита переплаты 100% / 130% по 545-ФЗ"
+  },
+  {
+    "slug": "kalkulyator-perioda-ohlazhdeniya",
+    "url": "/kalkulyator/kalkulyator-perioda-ohlazhdeniya",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор времени выдачи после периода охлаждения 4 или 48 часов",
+    "mainKeyword": "калькулятор периода охлаждения займа",
+    "featureTag": "F7 Cooling",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "период охлаждения кредит",
+      "образец заявления на расторжение договора страхования в период охлаждения",
+      "заявление об отказе от договора страхования в период охлаждения",
+      "период охлаждения по займу"
+    ],
+    "wsExactSum": 181,
+    "wsBaseSum": 17875,
+    "sources": "03_scenarios.csv, 04_reg_cis.csv",
+    "h1": "Калькулятор времени выдачи после периода охлаждения 4 или 48 часов"
+  },
+  {
+    "slug": "proverka-bazy-cb-161-fz",
+    "url": "/kalkulyator/proverka-bazy-cb-161-fz",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Самопроверка признаков ограничения по 161-ФЗ и план обращения в Банк России",
+    "mainKeyword": "самопроверка признаков ограничения по 161 фз",
+    "featureTag": "F1 FinCERT",
+    "wave": "T5-18",
+    "secondaryKeywords": [
+      "проверка попадания в базу цб 161 фз"
+    ],
+    "wsExactSum": 0,
+    "wsBaseSum": 2319,
+    "sources": "04a_arsenkin_wordstat.xlsx, 04b_arsenkin_suggests.csv",
+    "h1": "Самопроверка признаков ограничения по 161-ФЗ и план обращения в Банк России"
+  },
+  {
+    "slug": "bankrotstvo",
+    "url": "/kalkulyator/bankrotstvo",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Базовый калькулятор банкротства (МФЦ vs суд, 127-ФЗ)",
+    "mainKeyword": "калькулятор банкротства физических лиц",
+    "featureTag": "Existing BFL",
+    "wave": "existing_55",
+    "secondaryKeywords": [
+      "банкротство через мфц условия физических лиц",
+      "как подать на банкротство через мфц",
+      "сколько стоит банкротство физического лица в 2026"
+    ],
+    "wsExactSum": 6173,
+    "wsBaseSum": 27782,
+    "sources": "03_scenarios.csv",
+    "h1": "Базовый калькулятор банкротства (МФЦ vs суд, 127-ФЗ)"
+  },
+  {
+    "slug": "proverit-mfo",
+    "url": "/kalkulyator/proverit-mfo",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Онлайн-проверка МФО по Госреестру и чёрному списку ЦБ РФ",
+    "mainKeyword": "проверить мфо в реестре цб",
+    "featureTag": "F6 (CBR Registry)",
+    "wave": "Wave_1",
+    "secondaryKeywords": [
+      "черный список мфо"
+    ],
+    "wsExactSum": 40,
+    "wsBaseSum": 433,
+    "sources": "03_scenarios.csv, 04_reg_cis.csv, 04a_arsenkin_wordstat.xlsx",
+    "h1": "Онлайн-проверка МФО по Госреестру и чёрному списку ЦБ РФ"
+  },
+  {
+    "slug": "plan-vyhoda-iz-mfo",
+    "url": "/kalkulyator/plan-vyhoda-iz-mfo",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Приватный планировщик выхода из 2–8 МФО («Лавина» vs «Снежный ком»)",
+    "mainKeyword": "план погашения нескольких микрозаймов калькулятор",
+    "featureTag": "F8 (LocalStorage)",
+    "wave": "Wave_1",
+    "secondaryKeywords": [],
+    "wsExactSum": 0,
+    "wsBaseSum": 0,
+    "sources": "",
+    "h1": "Приватный планировщик выхода из 2–8 МФО («Лавина» vs «Снежный ком»)"
+  },
+  {
+    "slug": "kalkulyator-peni-i-neustoyki",
+    "url": "/kalkulyator/kalkulyator-peni-i-neustoyki",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор неустойки по просроченному микрозайму",
+    "mainKeyword": "калькулятор неустойки и пени по займу",
+    "featureTag": "Billing Math",
+    "wave": "Wave_1",
+    "secondaryKeywords": [],
+    "wsExactSum": 225,
+    "wsBaseSum": 480,
+    "sources": "03_scenarios.csv",
+    "h1": "Калькулятор неустойки по просроченному микрозайму"
+  },
+  {
+    "slug": "kalkulyator-dosrochnogo-pogasheniya",
+    "url": "/kalkulyator/kalkulyator-dosrochnogo-pogasheniya",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор экономии при досрочном погашении микрозайма",
+    "mainKeyword": "калькулятор досрочного погашения займа",
+    "featureTag": "Billing Math",
+    "wave": "Wave_1",
+    "secondaryKeywords": [],
+    "wsExactSum": 188,
+    "wsBaseSum": 1577,
+    "sources": "03_scenarios.csv",
+    "h1": "Калькулятор экономии при досрочном погашении микрозайма"
+  },
+  {
+    "slug": "kalkulyator-minimalnogo-platezha-karty",
+    "url": "/kalkulyator/kalkulyator-minimalnogo-platezha-karty",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор погашения кредитной карты минимальными платежами",
+    "mainKeyword": "калькулятор погашения кредитной карты",
+    "featureTag": "Cards Tool",
+    "wave": "Wave_1",
+    "secondaryKeywords": [
+      "рассчитать платеж по кредитной карте"
+    ],
+    "wsExactSum": 144,
+    "wsBaseSum": 1441,
+    "sources": "02a_cards.csv",
+    "h1": "Калькулятор погашения кредитной карты минимальными платежами"
+  },
+  {
+    "slug": "kalkulyator-uderzhaniya-fssp-pm",
+    "url": "/kalkulyator/kalkulyator-uderzhaniya-fssp-pm",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор удержаний приставов ФССП с сохранением прожиточного минимума",
+    "mainKeyword": "калькулятор удержания приставов с зарплаты и пм",
+    "featureTag": "FSSP Tool",
+    "wave": "Wave_1",
+    "secondaryKeywords": [
+      "ст 46 ч 1 п 4 об исполнительном производстве",
+      "ст 46 ч 1 п 3 исполнительного производства что значит",
+      "ст 46 ч 1 п 4 исполнительного производства что значит"
+    ],
+    "wsExactSum": 17825,
+    "wsBaseSum": 38395,
+    "sources": "03_scenarios.csv",
+    "h1": "Калькулятор удержаний приставов ФССП с сохранением прожиточного минимума"
+  },
+  {
+    "slug": "kalkulyator-sroka-iskovoy-davnosti",
+    "url": "/kalkulyator/kalkulyator-sroka-iskovoy-davnosti",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор срока исковой давности по микрозаймам (3 года, ст. 196 ГК)",
+    "mainKeyword": "калькулятор срока исковой давности по займу",
+    "featureTag": "Legal Tool",
+    "wave": "Wave_1",
+    "secondaryKeywords": [
+      "срок исковой давности по взносам на капитальный ремонт",
+      "срок исковой давности по взносам на капитальный ремонт многоквартирных домов"
+    ],
+    "wsExactSum": 567,
+    "wsBaseSum": 2549,
+    "sources": "03_scenarios.csv",
+    "h1": "Калькулятор срока исковой давности по микрозаймам (3 года, ст. 196 ГК)"
+  },
+  {
+    "slug": "kalkulyator-psk-mikrozayma",
+    "url": "/kalkulyator/kalkulyator-psk-mikrozayma",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор полной стоимости кредита (ПСК) по формуле ЦБ РФ",
+    "mainKeyword": "калькулятор пск микрозайма онлайн",
+    "featureTag": "CBR Math",
+    "wave": "Wave_1",
+    "secondaryKeywords": [],
+    "wsExactSum": 0,
+    "wsBaseSum": 0,
+    "sources": "",
+    "h1": "Калькулятор полной стоимости кредита (ПСК) по формуле ЦБ РФ"
+  },
+  {
+    "slug": "kalkulyator-kreditnyh-kanikul",
+    "url": "/kalkulyator/kalkulyator-kreditnyh-kanikul",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Калькулятор права на кредитные каникулы в МФО (снижение дохода 30%)",
+    "mainKeyword": "калькулятор кредитных каникул мфо",
+    "featureTag": "353-FZ Tool",
+    "wave": "Wave_1",
+    "secondaryKeywords": [
+      "кредитные каникулы для военнослужащих",
+      "кредитные каникулы в мфо",
+      "заявление на кредитные каникулы"
+    ],
+    "wsExactSum": 557,
+    "wsBaseSum": 3909,
+    "sources": "03_scenarios.csv, 04_reg_cis.csv",
+    "h1": "Калькулятор права на кредитные каникулы в МФО (снижение дохода 30%)"
+  },
+  {
+    "slug": "proverka-samozapreta-i-ebs",
+    "url": "/kalkulyator/proverka-samozapreta-i-ebs",
+    "cluster": "calculator",
+    "subcluster": "calc_tools",
+    "title": "Чек-лист готовности к займу: самозапрет, ЕБС и РКЛ МВД",
+    "mainKeyword": "проверка самозапрета и биометрии для займа",
+    "featureTag": "F1 Companion",
+    "wave": "Wave_1",
+    "secondaryKeywords": [
+      "какие займы дают с самозапретом",
+      "займ с самозапретом"
+    ],
+    "wsExactSum": 1119,
+    "wsBaseSum": 5196,
+    "sources": "03_scenarios.csv, 04_reg_cis.csv",
+    "h1": "Чек-лист готовности к займу: самозапрет, ЕБС и РКЛ МВД"
+  }
+]

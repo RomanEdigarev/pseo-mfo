@@ -223,15 +223,19 @@ async function main() {
   const maxCompletionTokens = boundedInteger(values['max-completion-tokens'], 500, 8192, 4000);
   const slugs = values.slugs?.flatMap((value) => value.split(',').map((slug) => slug.trim()));
   assertNoBlockedBrands(JSON.stringify({ cities, intents }), 'pSEO seeds');
+  const existingIntents = intents.filter(({ wave }) => wave === 'existing_55');
   const env = getEnv();
   const source = env.LLM_MOCK_MODE === 'true' ? 'mock' : 'llm';
   const jobs = [
     ...cities.map((city) => ({ cluster: 'bfl_city', slug: `bankrotstvo-${city.slug}`, inputSlug: city.slug,
       generate: (options: CallOptions) => generateCity(city, options) })),
-    ...intents.map((intent) => ({ cluster: 'mfo_intent', slug: `zaimy-${intent.slug}`, inputSlug: intent.slug,
+    ...existingIntents.map((intent) => ({ cluster: 'mfo_intent', slug: `zaimy-${intent.slug}`, inputSlug: intent.slug,
       generate: (options: CallOptions) => generateIntent(intent, options) })),
   ].filter((job) => cluster === undefined || job.cluster === cluster);
   for (const slug of slugs ?? []) {
+    if (cluster !== 'bfl_city' && intents.some((intent) => intent.wave !== 'existing_55' && (intent.slug === slug || `zaimy-${intent.slug}` === slug))) {
+      throw new Error(`Page seed is planned for a later publication wave: ${slug}`);
+    }
     if (!jobs.some((job) => job.slug === slug || job.inputSlug === slug)) throw new Error(`Unknown page slug: ${slug}`);
   }
   const selected = jobs.filter((job) => !slugs || slugs.includes(job.slug) || slugs.includes(job.inputSlug));

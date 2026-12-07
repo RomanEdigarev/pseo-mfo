@@ -1,22 +1,9 @@
 import '../src/lib/load-env';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { and, eq, like, ne, or } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { z } from 'zod';
 import { geoEntities, offerCategoryEnum, offers } from '../src/db/schema';
-import { isBlockedBrandText } from '../src/lib/firewall-guard';
-
-const citySchema = z.object({
-  slug: z.string(),
-  cityName: z.string(),
-  cityPrepositional: z.string(),
-  regionName: z.string(),
-  population: z.number().int(),
-  arbitrationCourtName: z.string(),
-  arbitrationCourtAddress: z.string(),
-  livingWageRub: z.number().int(),
-});
+import { readSeed, readSeedCatalog } from './seed-catalog';
 
 const offerSchema = z.object({
   slug: z.string(),
@@ -48,30 +35,9 @@ const offerSchema = z.object({
   isActive: z.literal(false),
 });
 
-function readSeed<T>(filename: string, schema: z.ZodType<T>): T {
-  const raw = readFileSync(path.join(process.cwd(), 'src/db', filename), 'utf8');
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    throw new Error(`Invalid JSON in ${filename}`);
-  }
-
-  // Inspect decoded strings as well, so JSON escapes cannot hide a blocked brand.
-  if (isBlockedBrandText(raw) || isBlockedBrandText(JSON.stringify(data))) {
-    throw new Error(`Firewall violation in ${filename}`);
-  }
-
-  const result = schema.safeParse(data);
-  if (!result.success) {
-    throw new Error(`Invalid seed data in ${filename}: ${result.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
-  }
-  return result.data;
-}
-
 async function seed() {
-  const cities = readSeed('seed-cities.json', z.array(citySchema));
   const demoOffers = readSeed('seed-offers.json', z.array(offerSchema));
+  const { cities, intents, scenarios, calculators } = readSeedCatalog();
   const { db } = await import('../src/db');
 
   try {
@@ -119,6 +85,7 @@ async function seed() {
     await db.$client.end();
   }
 
+  console.log(`Validated page seeds: ${cities.length} cities, ${intents.length} intents, ${scenarios.length} scenarios, ${calculators.length} calculators.`);
   console.log(`Seed complete: ${cities.length} city fixtures, ${demoOffers.length} demo offer fixtures processed.`);
 }
 
