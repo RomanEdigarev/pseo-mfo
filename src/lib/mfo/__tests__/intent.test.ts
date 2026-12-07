@@ -48,7 +48,7 @@ describe('getIntentPreview', () => {
       .map(({ id }) => id)).toEqual([1, 4]);
   });
 
-  it.each(['zaimy-novye-mfo-2026', 'maloizvestnye-mfo'])('первые три позиции %s отводит под новые МФО', (slug) => {
+  it.each(['zaimy-novye-mfo-2026', 'maloizvestnye-mfo', 'zaimy-30000-novye-mfo'])('первые три позиции %s отводит под новые МФО', (slug) => {
     const catalog = [
       offer(1, { epcRub: 90 }), offer(2, { epcRub: 20, intentTags: ['new_mfo'] }),
       offer(3, { epcRub: 30, intentTags: ['new_mfo'] }), offer(4, { epcRub: 40, intentTags: ['new_mfo'] }),
@@ -66,6 +66,8 @@ describe('getIntentPreview', () => {
     expect(getIntentPreview(catalog, preset, undefined, 'zaimy-do-50000').map(({ id }) => id)).toEqual([1]);
     expect(getIntentPreview(catalog, preset, undefined, 'zaimy-pod-0-procentov').map(({ id }) => id)).toEqual([3]);
     expect(getIntentPreview(catalog, preset, undefined, 'zaimy-nerezidentam-uz').map(({ id }) => id)).toEqual([2]);
+    expect(getIntentPreview(catalog, { ...preset, nonResidentOnly: true }, undefined, 'zaimy-uzbekistan')
+      .map(({ id }) => id)).toEqual([2]);
   });
 });
 

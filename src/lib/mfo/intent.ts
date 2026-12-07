@@ -4,15 +4,17 @@ import type { PublicMfoOffer } from './catalog';
 
 export type MfoIntentPreset = MfoLoanTerms & Pick<PageFilters,
   'minAmountRub' | 'maxAmountRub' | 'zeroPercentOnly' | 'badCreditOk' |
-  'roundTheClockOnly' | 'noPhoneCallsOnly' | 'payoutMethod'>;
+  'roundTheClockOnly' | 'noPhoneCallsOnly' | 'payoutMethod' | 'nonResidentOnly'>;
 
 export type MfoIntentPreferences = { zeroPercent: boolean; sbp: boolean; noCalls: boolean };
+
+export const maxIntentOffers = 12;
 
 export const defaultMfoScoringParams = { amountRub: 10_000, termDays: 14 };
 
 export const intentBoostRules = {
   priorityTag: 'new_mfo',
-  prioritySlugs: /^(?:novye|maloizvestnye)-mfo(?:-\d{4})?$/,
+  prioritySlugs: /(?:^|-)(?:novye|maloizvestnye)-mfo(?:-|$)/,
   prioritySlots: 3,
   residentsSlug: /^nerezidentam(?:-|$)/,
   highLimitSlug: 'do-50000',
@@ -31,13 +33,13 @@ export const payoutLabels = {
 export function getMfoIntentPreset(rules: PageFilters, example?: CostExample): MfoIntentPreset {
   const {
     targetAmountRub, targetTermDays, minAmountRub, maxAmountRub, zeroPercentOnly,
-    badCreditOk, roundTheClockOnly, noPhoneCallsOnly, payoutMethod,
+    badCreditOk, roundTheClockOnly, noPhoneCallsOnly, payoutMethod, nonResidentOnly,
   } = rules;
   const amount = targetAmountRub ?? example?.amountRub ?? defaultMfoScoringParams.amountRub;
   return {
     amountRub: Math.min(maxAmountRub ?? Infinity, Math.max(minAmountRub ?? 1, amount)),
     termDays: targetTermDays ?? example?.termDays ?? defaultMfoScoringParams.termDays,
-    minAmountRub, maxAmountRub, zeroPercentOnly, badCreditOk, roundTheClockOnly, noPhoneCallsOnly, payoutMethod,
+    minAmountRub, maxAmountRub, zeroPercentOnly, badCreditOk, roundTheClockOnly, noPhoneCallsOnly, payoutMethod, nonResidentOnly,
   };
 }
 
@@ -45,7 +47,7 @@ export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntent
   const intent = pageSlug.replace(/^zaimy-/, '');
   const { residentsSlug, highLimitSlug, highLimitRub, promotionSlug } = intentBoostRules;
   return catalog.filter((offer) =>
-    (!residentsSlug.test(intent) || offer.intentTags?.includes('non_resident')) &&
+    (!(preset.nonResidentOnly || residentsSlug.test(intent)) || offer.intentTags?.includes('non_resident')) &&
     (intent !== highLimitSlug || offer.maxAmountRub >= highLimitRub) &&
     (!preset.payoutMethod || offer.payoutMethods.includes(preset.payoutMethod)) &&
     (!preset.badCreditOk || offer.acceptsBadCredit) &&

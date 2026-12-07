@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
 import { geoEntities, pages } from '@/db/schema';
-import { hasDatabaseUrl } from '@/lib/env';
+import { getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import { parsePublishedPage, pseoSlug, type PageCluster } from './page-record';
 import { canonicalMetadata, clusterPaths, pseoPath } from './urls';
@@ -71,6 +71,17 @@ export const listPublishedPages = cache(async (cluster: PageCluster) => {
 });
 
 export async function getPseoMetadata(cluster: PageCluster, slug: string): Promise<Metadata> {
-  const { title, description } = await loadPublishedPage(cluster, slug);
-  return { title, description, ...canonicalMetadata(pseoPath(cluster, slug)) };
+  const { title, description, contentJson, filterRulesJson } = await loadPublishedPage(cluster, slug);
+  const canonical = canonicalMetadata(pseoPath(cluster, slug));
+  if (contentJson.kind !== 'mfo_intent' || !filterRulesJson.nonResidentOnly) return { title, description, ...canonical };
+
+  const root = contentJson.translationOf ?? slug;
+  const related = (await listPublishedPages('mfo_intent')).filter(({ slug, page }) =>
+    page.contentJson.kind === 'mfo_intent' && (slug === root || page.contentJson.translationOf === root));
+  if (related.length < 2 || !related.some(({ slug }) => slug === root)) return { title, description, ...canonical };
+  const languages = Object.fromEntries(related.map(({ slug, page }) => [
+    page.contentJson.kind === 'mfo_intent' ? page.contentJson.locale ?? 'ru' : 'ru',
+    new URL(pseoPath(cluster, slug), getSiteOrigin()).href,
+  ]));
+  return { title, description, alternates: { ...canonical.alternates, languages } };
 }

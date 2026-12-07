@@ -1,16 +1,21 @@
 type FaqItem = { question: string; answer: string };
 
-export function SchemaPage({ title, description, faq }: {
+export function JsonLd({ data }: { data: object }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
+}
+
+export function SchemaPage({ title, description, faq, locale = 'ru' }: {
   title: string;
   description: string;
   faq?: readonly FaqItem[];
+  locale?: string;
 }) {
   const data = {
     '@context': 'https://schema.org',
     '@type': faq?.length ? 'FAQPage' : 'WebPage',
     name: title,
     description,
-    inLanguage: 'ru-RU',
+    inLanguage: locale,
     ...(faq?.length && {
       mainEntity: faq.map(({ question, answer }) => ({
         '@type': 'Question',
@@ -19,5 +24,5 @@ export function SchemaPage({ title, description, faq }: {
       })),
     }),
   };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
+  return <JsonLd data={data} />;
 }

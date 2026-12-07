@@ -32,7 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               опора<span className="text-teal-700">.</span>
             </Link>
             <nav aria-label="Основная навигация" className="site-navigation flex flex-wrap gap-x-3 gap-y-2 text-sm font-medium text-slate-600 sm:gap-x-5">
-              <Link href="/#tools" className="hover:text-teal-800">Инструменты</Link>
+              <Link href={clusterPaths.calculator} className="hover:text-teal-800">Инструменты</Link>
               <Link href={clusterPaths.mfo_intent} className="hover:text-teal-800">Займы</Link>
               <Link href={clusterPaths.bfl_city} className="hover:text-teal-800">Банкротство</Link>
               <Link href={sitePaths.about} className="site-navigation-about hover:text-teal-800">О сервисе</Link>
@@ -45,6 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             <nav aria-label="Информация о сервисе" className="flex flex-wrap gap-x-5 gap-y-2 font-medium text-teal-800">
               <Link href={clusterPaths.mfo_intent} className="hover:underline">Займы</Link>
               <Link href={clusterPaths.bfl_city} className="hover:underline">Банкротство по городам</Link>
+              <Link href={clusterPaths.scenario} className="hover:underline">Инструкции</Link>
               <Link href={sitePaths.about} className="hover:underline">Дисклеймер</Link>
               <Link href={sitePaths.methodology} className="hover:underline">Методология</Link>
               <Link href={sitePaths.privacy} className="hover:underline">Политика конфиденциальности</Link>

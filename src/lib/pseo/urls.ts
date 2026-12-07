@@ -10,6 +10,8 @@ export const clusterPaths = {
 } as const satisfies Record<PageCluster, string>;
 
 export const sitePaths = { home: '/', about: '/about', privacy: '/privacy', contacts: '/contacts', methodology: '/metodologiya' } as const;
+export const comparisonPath = '/kalkulyator/mfo-ili-kreditnaya-karta';
+export const documentBuilderPath = '/kalkulyator/konstruktor-zayavleniy';
 export const sitemapIndexPath = '/sitemap.xml';
 export const calculatorPaths = {
   bfl: '/kalkulyator/bankrotstvo',

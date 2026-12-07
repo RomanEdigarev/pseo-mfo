@@ -23,7 +23,7 @@ const pageSeed = z.object({
   wave,
 });
 
-const intentSeed = pageSeed.extend({
+export const intentSeed = pageSeed.extend({
   cluster: z.literal('mfo_intent'),
   intentGroup: text,
   intentTags: z.array(z.enum([
@@ -42,12 +42,12 @@ const intentSeed = pageSeed.extend({
   filterRules.targetTermDays === targetTermDays,
 'Filter rules must match the seed amount and term and include an offer category');
 
-const scenarioSeed = pageSeed.extend({
+export const scenarioSeed = pageSeed.extend({
   cluster: z.literal('scenario'),
   relatedCalculator: pseoSlug,
 }).strict();
 
-const calculatorSeed = pageSeed.extend({
+export const calculatorSeed = pageSeed.extend({
   cluster: z.literal('calculator'),
   featureTag: text,
 }).strict();

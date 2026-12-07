@@ -42,3 +42,23 @@
     @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4;
   }
 }
+
+@media print {
+  body:has([data-document-print]) > :not(main),
+  main:has([data-document-print]) > :not(:has([data-document-print])) {
+    display: none !important;
+  }
+
+  main:has([data-document-print]),
+  #tool:has([data-document-print]),
+  [data-document-print] {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: white;
+    color: black;
+    font-size: 12pt;
+  }
+}

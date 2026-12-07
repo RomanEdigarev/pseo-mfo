@@ -4,20 +4,25 @@ import { parseArgs } from 'node:util';
 import { getEnv } from '../src/lib/env';
 import { z } from 'zod';
 import cities from '../src/db/seed-cities.json';
-import intents from '../src/db/seed-mfo-intents.json';
+import rawIntents from '../src/db/seed-mfo-intents.json';
+import { intentSeed } from './seed-catalog';
 import { generateStructured, type StructuredCallParams } from '../src/lib/llm';
 import { assertNoBlockedBrands, isMisleadingPromiseText } from '../src/lib/firewall-guard';
 import { estimateNewStandardMfoRepayment } from '../src/lib/finance/mfo-cap';
 import {
   PseoPageContentSchema,
   MfoIntentPageSchema,
+  GuidePageSchema,
+  buildGuidePrompt,
   buildCityBflPrompt,
   buildMfoIntentPrompt,
   mfoAccrualCapDescription,
 } from '../src/lib/schemas/pseo-page';
 import { pageFilterRulesSchema } from '../src/lib/pseo/page-record';
 import { cityPreviewFile, mfoPreviewFile, parsePageBatch, previewPath, validatePseoData,
-  cityPreviewSchema, mfoPreviewSchema, type CityPreview, type MfoPreview } from './pseo-batch';
+  cityPreviewSchema, mfoPreviewSchema, guidePreviewSchema, type CityPreview, type MfoPreview, type GuidePreview } from './pseo-batch';
+import { selectT518Wave, t518PreviewFile, t518Wave } from './t5-18-wave';
+import { guideFacts } from './guide-facts';
 import { assertUniqueCopy } from './pseo-uniqueness';
 
 async function generatePage<T extends z.ZodType>(slug: string, params: StructuredCallParams<T>): Promise<z.infer<T>> {
@@ -108,9 +113,14 @@ async function generateCity(city: (typeof cities)[number], options: CallOptions)
   };
 }
 
-async function generateIntent(intent: (typeof intents)[number], options: CallOptions): Promise<MfoPreview> {
+type IntentSeed = ReturnType<typeof selectT518Wave>['intents'][number];
+type GuideSeed = ReturnType<typeof selectT518Wave>['scenarios' | 'calculators'][number];
+
+async function generateIntent(intent: Pick<IntentSeed, 'slug' | 'h1' | 'intentGroup' | 'targetAmountRub' | 'targetTermDays' | 'filterRules'>
+  & Partial<Pick<IntentSeed, 'locale' | 'translationOf' | 'intentTags' | 'mainKeyword'>>, options: CallOptions): Promise<MfoPreview> {
   const slug = `zaimy-${intent.slug}`;
   const filterRules = validatePseoData(pageFilterRulesSchema, intent.filterRules, slug);
+  if (intent.intentTags?.includes('non_resident')) filterRules.nonResidentOnly = true;
   const amount = intent.targetAmountRub;
   const term = intent.targetTermDays;
   const {
@@ -118,6 +128,10 @@ async function generateIntent(intent: (typeof intents)[number], options: CallOpt
     legalMaxCapTotalRub,
   } = estimateNewStandardMfoRepayment(amount, term);
 
+  const focus = {
+    'grazhdanam-sng': 'Проверка анкеты по расхождению транслитерации в миграционных документах и российских сервисах, сроки действия документов, ручное уточнение гражданства. Сделай каждый блок о разных ошибках сопоставления данных. Не перечисляй общие лимиты МФО, страны или ограничения для конкретных видов разрешений.',
+    'refinansirovanie-mikrozaymov-s-plohoy-ki': 'Сверка ошибочной записи БКИ о закрытых микрозаймах после уступки и получение справки о нулевом остатке. Покажи на каждом шаге, как собрать раздельные подтверждения от текущего и исходного кредитора и задать адресный вопрос о рефинансировании.',
+  }[intent.slug];
   const { system, user } = buildMfoIntentPrompt({
     slug: intent.slug,
     h1: intent.h1,
@@ -127,6 +141,11 @@ async function generateIntent(intent: (typeof intents)[number], options: CallOpt
     legalStandardReturnRub,
     legalMaxCapTotalRub,
     filterRules,
+    topic: intent.mainKeyword,
+    focus,
+    locale: intent.locale,
+    nonResident: intent.intentTags?.includes('non_resident'),
+    creditCard: filterRules.categories.includes('credit_card'),
   });
 
   const mockData = {
@@ -180,6 +199,8 @@ async function generateIntent(intent: (typeof intents)[number], options: CallOpt
       kind: 'mfo_intent',
       ...generated,
       h1: intent.h1,
+      locale: intent.locale,
+      translationOf: intent.translationOf,
       costExample: {
         amountRub: amount,
         termDays: term,
@@ -191,11 +212,23 @@ async function generateIntent(intent: (typeof intents)[number], options: CallOpt
   };
 }
 
-const checkpointFile = '.pseo-generation.json';
+async function generateGuide(seed: GuideSeed, options: CallOptions): Promise<GuidePreview> {
+  const slug = `${seed.url.slice(1).replace('/', '-')}`;
+  const { system, user } = buildGuidePrompt(seed, guideFacts(seed.slug));
+  const generated = await generatePage(slug, {
+    ...options, system, user: options.feedback ? `${user}\n\n${options.feedback}` : user, schema: GuidePageSchema,
+  });
+  const filterRules = pageFilterRulesSchema.parse({ categories: [], defaultCalculator: 'mfo_cap' });
+  return seed.cluster === 'scenario'
+    ? { slug, cluster: seed.cluster, filterRules, data: { ...generated, kind: seed.cluster, relatedCalculator: seed.relatedCalculator } }
+    : { slug, cluster: seed.cluster, filterRules, data: { ...generated, kind: seed.cluster } };
+}
+
+const defaultCheckpointFile = '.pseo-generation.json';
 const checkpointSchema = z.object({
   model: z.string(),
   source: z.enum(['mock', 'llm']),
-  pages: z.array(z.union([cityPreviewSchema, mfoPreviewSchema])),
+  pages: z.array(z.union([cityPreviewSchema, mfoPreviewSchema, guidePreviewSchema])),
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
 });
@@ -214,26 +247,34 @@ async function main() {
   const { values } = parseArgs({ options: {
     cluster: { type: 'string' }, slugs: { type: 'string', multiple: true }, resume: { type: 'boolean' },
     limit: { type: 'string' }, retries: { type: 'string' }, concurrency: { type: 'string' },
-    'max-completion-tokens': { type: 'string' },
+    'max-completion-tokens': { type: 'string' }, wave: { type: 'string' },
   } });
-  const cluster = z.enum(['bfl_city', 'mfo_intent']).optional().parse(values.cluster);
+  const wave = z.literal(t518Wave).optional().parse(values.wave);
+  const checkpointFile = wave ? '.pseo-generation-t5-18.json' : defaultCheckpointFile;
+  const cluster = z.enum(['bfl_city', 'mfo_intent', 'calculator', 'scenario']).optional().parse(values.cluster);
   const limit = boundedInteger(values.limit, 1, 1000, 1000);
   const retries = boundedInteger(values.retries, 0, 6, 3);
   const concurrency = boundedInteger(values.concurrency, 1, 6, 3);
   const maxCompletionTokens = boundedInteger(values['max-completion-tokens'], 500, 8192, 4000);
   const slugs = values.slugs?.flatMap((value) => value.split(',').map((slug) => slug.trim()));
+  const waveSeeds = wave ? selectT518Wave() : undefined;
+  const intents = z.array(intentSeed).parse(rawIntents);
   assertNoBlockedBrands(JSON.stringify({ cities, intents }), 'pSEO seeds');
   const existingIntents = intents.filter(({ wave }) => wave === 'existing_55');
   const env = getEnv();
   const source = env.LLM_MOCK_MODE === 'true' ? 'mock' : 'llm';
   const jobs = [
-    ...cities.map((city) => ({ cluster: 'bfl_city', slug: `bankrotstvo-${city.slug}`, inputSlug: city.slug,
+    ...(wave ? [] : cities).map((city) => ({ cluster: 'bfl_city', slug: `bankrotstvo-${city.slug}`, inputSlug: city.slug,
       generate: (options: CallOptions) => generateCity(city, options) })),
-    ...existingIntents.map((intent) => ({ cluster: 'mfo_intent', slug: `zaimy-${intent.slug}`, inputSlug: intent.slug,
+    ...(waveSeeds?.intents ?? existingIntents).map((intent) => ({ cluster: 'mfo_intent', slug: `zaimy-${intent.slug}`, inputSlug: intent.slug,
       generate: (options: CallOptions) => generateIntent(intent, options) })),
+    ...[...(waveSeeds?.scenarios ?? []), ...(waveSeeds?.calculators ?? [])].map((seed) => ({
+      cluster: seed.cluster, slug: seed.url.slice(1).replace('/', '-'), inputSlug: seed.slug,
+      generate: (options: CallOptions) => generateGuide(seed, options),
+    })),
   ].filter((job) => cluster === undefined || job.cluster === cluster);
   for (const slug of slugs ?? []) {
-    if (cluster !== 'bfl_city' && intents.some((intent) => intent.wave !== 'existing_55' && (intent.slug === slug || `zaimy-${intent.slug}` === slug))) {
+    if (!wave && cluster !== 'bfl_city' && intents.some((intent) => intent.wave !== 'existing_55' && (intent.slug === slug || `zaimy-${intent.slug}` === slug))) {
       throw new Error(`Page seed is planned for a later publication wave: ${slug}`);
     }
     if (!jobs.some((job) => job.slug === slug || job.inputSlug === slug)) throw new Error(`Unknown page slug: ${slug}`);
@@ -245,7 +286,13 @@ async function main() {
   if (checkpoint.source !== source || checkpoint.model !== env.LLM_MODEL) {
     throw new Error('Resume requires the same source and model as the checkpoint');
   }
-  const output = new Map<string, CityPreview | MfoPreview>(checkpoint.pages.map((page) => [page.slug, page]));
+  if (!selected.length) throw new Error('No pages matched the selected cluster and wave');
+  if (wave && source === 'mock') throw new Error('T5-18 generation requires live LLM mode');
+  const output = new Map<string, CityPreview | MfoPreview | GuidePreview>(checkpoint.pages.map((page) => [page.slug, page]));
+  const baseline = wave ? parsePageBatch(
+    JSON.parse(fs.readFileSync(previewPath(cityPreviewFile), 'utf8')),
+    JSON.parse(fs.readFileSync(previewPath(mfoPreviewFile), 'utf8')),
+  ) : [];
   const queue = selected.filter((job) => !output.has(job.slug)).slice(0, limit);
   const failures: string[] = [];
   function save() {
@@ -265,10 +312,13 @@ async function main() {
             throw new Error(`Invalid generated content for ${job.slug}: phrases about guaranteed approval or debt discharge`);
           }
           const row = generated.cluster === 'bfl_city' ? validatePseoData(cityPreviewSchema, generated, job.slug)
-            : validatePseoData(mfoPreviewSchema, generated, job.slug);
+            : generated.cluster === 'mfo_intent' ? validatePseoData(mfoPreviewSchema, generated, job.slug)
+              : validatePseoData(guidePreviewSchema, generated, job.slug);
           const existing = [...output.values()];
           if (source === 'llm') {
-            assertUniqueCopy([{ slug: row.slug, contentJson: row.data }], existing.map((page) => ({ slug: page.slug, contentJson: page.data })));
+            assertUniqueCopy([{ slug: row.slug, contentJson: row.data }], [
+              ...baseline, ...existing.map((page) => ({ slug: page.slug, contentJson: page.data })),
+            ]);
             if (existing.some((page) => page.data.title.normalize('NFKC').toLowerCase() === row.data.title.normalize('NFKC').toLowerCase())) {
               throw new Error('Duplicate title');
             }
@@ -290,15 +340,17 @@ async function main() {
               const found = /\/([^/ ]+) ↔ ([^/ ]+)\/([^/ ]+)/u.exec(line);
               const [, block, previousSlug, previousBlock] = found ?? [];
               if (!block || !previousSlug || !previousBlock) return [];
-              const previous = output.get(previousSlug)?.data;
+              const previous = output.get(previousSlug)?.data ?? baseline.find(({ slug }) => slug === previousSlug)?.contentJson;
               if (!previous) return [];
               const index = Number(previousBlock.split('.').at(-1)) - 1;
               const example = previousBlock.startsWith('faq.answer.') ? previous.faq[index]
-                : previousBlock.startsWith('pitfalls.item.') ? ('pitfalls' in previous ? previous.pitfalls : previous.borrowingPitfalls)[index]
+                : previousBlock.startsWith('pitfalls.item.') ? ('pitfalls' in previous ? previous.pitfalls : 'borrowingPitfalls' in previous ? previous.borrowingPitfalls : [])[index]
                   : previous[previousBlock as keyof typeof previous];
               return [`Блок ${block}. Выбери другой практический случай и не используй формулировки из этого текста другой страницы: ${JSON.stringify(example)}.`];
             });
             feedback = avoid.join('\n');
+          } else if (reason.includes('phrases about guaranteed approval')) {
+            feedback = 'Убери любые фразы об одобрении без отказа, гарантиях одобрения, обходе проверок или гарантированном списании. Описывай действия и документы заёмщика.';
           } else if (reason.startsWith('Invalid generated content')) {
             feedback = `Исправь поля, не прошедшие проверку длины или формата: ${reason}. Пиши ячейки таблицы до 90 символов, пункты рисков до 175, описания от 110 до 155.`;
           }
@@ -321,8 +373,14 @@ async function main() {
   const all = [...output.values()].sort((a, b) => a.slug.localeCompare(b.slug));
   const bflPages = all.filter((page) => page.cluster === 'bfl_city');
   const mfoPages = all.filter((page) => page.cluster === 'mfo_intent');
-  parsePageBatch(bflPages, mfoPages);
-  const mark = (page: CityPreview | MfoPreview) => ({ ...page, generation: { source, model: env.LLM_MODEL } });
+  const guides = all.filter((page) => page.cluster === 'scenario' || page.cluster === 'calculator');
+  parsePageBatch(bflPages, mfoPages, guides);
+  const mark = (page: CityPreview | MfoPreview | GuidePreview) => ({ ...page, generation: { source, model: env.LLM_MODEL } });
+  if (wave) {
+    writeJson(previewPath(t518PreviewFile), { intents: mfoPages.map(mark), guides: guides.map(mark) });
+    console.log(`Generated and validated ${mfoPages.length} loan intents and ${guides.length} guides.`);
+    return;
+  }
   writeJson(previewPath(cityPreviewFile), bflPages.map(mark));
   writeJson(previewPath(mfoPreviewFile), mfoPages.map(mark));
   console.log(`Generated and validated ${bflPages.length} BFL city pages and ${mfoPages.length} MFO intent pages.`);

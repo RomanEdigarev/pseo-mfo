@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { documentBuilderPath } from '@/lib/pseo/urls';
 import { loadMetrika, metrikaPageUrl } from '@/lib/metrika';
 
 export function MetrikaCounter({ counterId }: { counterId: number }) {
@@ -9,7 +10,7 @@ export function MetrikaCounter({ counterId }: { counterId: number }) {
   const previous = useRef<{ pathname: string; url: string } | null>(null);
 
   useEffect(() => {
-    if (previous.current?.pathname === pathname) return;
+    if (pathname === documentBuilderPath || pathname === '/kalkulyator/vozvrat-strahovki-mfo' || previous.current?.pathname === pathname) return;
 
     try {
       const url = metrikaPageUrl(pathname);

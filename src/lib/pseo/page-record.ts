@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isBlockedBrandText, isMisleadingPromiseText } from '../firewall-guard';
 import { estimateNewStandardMfoRepayment } from '../finance/mfo-cap';
-import { MfoIntentPageSchema, PseoPageContentSchema } from '../schemas/pseo-page';
+import { GuidePageSchema, MfoIntentPageSchema, PseoPageContentSchema, pseoLocale } from '../schemas/pseo-page';
 
 const payoutMethods = ['card_mir', 'card_visa_mc', 'sbp', 'yoomoney', 'bank_account'] as const;
 export const pseoSlug = z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -20,6 +20,7 @@ export const pageFilterRulesSchema = z.object({
   badCreditOk: z.boolean().optional(),
   roundTheClockOnly: z.boolean().optional(),
   noPhoneCallsOnly: z.boolean().optional(),
+  nonResidentOnly: z.boolean().optional(),
   payoutMethod: z.enum(payoutMethods).optional(),
   defaultCalculator: z.enum(['bfl', 'mfo_cap', 'mfo_scoring']),
 }).refine(({ minAmountRub, maxAmountRub }) => minAmountRub === undefined || maxAmountRub === undefined || minAmountRub <= maxAmountRub);
@@ -42,7 +43,11 @@ const pageContent = z.discriminatedUnion('kind', [
   MfoIntentPageSchema.omit(editorialMetadata).extend({
     kind: z.literal('mfo_intent'),
     costExample: mfoCostExampleSchema,
+    locale: pseoLocale.optional(),
+    translationOf: pseoSlug.optional(),
   }),
+  GuidePageSchema.omit(editorialMetadata).extend({ kind: z.literal('scenario'), relatedCalculator: pseoSlug }),
+  GuidePageSchema.omit(editorialMetadata).extend({ kind: z.literal('calculator') }),
 ]);
 
 const publishedPage = z.object({
@@ -77,7 +82,7 @@ export function parsePublishedPage(row: unknown, cluster: PageCluster): Publishe
   const page = parsed.data;
   const { contentJson, filterRulesJson } = page;
   if (cluster === 'bfl_city' && (!page.city || contentJson.kind !== 'bfl' || filterRulesJson.defaultCalculator !== 'bfl')) return null;
-  if (cluster === 'mfo_intent' && contentJson.kind !== 'mfo_intent') return null;
+  if (cluster !== 'bfl_city' && (page.city || contentJson.kind !== cluster)) return null;
 
   return page;
 }

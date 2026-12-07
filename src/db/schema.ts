@@ -109,41 +109,7 @@ export const offers = pgTable(
   ]
 );
 
-export interface BflPageContentJson {
-  kind: 'bfl';
-  introLead: string;
-  keyTakeaways: string[];
-  comparisonRows: Array<{
-    criterion: string;
-    mfcOption: string;
-    courtOption: string;
-  }>;
-  pitfalls: string[];
-  faq: Array<{
-    question: string;
-    answer: string;
-  }>;
-}
-
-export interface MfoIntentContentJson {
-  kind: 'mfo_intent';
-  introLead: string;
-  selectionCriteria: string[];
-  costExample: {
-    amountRub: number;
-    termDays: number;
-    zeroPercentReturnRub: number;
-    standardRateReturnRub: number;
-    legalMaxCapTotalRub: number;
-  };
-  borrowingPitfalls: string[];
-  faq: Array<{
-    question: string;
-    answer: string;
-  }>;
-}
-
-export type PseoPageContentJson = BflPageContentJson | MfoIntentContentJson;
+export type PseoPageContentJson = import('../lib/pseo/page-record').PublishedPage['contentJson'];
 
 export interface PageFilterRulesJson {
   categories: Array<'bfl' | 'refinance' | 'credit_card' | 'mfo'>;
@@ -155,6 +121,7 @@ export interface PageFilterRulesJson {
   badCreditOk?: boolean;
   roundTheClockOnly?: boolean;
   noPhoneCallsOnly?: boolean;
+  nonResidentOnly?: boolean;
   payoutMethod?: PayoutMethod;
   defaultCalculator: 'bfl' | 'mfo_cap' | 'mfo_scoring';
 }

@@ -4,15 +4,24 @@ import { inArray, sql } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { geoEntities, pages } from '../src/db/schema';
 import { parsePublishedPage } from '../src/lib/pseo/page-record';
-import { assertLiveBatch, assertUniqueTitles, cityPreviewFile, mfoPreviewFile, parsePageBatch, readPreview } from './pseo-batch';
+import { assertLiveBatch, assertUniqueTitles, assertWaveLive, parseWaveBatch, cityPreviewFile, mfoPreviewFile, parsePageBatch, readPreview } from './pseo-batch';
+import { t518PreviewFile, t518Wave } from './t5-18-wave';
 import { assertUniqueCopy } from './pseo-uniqueness';
 
 async function importPages() {
-  const { values } = parseArgs({ options: { 'require-live': { type: 'boolean' } } });
-  const cityData = readPreview(cityPreviewFile);
-  const mfoData = readPreview(mfoPreviewFile);
-  if (values['require-live']) assertLiveBatch(cityData, mfoData);
-  const rows = parsePageBatch(cityData, mfoData);
+  const { values } = parseArgs({ options: { 'require-live': { type: 'boolean' }, wave: { type: 'string' } } });
+  const wave = values.wave;
+  if (wave && wave !== t518Wave) throw new Error('Unknown pSEO wave');
+  const rows = wave ? (() => {
+    const data = readPreview(t518PreviewFile);
+    assertWaveLive(data);
+    return parseWaveBatch(data);
+  })() : (() => {
+    const cityData = readPreview(cityPreviewFile);
+    const mfoData = readPreview(mfoPreviewFile);
+    if (values['require-live']) assertLiveBatch(cityData, mfoData);
+    return parsePageBatch(cityData, mfoData);
+  })();
   assertUniqueCopy(rows);
   const citySlugs = rows.flatMap(({ geoSlug }) => geoSlug === null ? [] : [geoSlug]);
   const incoming = new Map(rows.map((row) => [row.slug, row]));
@@ -44,8 +53,7 @@ async function importPages() {
         }
       }
       assertUniqueTitles([...existing.filter(({ slug }) => !incoming.has(slug)), ...rows]);
-      const preserved = existing.filter(({ slug, cluster }) =>
-        !incoming.has(slug) && (cluster === 'bfl_city' || cluster === 'mfo_intent'));
+      const preserved = existing.filter(({ slug }) => !incoming.has(slug));
       assertUniqueCopy(rows, preserved);
 
       const written = await tx.insert(pages)

@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { OfferCard } from '@/components/offer-card';
+import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { BankruptcyQuiz } from '@/app/kalkulyator/bankrotstvo/bankruptcy-quiz';
 import { MfoCalculator } from '@/app/kalkulyator/pereplata-mfo/mfo-calculator';
 import { MfoScoringTool } from '@/app/kalkulyator/podbor-zaima/mfo-scoring-tool';
@@ -7,10 +10,12 @@ import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { getMfoIntentPreset } from '@/lib/mfo/intent';
 import type { PublishedPage } from '@/lib/pseo/page-record';
 
-function PresetScoring({ page, metrikaCounterId, compactOnMobile }: {
+function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, catalog }: {
   page: PublishedPage;
   metrikaCounterId: number | null;
   compactOnMobile?: boolean;
+  afterOffers?: ReactNode;
+  catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
 }) {
   const { slug, contentJson, filterRulesJson: rules } = page;
   const example = contentJson.kind === 'mfo_intent' ? contentJson.costExample : undefined;
@@ -21,17 +26,36 @@ function PresetScoring({ page, metrikaCounterId, compactOnMobile }: {
       showOffers={rules.categories.includes('mfo')}
       metrikaCounterId={metrikaCounterId}
       compactOnMobile={compactOnMobile}
+      afterOffers={afterOffers}
+      preparedCatalog={catalog}
     />
   );
 }
 
-export function LoanIntentTools({ page }: { page: PublishedPage }) {
+export async function LoanIntentTools({ page, afterOffers, catalog }: {
+  page: PublishedPage; afterOffers?: ReactNode; catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
+}) {
   const { defaultCalculator } = page.filterRulesJson;
   const preset = getMfoIntentPreset(page.filterRulesJson, page.contentJson.kind === 'mfo_intent' ? page.contentJson.costExample : undefined);
   const metrikaCounterId = getMetrikaCounterId();
+  const alternatives = page.filterRulesJson.categories.flatMap((category) =>
+    category === 'credit_card' || category === 'refinance' ? [category] : []);
+  if (!page.filterRulesJson.categories.includes('mfo') && alternatives.length) {
+    const offers = (await loadPartnerOffers(alternatives) ?? []).filter(({ minAmountRub, maxAmountRub }) =>
+      preset.amountRub >= minAmountRub && preset.amountRub <= maxAmountRub).slice(0, 6);
+    return (
+      <section className="mt-3 min-w-0 space-y-3">
+        <h2 className="text-xl font-semibold">Подходящие предложения</h2>
+        {offers.length ? offers.map((offer, index) => (
+          <OfferCard key={offer.id} offer={offer} pageSlug={page.slug} position={index + 1} calcSegment="direct" metrikaCounterId={metrikaCounterId} />
+        )) : <p className="text-sm text-slate-700">Сейчас нет проверенных предложений на указанную сумму.</p>}
+        {afterOffers}
+      </section>
+    );
+  }
   return (
     <>
-      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} compactOnMobile />
+      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} catalog={catalog} afterOffers={afterOffers} compactOnMobile />
       <OverdueSimulator contractDate={new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)}
         amountRub={preset.amountRub} termDays={preset.termDays} zeroPercent={preset.zeroPercentOnly ?? false} />
       {defaultCalculator !== 'mfo_scoring' && (

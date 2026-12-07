@@ -3,10 +3,9 @@ import { LoaderCircle } from 'lucide-react';
 import { MfoOfferList } from '@/components/mfo-offer-list';
 import { estimateMfoOfferRepayment, type MfoLoanTerms } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getIntentPreview, isPresetZeroPercentEligible, type MfoIntentPreferences, type MfoIntentPreset } from '@/lib/mfo/intent';
+import { getIntentPreview, isPresetZeroPercentEligible, maxIntentOffers, type MfoIntentPreferences, type MfoIntentPreset } from '@/lib/mfo/intent';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const maxIntentOffers = 12;
 const previewDelayMs = 800;
 
 export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms, preferences }: {

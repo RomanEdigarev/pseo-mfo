@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { IntentOffers } from '@/components/pseo/intent-offers';
@@ -41,9 +42,10 @@ function Field({ name, id = name, label, hint, ...props }: InputHTMLAttributes<H
 
 type Calculation = { input: MfoScoringInput; result: MfoScoringResult };
 
-export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false }: {
+export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false, afterOffers }: {
   catalog: PublicMfoOffer[] | null;
   alternatives?: PublicOffer[];
+  afterOffers?: ReactNode;
   today: string;
   metrikaCounterId: number | null;
   pageSlug?: string;
@@ -234,6 +236,7 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
             compactOnMobile={compactOnMobile} loanTerms={compactOnMobile ? selectedTerms : undefined}
             preferences={compactOnMobile ? { zeroPercent, sbp, noCalls } : undefined}
           />
+          {afterOffers}
           {compactOnMobile && <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>}
         </div>
       )}

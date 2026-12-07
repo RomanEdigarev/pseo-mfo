@@ -15,7 +15,7 @@ async function getPaths(cluster: SitemapCluster) {
   if (cluster === 'site') return Object.values(sitePaths);
   const published = await listPublishedPages(cluster);
   const paths = new Set<string>(cluster === 'calculator' ? Object.values(calculatorPaths) : []);
-  if (cluster === 'bfl_city' || cluster === 'mfo_intent') paths.add(clusterPaths[cluster]);
+  if (cluster === 'bfl_city' || cluster === 'mfo_intent' || cluster === 'calculator' || (cluster === 'scenario' && published.length > 0)) paths.add(clusterPaths[cluster]);
   for (const { slug } of published) paths.add(pseoPath(cluster, slug));
   return [...paths].sort();
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { getMetrikaCounterId } from '@/lib/env';
 import { filterIntentCatalog, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
@@ -12,16 +13,18 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
 });
 
 export async function MfoScoringTool({
-  pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(), compactOnMobile,
+  pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(), compactOnMobile, afterOffers, preparedCatalog,
 }: {
   pageSlug?: string;
   preset?: MfoIntentPreset;
   showOffers?: boolean;
   metrikaCounterId?: number | null;
   compactOnMobile?: boolean;
+  afterOffers?: ReactNode;
+  preparedCatalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
 }) {
   const [available, alternatives] = await Promise.all([
-    showOffers ? loadMfoCatalog() : [],
+    preparedCatalog !== undefined ? preparedCatalog : showOffers ? loadMfoCatalog() : [],
     showOffers ? loadPartnerOffers(['credit_card', 'refinance']) : [],
   ]);
   const catalog = available && preset ? filterIntentCatalog(available, preset, pageSlug) : available;
@@ -36,6 +39,7 @@ export async function MfoScoringTool({
       pageSlug={pageSlug}
       preset={preset}
       compactOnMobile={compactOnMobile}
+      afterOffers={afterOffers}
     />
   );
 }

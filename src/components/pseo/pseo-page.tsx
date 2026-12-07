@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
+import { CommercialChips, LoanProductSchema } from './commercial-extras';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
 import type { CostExample, PublishedPage } from '@/lib/pseo/page-record';
@@ -9,9 +12,9 @@ const rub = new Intl.NumberFormat('ru-RU', {
   style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
 
-function TextList({ heading, items }: { heading: string; items: string[] }) {
+function TextList({ heading, items, id }: { heading: string; items: string[]; id?: string }) {
   return (
-    <section>
+    <section id={id} className="scroll-mt-20">
       <h2 className="text-2xl font-semibold">{heading}</h2>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-700">
         {items.map((item, index) => <li key={index}>{item}</li>)}
@@ -98,44 +101,91 @@ function MfoCostExample({ example }: { example: CostExample }) {
   );
 }
 
-export function PseoPage({ page, loanIntent = false, relatedLinks }: {
+export function PseoTextLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-teal-800 underline underline-offset-4">
+      {children}
+    </Link>
+  );
+}
+
+export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLinks, tool, contextLink }: {
   page: PublishedPage;
+  routeSlug?: string;
   loanIntent?: boolean;
   relatedLinks?: ReactNode;
+  tool?: ReactNode;
+  contextLink?: { href: string; label: string };
 }) {
   const { title, description, h1, contentJson: content, city, filterRulesJson } = page;
+  const locale = content.kind === 'mfo_intent' ? content.locale ?? 'ru' : 'ru';
+  const guide = content.kind === 'scenario' || content.kind === 'calculator';
   const scoring = loanIntent || filterRulesJson.defaultCalculator === 'mfo_scoring';
+  const showMfoCost = content.kind === 'mfo_intent' && filterRulesJson.categories.includes('mfo');
+  const catalog = loanIntent && showMfoCost ? await loadMfoCatalog() : undefined;
+  const quickHeading = { ru: 'Главное за 15 секунд', uz: '15 soniyada asosiy ma’lumot', tg: 'Маълумоти асосӣ дар 15 сония', ky: '15 секундда негизги маалымат' }[locale];
+  const sectionNames = {
+    ru: ['Главное', 'Рекомендации', 'Частые вопросы'],
+    uz: ['Asosiy ma’lumot', 'Tavsiyalar', 'Ko‘p so‘raladigan savollar'],
+    tg: ['Маълумоти асосӣ', 'Тавсияҳо', 'Саволҳои зиёд додашаванда'],
+    ky: ['Негизги маалымат', 'Сунуштар', 'Көп берилген суроолор'],
+  }[locale] as [string, string, string];
 
   return (
     <main id="main" data-loan-intent={loanIntent || undefined} className={`page-container ${loanIntent ? 'pb-7 pt-3 sm:pb-10 md:pt-10' : 'py-7 sm:py-10'}`}>
-      <SchemaPage title={title} description={description} faq={content.faq} />
+      <SchemaPage title={title} description={description} faq={content.faq} locale={locale} />
+      {loanIntent && <LoanProductSchema page={page} catalog={catalog} />}
       <header>
-        <h1 className={`font-semibold tracking-tight ${loanIntent ? 'text-xl leading-tight md:text-5xl' : 'text-3xl sm:text-5xl'}`}>{h1}</h1>
-        {!scoring && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
-        <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />
+        <h1 lang={locale} className={`font-semibold tracking-tight ${loanIntent ? 'text-xl leading-tight md:text-5xl' : 'text-3xl sm:text-5xl'}`}>{h1}</h1>
+        {!scoring && !guide && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
+        {!guide && <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />}
       </header>
-      {loanIntent ? <LoanIntentTools page={page} /> : <PageTool page={page} />}
-      <div className="mt-10 max-w-3xl space-y-8">
-        {content.kind === 'mfo_intent' && <MfoCostExample example={content.costExample} />}
-        {scoring && <p className="leading-relaxed text-slate-700">{content.introLead}</p>}
-        {city && <CityDetails city={city} />}
-        {content.kind === 'bfl' ? <BflContent content={content} /> : (
-          <>
-            <TextList heading="Как сравнить условия займа" items={content.selectionCriteria} />
-            <TextList heading="Что проверить перед оформлением" items={content.borrowingPitfalls} />
-          </>
+      {loanIntent ? <LoanIntentTools page={page} catalog={catalog}
+        afterOffers={routeSlug && <CommercialChips current={routeSlug} />} />
+        : guide ? tool : <PageTool page={page} />}
+      <div className="mt-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(10rem,1fr)] lg:gap-10" lang={locale}>
+        {(loanIntent || guide) && (
+          <nav aria-label={sectionNames[0]} className="sticky top-0 z-20 self-start rounded-lg border border-slate-200 bg-white px-2 lg:col-start-2 lg:row-start-1 lg:p-3">
+            <ul className="flex flex-nowrap gap-3 overflow-x-auto lg:flex-col lg:gap-1">
+              {['main-answer', 'recommendations', 'page-faq'].map((id, index) => <li key={id} className="shrink-0">
+                <a href={`#${id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-teal-900 hover:underline">{sectionNames[index]}</a>
+              </li>)}
+            </ul>
+          </nav>
         )}
-        <section aria-labelledby="page-faq">
-          <h2 id="page-faq" className="text-2xl font-semibold">Частые вопросы</h2>
-          <div className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-            {content.faq.map(({ question, answer }, index) => (
-              <details key={index} className="px-4 sm:px-6">
-                <summary className="min-h-11 cursor-pointer py-3 font-semibold text-teal-900">{question}</summary>
-                <p className="pb-4 leading-relaxed text-slate-700">{answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <div className="min-w-0 max-w-3xl space-y-8 lg:col-start-1 lg:row-start-1">
+          {(scoring || guide) && <section id="main-answer" className="scroll-mt-20 rounded-xl bg-teal-50 p-4">
+            <h2 className="font-semibold text-teal-950">{quickHeading}</h2>
+            <p className="mt-1 leading-relaxed text-slate-700">{content.introLead}</p>
+          </section>}
+          {showMfoCost && content.kind === 'mfo_intent' && <div lang="ru"><MfoCostExample example={content.costExample} /></div>}
+          {city && <CityDetails city={city} />}
+          {content.kind === 'bfl' && <BflContent content={content} />}
+          {content.kind === 'mfo_intent' && <>
+            <TextList id="recommendations" heading={sectionNames[1]} items={content.selectionCriteria} />
+            {contextLink && <p lang="ru"><PseoTextLink href={contextLink.href}>{contextLink.label}</PseoTextLink></p>}
+            <ul className="list-disc space-y-2 pl-5 text-slate-700">{content.borrowingPitfalls.map((item) => <li key={item}>{item}</li>)}</ul>
+          </>}
+          {guide && <>
+            <section id="recommendations" className="scroll-mt-20">
+              <h2 className="text-2xl font-semibold">Порядок действий</h2>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-slate-700">{content.steps.map((item) => <li key={item}>{item}</li>)}</ol>
+            </section>
+            {contextLink && <p><PseoTextLink href={contextLink.href}>{contextLink.label}</PseoTextLink></p>}
+            <TextList heading="Что учесть" items={content.cautions} />
+          </>}
+          <section aria-labelledby="page-faq">
+            <h2 id="page-faq" className="scroll-mt-20 text-2xl font-semibold">{sectionNames[2]}</h2>
+            <div className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+              {content.faq.map(({ question, answer }, index) => (
+                <details key={index} className="px-4 sm:px-6">
+                  <summary className="min-h-11 cursor-pointer py-3 font-semibold text-teal-900">{question}</summary>
+                  <p className="pb-4 leading-relaxed text-slate-700">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
       </div>
       {relatedLinks}
     </main>

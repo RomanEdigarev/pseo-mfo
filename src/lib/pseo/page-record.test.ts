@@ -56,3 +56,18 @@ describe('parsePublishedPage', () => {
     expect(parsePublishedPage({ ...row, contentJson: { ...content, faq } }, 'mfo_intent')).toBeNull();
   });
 });
+
+it('keeps guide clusters distinct from the legacy city and loan records', () => {
+  const guide = { ...row, contentJson: {
+    kind: 'scenario',
+    introLead: content.introLead,
+    faq: content.faq,
+    steps: Array(3).fill('Сверьте реквизиты договора до отправки запроса кредитору.'),
+    cautions: Array(2).fill('Порядок действий зависит от условий конкретного договора.'),
+    relatedCalculator: 'pereplata-mfo',
+  } };
+  expect(parsePublishedPage(guide, 'scenario')).toMatchObject(guide);
+  expect(parsePublishedPage(guide, 'calculator')).toBeNull();
+  expect(parsePublishedPage(row, 'calculator')).toBeNull();
+  expect(parsePublishedPage({ ...guide, contentJson: { ...guide.contentJson, relatedCalculator: 'https://example.org' } }, 'scenario')).toBeNull();
+});

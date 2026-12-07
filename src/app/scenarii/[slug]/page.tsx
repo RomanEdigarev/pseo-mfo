@@ -1,3 +1,4 @@
+import { guideContext } from '@/components/pseo/guide-links';
 import { PseoPage } from '@/components/pseo/pseo-page';
 import { getPseoMetadata, loadPublishedPage } from '@/lib/pseo/load-page';
 
@@ -8,6 +9,8 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function ScenarioPage({ params }: Props) {
-  const page = await loadPublishedPage('scenario', (await params).slug);
-  return <PseoPage page={page} />;
+  const { slug } = await params;
+  const page = await loadPublishedPage('scenario', slug);
+  const related = await guideContext(page, 'scenario', slug);
+  return <PseoPage page={page} routeSlug={slug} contextLink={related.contextLink} relatedLinks={related.links} />;
 }

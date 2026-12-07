@@ -148,6 +148,13 @@ const envSchema = z.object({
 
 export type AppEnv = z.infer<typeof envSchema>;
 
+export function getIndexNowKey(): string | null {
+  const key = process.env.INDEXNOW_KEY;
+  if (key === undefined || key === '') return null;
+  if (!/^[a-zA-Z0-9-]{8,128}$/.test(key)) throw new Error('Invalid INDEXNOW_KEY');
+  return key;
+}
+
 export function getSiteOrigin(): string {
   const { NEXT_PUBLIC_SITE_URL } = process.env;
   const result = siteOrigin.safeParse(NEXT_PUBLIC_SITE_URL || undefined);

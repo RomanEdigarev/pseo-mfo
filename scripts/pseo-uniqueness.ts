@@ -7,6 +7,8 @@ const blocksSchema = z.object({
   comparisonRows: z.array(z.object({ criterion: z.string(), mfcOption: z.string(), courtOption: z.string() })).optional(),
   pitfalls: z.array(z.string()).optional(),
   borrowingPitfalls: z.array(z.string()).optional(),
+  steps: z.array(z.string()).optional(),
+  cautions: z.array(z.string()).optional(),
   faq: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
 });
 
@@ -36,6 +38,8 @@ function indexCopy({ slug, contentJson }: PageCopy) {
     ['comparisonRows', (content.comparisonRows ?? []).map(({ criterion, mfcOption, courtOption }) =>
       `${criterion} ${mfcOption} ${courtOption}`).join('\n')],
     ['pitfalls', (content.pitfalls ?? content.borrowingPitfalls ?? []).join('\n')],
+    ['steps', (content.steps ?? []).join('\n')],
+    ['cautions', (content.cautions ?? []).join('\n')],
     ['faq', (content.faq ?? []).map(({ question, answer }) => `${question} ${answer}`).join('\n')],
   ]);
   for (const [index, item] of (content.faq ?? []).entries()) blocks.set(`faq.answer.${index + 1}`, item.answer);
