@@ -10,7 +10,7 @@ import type { PublicOffer } from '@/lib/offer-publication';
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
 const fieldClass = 'mt-1 w-full min-w-0 rounded-xl border border-slate-400 bg-white p-2';
 const defaults: LoanCardInput = {
-  amountRub: 10_000, mfoDailyRatePct: 0.8, cardAnnualRatePct: 39.9,
+  amountRub: 30_000, mfoDailyRatePct: 0.8, cardAnnualRatePct: 39.9,
   cardGraceDays: 55, cardFeeRub: 0, cardInterestFrom: 'purchase',
 };
 const fields = [
@@ -21,10 +21,11 @@ const fields = [
   { key: 'cardFeeRub', label: 'Комиссии и обслуживание, ₽', min: 0, max: 100_000, step: 0.01 },
 ] as const;
 
-export function LoanCardComparison({ mfoOffers, creditCards, pageSlug }: {
+export function LoanCardComparison({ mfoOffers, creditCards, pageSlug, metrikaCounterId }: {
   mfoOffers: PublicMfoOffer[];
   creditCards: PublicOffer[];
   pageSlug: string;
+  metrikaCounterId?: number | null;
 }) {
   const [input, setInput] = useState(defaults);
   const [termDays, setTermDays] = useState<number>(30);
@@ -82,14 +83,17 @@ export function LoanCardComparison({ mfoOffers, creditCards, pageSlug }: {
         {!loans.length && <p>Подходящих проверенных предложений сейчас нет.</p>}
         {loans.map((offer, index) => (
           <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment="comparison" position={index + 1}
-            zeroPercentApplied={isPresetZeroPercentEligible(offer, terms)} />
+            metrikaCounterId={metrikaCounterId} zeroPercentApplied={isPresetZeroPercentEligible(offer, terms)} />
         ))}
       </div>
       <div className="space-y-3">
         <h3 className="text-xl font-semibold">Кредитные карты с подходящим лимитом</h3>
         <p className="text-sm text-slate-700">Длительность грейса, ставка и комиссии в расчёте задаются отдельно. Откройте условия карты, чтобы сверить параметры.</p>
         {!cards.length && <p>Подходящих проверенных предложений сейчас нет.</p>}
-        {cards.map((offer, index) => <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment="comparison" position={loans.length + index + 1} />)}
+        {cards.map((offer, index) => (
+          <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment="comparison" metrikaCounterId={metrikaCounterId}
+            position={loans.length + index + 1} />
+        ))}
       </div>
     </section>
   );

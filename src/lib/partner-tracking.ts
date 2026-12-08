@@ -9,6 +9,7 @@ export const clickAttribution = z.object({
   calcSegment: z.enum([
     'direct', 'bfl_other', 'mfc_eligible', 'court_high_debt', 'court_mid_debt',
     'court_borderline', 'refinance_only', 'mfo_cross_bfl', 'mfo_zero_pct', 'mfo_bad_ki', 'mfo_standard',
+    'comparison',
   ]).default('direct'),
   pos: positiveDatabaseInteger.default('1'),
 }).transform(({ pos, ...attribution }) => ({ ...attribution, position: pos }));

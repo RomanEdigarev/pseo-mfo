@@ -907,14 +907,14 @@
     "slug": "refinansirovanie-mikrozaymov",
     "h1": "Рефинансирование микрозаймов и закрытие просрочек",
     "intentGroup": "refinance",
-    "targetAmountRub": 50000,
+    "targetAmountRub": 150000,
     "targetTermDays": 180,
     "filterRules": {
       "categories": [
         "refinance",
         "bfl"
       ],
-      "targetAmountRub": 50000,
+      "targetAmountRub": 150000,
       "targetTermDays": 180,
       "defaultCalculator": "bfl"
     },
@@ -4642,13 +4642,13 @@
     "wave": "T5-18",
     "h1": "Рефинансирование микрозаймов с открытыми просрочками",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4676,13 +4676,13 @@
     "wave": "T5-18",
     "h1": "Рефинансирование займов с плохой кредитной историей",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4707,13 +4707,13 @@
     "wave": "T5-18",
     "h1": "Рефинансирование кредитных карт других банков — снижение ставки",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4740,13 +4740,13 @@
     "wave": "T5-18",
     "h1": "Перевод баланса и рефинансирование кредитных карт без комиссии",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4771,13 +4771,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование кредитов онлайн — сравнение банковских программ",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4805,13 +4805,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование кредитов: как банки рассматривают заявку",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4840,13 +4840,13 @@
     "wave": "T5-18",
     "h1": "Банки для рефинансирования кредитов с плохой КИ",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4875,13 +4875,13 @@
     "wave": "T5-18",
     "h1": "Рефинансирование кредитов с просрочками и высокой нагрузкой",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4911,13 +4911,13 @@
     "wave": "T5-18",
     "h1": "Рефинансирование онлайн без визита в банк на карту",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4944,13 +4944,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование без залога и поручителей",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -4974,13 +4974,13 @@
     "wave": "Wave_2",
     "h1": "Рефинансирование кредитов и займов без справок о доходах",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5008,13 +5008,13 @@
     "wave": "T5-18",
     "h1": "Объединение 2–8 микрозаймов в один платёж (консолидация)",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5044,13 +5044,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование долгов под залог недвижимости или ПТС",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5075,13 +5075,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование при высоком ПДН — как снизить ежемесячный платёж",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5105,13 +5105,13 @@
     "wave": "Wave_2",
     "h1": "Рефинансирование кредитов и займов для пенсионеров",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5135,13 +5135,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование для самозанятых и ИП",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5168,13 +5168,13 @@
     "wave": "Wave_1",
     "h1": "Рефинансирование с получением дополнительной суммы на карту",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }
@@ -5203,13 +5203,13 @@
     "wave": "Wave_1",
     "h1": "Перекредитование МФО в банке — как уйти от ставки 0,8% в день",
     "intentGroup": "refinance",
-    "targetAmountRub": 30000,
+    "targetAmountRub": 150000,
     "targetTermDays": 90,
     "filterRules": {
       "categories": [
         "refinance"
       ],
-      "targetAmountRub": 30000,
+      "targetAmountRub": 150000,
       "targetTermDays": 90,
       "defaultCalculator": "mfo_scoring"
     }

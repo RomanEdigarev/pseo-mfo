@@ -5,6 +5,7 @@ import { DocumentBuilder } from '@/components/tools/document-builder';
 import { GuideCalculator } from '@/components/tools/guide-calculator';
 import { LoanCardComparison } from '@/components/tools/loan-card-comparison';
 import type { GuideCalculation } from '@/lib/finance/guide-calculations';
+import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { calculatorPaths } from '@/lib/pseo/urls';
@@ -28,7 +29,7 @@ export async function CalculatorTool({ slug, pageSlug }: { slug: string; pageSlu
     case 'mfo-ili-kreditnaya-karta':
     case 'kalkulyator-kreditnoy-karty': {
       const [mfoOffers, creditCards] = await Promise.all([loadMfoCatalog(), loadPartnerOffers(['credit_card'])]);
-      return <LoanCardComparison mfoOffers={mfoOffers ?? []} creditCards={creditCards ?? []} pageSlug={pageSlug} />;
+      return <LoanCardComparison mfoOffers={mfoOffers ?? []} creditCards={creditCards ?? []} pageSlug={pageSlug} metrikaCounterId={getMetrikaCounterId()} />;
     }
     case 'konstruktor-zayavleniy':
     case 'vozvrat-strahovki-mfo':

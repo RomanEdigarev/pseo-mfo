@@ -3726,7 +3726,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -3791,7 +3791,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -3853,7 +3853,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -3918,7 +3918,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -3983,7 +3983,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -4048,7 +4048,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -4113,7 +4113,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },
@@ -4173,7 +4173,7 @@
         "categories": [
           "refinance"
         ],
-        "targetAmountRub": 30000,
+        "targetAmountRub": 150000,
         "targetTermDays": 90,
         "defaultCalculator": "mfo_scoring"
       },

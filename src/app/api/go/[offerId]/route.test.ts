@@ -45,6 +45,15 @@ describe('GET /api/go/[offerId]', () => {
     });
   });
 
+  it('accepts the comparison calculator segment', async () => {
+    recordClick.mockResolvedValue({ clickId, destination: new URL('https://cpa.invalid/out') });
+    const response = await go('17', 'pageSlug=kalkulyator-mfo-ili-kreditnaya-karta&calcSegment=comparison&pos=1');
+    expect(response.status).toBe(302);
+    expect(recordClick).toHaveBeenCalledWith(17, {
+      pageSlug: 'kalkulyator-mfo-ili-kreditnaya-karta', calcSegment: 'comparison', position: 1,
+    }, undefined);
+  });
+
   it('uses direct attribution defaults and returns 404 for an unavailable offer', async () => {
     recordClick.mockResolvedValue(null);
     expect((await go('17')).status).toBe(404);
