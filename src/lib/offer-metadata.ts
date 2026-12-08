@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const offerIntentTags = [
-  'new_mfo', 'zero_pct', 'sbp', 'high_limit', 'no_calls', '24_7', 'credit_card', 'non_resident', 'non_resident_only', 'installment_il',
+  'new_mfo', 'zero_pct', 'sbp', 'high_limit', 'no_calls', '24_7', 'credit_card',
+  'non_resident', 'non_resident_only', 'installment_il', 'citizenship_kg_tj_uz',
 ] as const;
 
 export const offerApprovalProfile = z.object({

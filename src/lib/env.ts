@@ -11,7 +11,7 @@ const partnerFields = z.object({
     trafficSources: z.array(z.string().trim().min(1)).nonempty(),
     firstIssuance: z.string().trim().min(1),
     repeatIssuance: z.string().trim().min(1),
-    confirmationDays: z.number().int().nonnegative(),
+    confirmationDays: z.number().int().nonnegative().nullable(),
   }).optional(),
 });
 

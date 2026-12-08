@@ -51,10 +51,12 @@ export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntent
   const intent = pageSlug.replace(/^zaimy-/, '');
   const { highLimitSlug, highLimitRub, promotionSlug } = intentBoostRules;
   const nonResidentPage = targetsNonResidents(preset, pageSlug);
+  const otherCitizenship = /^grazhdanam-(?:belarusi|kazahstana)(?:-|$)/.test(intent);
   return catalog.filter((offer) =>
     (nonResidentPage
       ? offer.intentTags?.some((tag) => tag === 'non_resident' || tag === 'non_resident_only')
       : !offer.intentTags?.includes('non_resident_only')) &&
+    (!otherCitizenship || !offer.intentTags?.includes('citizenship_kg_tj_uz')) &&
     (intent !== highLimitSlug || offer.maxAmountRub >= highLimitRub) &&
     (!preset.payoutMethod || offer.payoutMethods.includes(preset.payoutMethod)) &&
     (!preset.badCreditOk || offer.acceptsBadCredit) &&
@@ -62,6 +64,10 @@ export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntent
     (!preset.noPhoneCallsOnly || offer.noPhoneCalls) &&
     (!(preset.zeroPercentOnly || intent === promotionSlug) || offer.firstLoanPromotion)
   );
+}
+
+export function usesPaymentSchedule(offer: PublicMfoOffer): boolean {
+  return offer.intentTags?.includes('installment_il') ?? false;
 }
 
 export function isPresetZeroPercentEligible(offer: PublicMfoOffer, terms: MfoLoanTerms): boolean {
@@ -77,6 +83,7 @@ export function getIntentPreview(catalog: PublicMfoOffer[], preset: MfoIntentPre
   if (amountRub < (preset.minAmountRub ?? 1) || amountRub > (preset.maxAmountRub ?? Infinity)) return [];
 
   const ranked = filterIntentCatalog(catalog, preset, pageSlug).filter((offer) => {
+    if (usesPaymentSchedule(offer)) return false;
     if (preferences?.sbp && !offer.payoutMethods.includes('sbp')) return false;
     if (preferences?.noCalls && !offer.noPhoneCalls) return false;
     if (amountRub < offer.minAmountRub || amountRub > offer.maxAmountRub ||

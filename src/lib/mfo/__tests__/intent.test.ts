@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicMfoOffer } from '../catalog';
-import { getIntentPreview, isPresetZeroPercentEligible, type MfoIntentPreset } from '../intent';
+import { filterIntentCatalog, getIntentPreview, isPresetZeroPercentEligible, usesPaymentSchedule, type MfoIntentPreset } from '../intent';
 
 const preset: MfoIntentPreset = { amountRub: 20_000, termDays: 30 };
 const promotion = { minAmountRub: 5_000, maxAmountRub: 30_000, minTermDays: 1, maxTermDays: 30, pskPct: 0 as const };
@@ -76,6 +76,20 @@ describe('getIntentPreview', () => {
     expect(getIntentPreview(catalog, preset, undefined, 'zaimy-nerezidentam-uz').map(({ id }) => id)).toEqual([2, 3]);
     expect(getIntentPreview(catalog, { ...preset, nonResidentOnly: true }, undefined, 'zaimy-uzbekistan')
       .map(({ id }) => id)).toEqual([2, 3]);
+  });
+
+  it('подбирает займы по графику отдельно и учитывает гражданство', () => {
+    const catalog = [
+      offer(1, { intentTags: ['non_resident_only'] }),
+      offer(2, { intentTags: ['non_resident_only', 'installment_il', 'citizenship_kg_tj_uz'] }),
+    ];
+    const residentsPreset = { ...preset, nonResidentOnly: true };
+    expect(filterIntentCatalog(catalog, residentsPreset, 'zaimy-uzbekistan').filter(usesPaymentSchedule)
+      .map(({ id }) => id)).toEqual([2]);
+    expect(getIntentPreview(catalog, residentsPreset, undefined, 'zaimy-uzbekistan').map(({ id }) => id)).toEqual([1]);
+    for (const slug of ['zaimy-grazhdanam-belarusi', 'zaimy-grazhdanam-kazahstana']) {
+      expect(filterIntentCatalog(catalog, residentsPreset, slug).map(({ id }) => id)).toEqual([1]);
+    }
   });
 });
 
