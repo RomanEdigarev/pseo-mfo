@@ -43,11 +43,18 @@ export function getMfoIntentPreset(rules: PageFilters, example?: CostExample): M
   };
 }
 
+export function targetsNonResidents(rules: Pick<PageFilters, 'nonResidentOnly'>, pageSlug: string): boolean {
+  return Boolean(rules.nonResidentOnly) || intentBoostRules.residentsSlug.test(pageSlug.replace(/^zaimy-/, ''));
+}
+
 export function filterIntentCatalog(catalog: PublicMfoOffer[], preset: MfoIntentPreset, pageSlug = '') {
   const intent = pageSlug.replace(/^zaimy-/, '');
-  const { residentsSlug, highLimitSlug, highLimitRub, promotionSlug } = intentBoostRules;
+  const { highLimitSlug, highLimitRub, promotionSlug } = intentBoostRules;
+  const nonResidentPage = targetsNonResidents(preset, pageSlug);
   return catalog.filter((offer) =>
-    (!(preset.nonResidentOnly || residentsSlug.test(intent)) || offer.intentTags?.includes('non_resident')) &&
+    (nonResidentPage
+      ? offer.intentTags?.some((tag) => tag === 'non_resident' || tag === 'non_resident_only')
+      : !offer.intentTags?.includes('non_resident_only')) &&
     (intent !== highLimitSlug || offer.maxAmountRub >= highLimitRub) &&
     (!preset.payoutMethod || offer.payoutMethods.includes(preset.payoutMethod)) &&
     (!preset.badCreditOk || offer.acceptsBadCredit) &&

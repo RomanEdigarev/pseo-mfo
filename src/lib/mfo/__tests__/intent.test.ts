@@ -69,6 +69,14 @@ describe('getIntentPreview', () => {
     expect(getIntentPreview(catalog, { ...preset, nonResidentOnly: true }, undefined, 'zaimy-uzbekistan')
       .map(({ id }) => id)).toEqual([2]);
   });
+
+  it('показывает офферы только для нерезидентов на целевых страницах', () => {
+    const catalog = [offer(1), offer(2, { intentTags: ['non_resident'] }), offer(3, { intentTags: ['non_resident_only'] })];
+    expect(getIntentPreview(catalog, preset, undefined, 'zaimy-na-30-dney').map(({ id }) => id)).toEqual([1, 2]);
+    expect(getIntentPreview(catalog, preset, undefined, 'zaimy-nerezidentam-uz').map(({ id }) => id)).toEqual([2, 3]);
+    expect(getIntentPreview(catalog, { ...preset, nonResidentOnly: true }, undefined, 'zaimy-uzbekistan')
+      .map(({ id }) => id)).toEqual([2, 3]);
+  });
 });
 
 describe('isPresetZeroPercentEligible', () => {

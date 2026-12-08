@@ -50,6 +50,7 @@
 | [Давака, № 6769](https://my.leadgid.com/offers/6769/postback) | `10840` |
 | [Займовик, № 7641](https://my.leadgid.com/offers/7641/postback) | `12518` |
 | [Микро Резерв, № 7459](https://my.leadgid.com/offers/7459/postback) | `12247` |
+| [ФинМи, № 7304](https://my.leadgid.com/offers/7304/postback) | `11908` |
 
 ### Проверить доставку без заявки на заём
 

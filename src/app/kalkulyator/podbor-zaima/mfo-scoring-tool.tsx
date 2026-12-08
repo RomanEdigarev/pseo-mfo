@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { getMetrikaCounterId } from '@/lib/env';
-import { filterIntentCatalog, type MfoIntentPreset } from '@/lib/mfo/intent';
+import { filterIntentCatalog, targetsNonResidents, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { MfoScoringForm } from './mfo-scoring-form';
@@ -24,7 +24,8 @@ export async function MfoScoringTool({
   preparedCatalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
 }) {
   const [available, alternatives] = await Promise.all([
-    preparedCatalog !== undefined ? preparedCatalog : showOffers ? loadMfoCatalog() : [],
+    preparedCatalog !== undefined ? preparedCatalog
+      : showOffers ? loadMfoCatalog(preset && targetsNonResidents(preset, pageSlug)) : [],
     showOffers ? loadPartnerOffers(['credit_card', 'refinance']) : [],
   ]);
   const catalog = available && preset ? filterIntentCatalog(available, preset, pageSlug) : available;

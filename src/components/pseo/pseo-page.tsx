@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
+import { targetsNonResidents } from '@/lib/mfo/intent';
 import { CommercialChips, LoanProductSchema } from './commercial-extras';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
@@ -122,7 +123,8 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
   const guide = content.kind === 'scenario' || content.kind === 'calculator';
   const scoring = loanIntent || filterRulesJson.defaultCalculator === 'mfo_scoring';
   const showMfoCost = content.kind === 'mfo_intent' && filterRulesJson.categories.includes('mfo');
-  const catalog = loanIntent && showMfoCost ? await loadMfoCatalog() : undefined;
+  const catalog = loanIntent && showMfoCost
+    ? await loadMfoCatalog(targetsNonResidents(filterRulesJson, page.slug)) : undefined;
   const quickHeading = { ru: 'Главное за 15 секунд', uz: '15 soniyada asosiy ma’lumot', tg: 'Маълумоти асосӣ дар 15 сония', ky: '15 секундда негизги маалымат' }[locale];
   const sectionNames = {
     ru: ['Главное', 'Рекомендации', 'Частые вопросы'],

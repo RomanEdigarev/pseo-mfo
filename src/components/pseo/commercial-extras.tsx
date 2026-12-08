@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { estimateMfoOfferRepayment } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getIntentPreview, getMfoIntentPreset, isPresetZeroPercentEligible, maxIntentOffers } from '@/lib/mfo/intent';
+import { getIntentPreview, getMfoIntentPreset, isPresetZeroPercentEligible, maxIntentOffers, targetsNonResidents } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { listPublishedPages } from '@/lib/pseo/load-page';
 import type { PublishedPage } from '@/lib/pseo/page-record';
@@ -54,7 +54,9 @@ export function priceRange(page: PublishedPage, catalog: PublicMfoOffer[]) {
 export async function LoanProductSchema({ page, catalog }: { page: PublishedPage; catalog?: PublicMfoOffer[] | null }) {
   if (!page.filterRulesJson.categories.includes('mfo')) return null;
   const { termDays, amountRub } = getMfoIntentPreset(page.filterRulesJson);
-  const range = priceRange(page, (catalog === undefined ? await loadMfoCatalog() : catalog) ?? []);
+  const available = catalog === undefined
+    ? await loadMfoCatalog(targetsNonResidents(page.filterRulesJson, page.slug)) : catalog;
+  const range = priceRange(page, available ?? []);
   if (!range) return null;
   return <JsonLd data={{
     '@context': 'https://schema.org',
