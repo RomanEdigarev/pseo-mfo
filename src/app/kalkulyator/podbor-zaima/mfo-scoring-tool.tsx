@@ -14,6 +14,7 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
 
 export async function MfoScoringTool({
   pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(), compactOnMobile, afterOffers, preparedCatalog,
+  locale, emptyContext,
 }: {
   pageSlug?: string;
   preset?: MfoIntentPreset;
@@ -22,6 +23,8 @@ export async function MfoScoringTool({
   compactOnMobile?: boolean;
   afterOffers?: ReactNode;
   preparedCatalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
+  locale?: 'ru' | 'uz' | 'tg' | 'ky';
+  emptyContext?: 'non_resident';
 }) {
   const [available, alternatives] = await Promise.all([
     preparedCatalog !== undefined ? preparedCatalog
@@ -42,6 +45,8 @@ export async function MfoScoringTool({
       preset={preset}
       compactOnMobile={compactOnMobile}
       afterOffers={afterOffers}
+      locale={locale}
+      emptyContext={emptyContext}
     />
   );
 }

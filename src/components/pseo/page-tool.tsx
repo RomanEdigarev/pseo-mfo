@@ -10,16 +10,25 @@ import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { filterIntentCatalog, getMfoIntentPreset, targetsNonResidents, usesPaymentSchedule } from '@/lib/mfo/intent';
 import type { PublishedPage } from '@/lib/pseo/page-record';
+import { EmptyOffersFallback, type EmptyOffersLocale } from './empty-offers-fallback';
 
-function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, catalog }: {
+function pageLocale(page: PublishedPage): EmptyOffersLocale {
+  return page.contentJson.kind === 'mfo_intent' ? page.contentJson.locale ?? 'ru' : 'ru';
+}
+
+function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, catalog, emptyContext }: {
   page: PublishedPage;
   metrikaCounterId: number | null;
   compactOnMobile?: boolean;
   afterOffers?: ReactNode;
   catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
+  emptyContext?: 'non_resident' | null;
 }) {
   const { slug, contentJson, filterRulesJson: rules } = page;
   const example = contentJson.kind === 'mfo_intent' ? contentJson.costExample : undefined;
+  const context = emptyContext === undefined
+    ? (targetsNonResidents(rules, slug) ? 'non_resident' : undefined)
+    : emptyContext ?? undefined;
   return (
     <MfoScoringTool
       pageSlug={slug}
@@ -29,6 +38,8 @@ function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, c
       compactOnMobile={compactOnMobile}
       afterOffers={afterOffers}
       preparedCatalog={catalog}
+      locale={pageLocale(page)}
+      emptyContext={context}
     />
   );
 }
@@ -42,23 +53,31 @@ export async function LoanIntentTools({ page, afterOffers, catalog }: {
   const alternatives = page.filterRulesJson.categories.flatMap((category) =>
     category === 'credit_card' || category === 'refinance' ? [category] : []);
   if (!page.filterRulesJson.categories.includes('mfo') && alternatives.length) {
-    const offers = (await loadPartnerOffers(alternatives) ?? []).filter(({ minAmountRub, maxAmountRub }) =>
-      preset.amountRub >= minAmountRub && preset.amountRub <= maxAmountRub).slice(0, 6);
+    const loaded = await loadPartnerOffers(alternatives);
+    const offers = loaded?.filter(({ minAmountRub, maxAmountRub }) =>
+      preset.amountRub >= minAmountRub && preset.amountRub <= maxAmountRub).slice(0, 6) ?? null;
+    const contexts = (['credit_card', 'refinance'] as const).filter((category) => alternatives.includes(category));
     return (
       <section className="mt-3 min-w-0 space-y-3">
         <h2 className="text-xl font-semibold">Подходящие предложения</h2>
-        {offers.length ? offers.map((offer, index) => (
+        {offers === null && <p className="text-sm text-slate-700">Подборка временно недоступна.</p>}
+        {offers !== null && offers.length === 0 && contexts.map((context) => (
+          <EmptyOffersFallback key={context} context={context} />
+        ))}
+        {offers?.map((offer, index) => (
           <OfferCard key={offer.id} offer={offer} pageSlug={page.slug} position={index + 1} calcSegment="direct" metrikaCounterId={metrikaCounterId} />
-        )) : <p className="text-sm text-slate-700">Сейчас нет проверенных предложений на указанную сумму.</p>}
+        ))}
         {afterOffers}
       </section>
     );
   }
-  const installmentOffers = catalog && targetsNonResidents(preset, page.slug)
+  const nonResident = targetsNonResidents(preset, page.slug);
+  const installmentOffers = catalog && nonResident
     ? filterIntentCatalog(catalog, preset, page.slug).filter(usesPaymentSchedule) : [];
   return (
     <>
-      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} catalog={catalog} afterOffers={afterOffers} compactOnMobile />
+      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} catalog={catalog} afterOffers={afterOffers} compactOnMobile
+        emptyContext={nonResident && installmentOffers.length === 0 ? 'non_resident' : null} />
       {installmentOffers.length > 0 && (
         <section className="mt-4 min-w-0" aria-labelledby="installment-offers-title">
           <h2 id="installment-offers-title" className="text-xl font-semibold">Займы с платежами по графику</h2>

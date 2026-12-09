@@ -10,3 +10,4 @@ coverage
 **/*.dump
 **/.app-db.*
 docs/
+tmp/

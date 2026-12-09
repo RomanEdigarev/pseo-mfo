@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { OfferCard } from '@/components/offer-card';
+import { EmptyOffersFallback } from '@/components/pseo/empty-offers-fallback';
 import { compareLoanAndCard, comparisonTerms, type LoanCardInput } from '@/lib/finance/loan-card-comparison';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { getIntentPreview, isPresetZeroPercentEligible } from '@/lib/mfo/intent';
@@ -89,7 +90,7 @@ export function LoanCardComparison({ mfoOffers, creditCards, pageSlug, metrikaCo
       <div className="space-y-3">
         <h3 className="text-xl font-semibold">Кредитные карты с подходящим лимитом</h3>
         <p className="text-sm text-slate-700">Длительность грейса, ставка и комиссии в расчёте задаются отдельно. Откройте условия карты, чтобы сверить параметры.</p>
-        {!cards.length && <p>Подходящих проверенных предложений сейчас нет.</p>}
+        {rows && cards.length === 0 && <EmptyOffersFallback context="credit_card" />}
         {cards.map((offer, index) => (
           <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment="comparison" metrikaCounterId={metrikaCounterId}
             position={loans.length + index + 1} />

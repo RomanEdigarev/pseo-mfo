@@ -110,13 +110,14 @@ export function PseoTextLink({ href, children }: { href: string; children: React
   );
 }
 
-export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLinks, tool, contextLink }: {
+export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLinks, tool, contextLink, notice }: {
   page: PublishedPage;
   routeSlug?: string;
   loanIntent?: boolean;
   relatedLinks?: ReactNode;
   tool?: ReactNode;
   contextLink?: { href: string; label: string };
+  notice?: ReactNode;
 }) {
   const { title, description, h1, contentJson: content, city, filterRulesJson } = page;
   const locale = content.kind === 'mfo_intent' ? content.locale ?? 'ru' : 'ru';
@@ -142,6 +143,7 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
         {!scoring && !guide && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
         {!guide && <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />}
       </header>
+      {notice}
       {loanIntent ? <LoanIntentTools page={page} catalog={catalog}
         afterOffers={routeSlug && <CommercialChips current={routeSlug} />} />
         : guide ? tool : <PageTool page={page} />}

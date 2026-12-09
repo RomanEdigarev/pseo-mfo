@@ -57,6 +57,7 @@ export async function LoanProductSchema({ page, catalog }: { page: PublishedPage
   const available = catalog === undefined
     ? await loadMfoCatalog(targetsNonResidents(page.filterRulesJson, page.slug)) : catalog;
   const range = priceRange(page, available ?? []);
+  // Пустая витрина не получает AggregateOffer: в разметку попадают только видимые предложения.
   if (!range) return null;
   return <JsonLd data={{
     '@context': 'https://schema.org',

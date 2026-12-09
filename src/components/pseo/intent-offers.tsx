@@ -4,11 +4,12 @@ import { MfoOfferList } from '@/components/mfo-offer-list';
 import { estimateMfoOfferRepayment, type MfoLoanTerms } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { getIntentPreview, isPresetZeroPercentEligible, maxIntentOffers, type MfoIntentPreferences, type MfoIntentPreset } from '@/lib/mfo/intent';
+import { EmptyOffersFallback, type EmptyOffersContext, type EmptyOffersLocale } from './empty-offers-fallback';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const previewDelayMs = 800;
 
-export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms, preferences }: {
+export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms, preferences, emptyContext, locale = 'ru' }: {
   catalog: PublicMfoOffer[] | null;
   preset: MfoIntentPreset;
   pageSlug: string;
@@ -16,6 +17,8 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
   compactOnMobile?: boolean;
   loanTerms?: MfoLoanTerms | null;
   preferences?: MfoIntentPreferences;
+  emptyContext?: EmptyOffersContext;
+  locale?: EmptyOffersLocale;
 }) {
   const { amountRub, termDays } = (loanTerms === undefined ? preset : loanTerms) ?? {};
   const { zeroPercent = false, sbp = false, noCalls = false } = preferences ?? {};
@@ -34,8 +37,9 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
   const displayTerms = applied.amountRub && applied.termDays && applied.termDays >= 1 && applied.termDays <= 365
     ? { amountRub: applied.amountRub, termDays: applied.termDays } : null;
   const offers = catalog && (displayTerms ? getIntentPreview(catalog, { ...preset, ...displayTerms }, applied, pageSlug).slice(0, maxIntentOffers) : []);
+  const showFallback = Boolean(emptyContext && catalog && displayTerms && offers?.length === 0);
   const emptyStatus = displayTerms ? 'Сейчас подходящих предложений нет.' : 'Укажите сумму и срок займа.';
-  const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 ? emptyStatus : '';
+  const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 && !showFallback ? emptyStatus : '';
 
   return (
     <section aria-labelledby="intent-offers-title" className="relative min-w-0">
@@ -56,6 +60,7 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
           {status}
         </p>
       )}
+      {showFallback && emptyContext && <div className="mt-3"><EmptyOffersFallback context={emptyContext} locale={locale} /></div>}
       {!offers?.length && (
         <a href="#scoring-form-title" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline underline-offset-2">
           Рассчитать условия займа

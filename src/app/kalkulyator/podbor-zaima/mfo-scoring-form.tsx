@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { IntentOffers } from '@/components/pseo/intent-offers';
+import type { EmptyOffersLocale } from '@/components/pseo/empty-offers-fallback';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
 import { getExpensiveCreditThreshold, scorePreparedMfoOffers, type MfoScoringInput, type MfoScoringResult } from '@/lib/finance/mfo-scoring';
@@ -42,7 +43,7 @@ function Field({ name, id = name, label, hint, ...props }: InputHTMLAttributes<H
 
 type Calculation = { input: MfoScoringInput; result: MfoScoringResult };
 
-export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false, afterOffers }: {
+export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false, afterOffers, locale, emptyContext }: {
   catalog: PublicMfoOffer[] | null;
   alternatives?: PublicOffer[];
   afterOffers?: ReactNode;
@@ -51,6 +52,8 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
   pageSlug?: string;
   preset?: MfoIntentPreset;
   compactOnMobile?: boolean;
+  locale?: EmptyOffersLocale;
+  emptyContext?: 'non_resident';
 }) {
   const { amountRub, termDays } = preset ?? defaultMfoScoringParams;
   const [ready, setReady] = useState(false);
@@ -235,6 +238,7 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
           <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId}
             compactOnMobile={compactOnMobile} loanTerms={compactOnMobile ? selectedTerms : undefined}
             preferences={compactOnMobile ? { zeroPercent, sbp, noCalls } : undefined}
+            emptyContext={emptyContext} locale={locale}
           />
           {afterOffers}
           {compactOnMobile && <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>}
