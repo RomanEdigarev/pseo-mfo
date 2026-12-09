@@ -14,8 +14,12 @@ RUN npm run build
 
 FROM base AS runner
 WORKDIR /app
+ARG APP_RELEASE_SHA=unknown
+ARG APP_BUILD_TIME=unknown
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV APP_RELEASE_SHA=$APP_RELEASE_SHA
+ENV APP_BUILD_TIME=$APP_BUILD_TIME
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

@@ -180,6 +180,12 @@ export function hasDatabaseUrl(): boolean {
   return Boolean(process.env.DATABASE_URL);
 }
 
+export function getReleaseInfo(): { releaseSha: string; buildTime: string } {
+  const releaseSha = process.env.APP_RELEASE_SHA?.trim() || 'unknown';
+  const buildTime = process.env.APP_BUILD_TIME?.trim() || 'unknown';
+  return { releaseSha, buildTime };
+}
+
 export function getEnv(): AppEnv {
   // Empty values in .env.example behave like missing optional settings.
   const values = Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key, value === '' ? undefined : value]));

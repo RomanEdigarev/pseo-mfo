@@ -24,7 +24,8 @@
     "postbuild": "node scripts/prepare-standalone.mjs",
     "pseo:release:t5-18": "tsx scripts/release-t5-18.ts",
     "offers:fix-refinance-presets": "tsx scripts/fix-refinance-presets.ts",
-    "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts"
+    "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts",
+    "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
