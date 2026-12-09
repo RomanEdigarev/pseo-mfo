@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
 import { and, desc, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
 import { offers, pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
 import { buildAffiliateAttribution } from '@/lib/analytics/affiliate-attribution';
 import type { SearchDailyRow } from '@/lib/analytics/types';
@@ -162,7 +163,20 @@ export async function runPublishWave(
 
   try {
     if (!gate && args.gateFile) {
-      const gateMetrics = JSON.parse(readFileSync(path.resolve(rootDir, args.gateFile), 'utf8')) as PreviousWaveMetrics;
+      const rawGate = JSON.parse(readFileSync(path.resolve(rootDir, args.gateFile), 'utf8')) as unknown;
+      const PreviousWaveMetricsSchema = z.object({
+        waveName: z.string().min(1),
+        totalUrls: z.number().int().nonnegative(),
+        urlsWithImpressions: z.number().int().nonnegative(),
+        technicalBlockCount: z.number().int().nonnegative(),
+        lowQualityCount: z.number().int().nonnegative(),
+        unresolvedCannibalizationCount: z.number().int().nonnegative(),
+        commercialCategoriesActiveOffers: z.record(z.string(), z.number().int().nonnegative()),
+        organicOutboundSessions: z.number().int().nonnegative(),
+        approvedRevenuePerSessionRub: z.number().nonnegative().nullable(),
+        proxyRevenuePerSessionRub: z.number().nonnegative().nullable(),
+      });
+      const gateMetrics: PreviousWaveMetrics = PreviousWaveMetricsSchema.parse(rawGate);
       gate = evaluatePreviousWaveGate(gateMetrics);
     }
 
@@ -281,11 +295,17 @@ export async function runPublishWave(
     const publishedIntentKeys = overrides?.publishedIntentKeys ?? new Set<string>();
 
     if (!overrides?.candidates) {
-      const mfoBaseline = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-mfo-pages-preview.json'), 'utf8')) as Array<{ slug: string }>;
-      const bflBaseline = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-pages-preview.json'), 'utf8')) as Array<{ slug: string }>;
+      const mfoBaseline = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-mfo-pages-preview.json'), 'utf8')) as Array<{
+        slug: string;
+        data?: { title?: string };
+      }>;
+      const bflBaseline = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-pages-preview.json'), 'utf8')) as Array<{
+        slug: string;
+        data?: { title?: string };
+      }>;
       const t518 = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-t5-18-pages.json'), 'utf8')) as {
-        intents: Array<{ slug: string }>;
-        guides: Array<{ slug: string }>;
+        intents: Array<{ slug: string; data?: { title?: string } }>;
+        guides: Array<{ slug: string; data?: { title?: string } }>;
       };
       const alreadyPublishedSlugs = new Set([
         ...dbPublishedSlugs,
@@ -298,6 +318,10 @@ export async function runPublishWave(
 
       const evidenceValid = LEGAL_EVIDENCE_REGISTRY.every(verifyEvidenceChecksum);
       const seenCandidateTitles = new Set<string>();
+      for (const item of [...mfoBaseline, ...bflBaseline, ...t518.intents, ...t518.guides]) {
+        const t = typeof item.data?.title === 'string' ? item.data.title.trim().toLowerCase() : '';
+        if (t) seenCandidateTitles.add(t);
+      }
       const candidatePool: WaveCandidateInput[] = [];
 
       const buildSeedCandidate = (
@@ -307,6 +331,9 @@ export async function runPublishWave(
           slug: string;
           title?: string;
           wsExactSum?: number;
+          wsBaseSum?: number;
+          sources?: string[];
+          demandStatus?: string;
           filterRules?: unknown;
           relatedCalculator?: string;
           featureTag?: string;
@@ -334,6 +361,11 @@ export async function runPublishWave(
           description: `${title}. Проверенные условия, расчёт параметров и ограничения законодательства РФ.`,
         }]);
 
+        const demandScore = impr > 0 ? impr : Math.max(item.wsExactSum ?? 0, item.wsBaseSum ?? 0);
+        const hasExternalSource =
+          (Array.isArray(item.sources) && item.sources.length > 0 && demandScore > 0) ||
+          item.demandStatus === 'confirmed_in_exports';
+
         return {
           slug: `${prefix}${item.slug}`,
           canonicalPath,
@@ -346,9 +378,9 @@ export async function runPublishWave(
           passesFirewall: !isBlockedBrandText(`${item.slug} ${title}`),
           hasParentHub,
           htmlClickDepth,
-          opportunityScore: Math.min(100, Math.round(Math.log1p(impr > 0 ? impr : (item.wsExactSum ?? 0)) * 5)),
-          evidenceConfidence: impr > 0 ? 'search_verified' : 'matrix_only',
-          hasProvenDemandOrSource: impr > 0,
+          opportunityScore: Math.min(100, Math.round(Math.log1p(demandScore) * 5)),
+          evidenceConfidence: impr > 0 ? 'search_verified' : hasExternalSource ? 'external_export' : 'matrix_only',
+          hasProvenDemandOrSource: impr > 0 || hasExternalSource,
         };
       };
 
@@ -414,6 +446,22 @@ export async function runPublishWave(
     mkdirSync(manifestDir, { recursive: true });
     const manifestPath = path.join(manifestDir, `${args.wave}-${args.batchId}.json`);
     const rollbackPath = path.join(manifestDir, `${args.wave}-${args.batchId}.rollback.json`);
+
+    if (args.execute && !overrides?.applyDbPublish && !dbInstance) {
+      throw new Error('DATABASE_URL is required for --execute');
+    }
+
+    const isExistingBatch = existsSync(manifestPath) && existsSync(rollbackPath);
+    if (isExistingBatch) {
+      const existingManifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as typeof manifest;
+      const existingRollback = JSON.parse(readFileSync(rollbackPath, 'utf8')) as WaveRollbackArtifact;
+      return {
+        manifest: existingManifest,
+        manifestPath,
+        rollbackPath,
+        rollbackArtifact: existingRollback,
+      };
+    }
 
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 

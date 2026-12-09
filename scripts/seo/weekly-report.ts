@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
-import { gte } from 'drizzle-orm';
+import { and, gte, lte } from 'drizzle-orm';
 import { seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
 import { buildAffiliateAttribution, type AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
 import type { SearchDailyRow } from '@/lib/analytics/types';
@@ -394,7 +394,10 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
       const d14Str = d14.toISOString().slice(0, 10);
       const d7Str = d7.toISOString().slice(0, 10);
 
-      const dbSearchRows = await db.select().from(seoSearchDaily).where(gte(seoSearchDaily.date, d14Str));
+      const dbSearchRows = await db
+        .select()
+        .from(seoSearchDaily)
+        .where(and(gte(seoSearchDaily.date, d14Str), lte(seoSearchDaily.date, args.date)));
       const searchRows: SearchDailyRow[] = dbSearchRows.map((r) => ({
         date: r.date,
         engine: r.engine === 'google' ? 'google' : 'yandex',
@@ -472,7 +475,10 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
         };
       }
 
-      const metrikaRows = await db.select().from(seoMetrikaDaily).where(gte(seoMetrikaDaily.date, d14Str));
+      const metrikaRows = await db
+        .select()
+        .from(seoMetrikaDaily)
+        .where(and(gte(seoMetrikaDaily.date, d14Str), lte(seoMetrikaDaily.date, args.date)));
       let mCurr = 0; let mPrev = 0; let mCurrRows = 0; let mPrevRows = 0; let mMaxDate = '';
       for (const m of metrikaRows) {
         if (m.trafficSource !== 'organic') continue;

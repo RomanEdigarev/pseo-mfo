@@ -200,6 +200,46 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     // Dry-run on real seed files excludes existing_55 baseline slugs (e.g. pod-0-procentov)
     const dryRes = await runPublishWave(['--wave', 'Wave_1', '--dry-run', '--limit', '5']);
     expect(dryRes.manifest.rejected.some((r) => r.slug === 'zaimy-pod-0-procentov')).toBe(false);
+
+    // Candidate with external_export evidence and proven demand is accepted in dry-run
+    const externalExportCandidate = {
+      ...candidate,
+      slug: 'zaimy-external-export-test',
+      canonicalPath: '/zaimy/external-export-test',
+      distinctIntentKey: 'external-export-test',
+      evidenceConfidence: 'external_export' as const,
+      hasProvenDemandOrSource: true,
+    };
+    const extRes = await runPublishWave(
+      ['--wave', 'Wave_ExtTest', '--batch-id', '2026-12-09', '--dry-run'],
+      { candidates: [externalExportCandidate], publishedIntentKeys: new Set(), previousGate: goGate },
+    );
+    expect(extRes.manifest.accepted.map((a) => a.slug)).toContain('zaimy-external-export-test');
+
+    // --execute without DATABASE_URL (and without applyDbPublish override) must fail explicitly
+    const noDbApprovalPath = path.join(path.dirname(approvalPath), 'approval-nodb.json');
+    writeFileSync(
+      noDbApprovalPath,
+      JSON.stringify({
+        wave: 'Wave_NoDb',
+        batchId: '2026-12-09',
+        approvedBy: 'owner',
+        approvedAt: '2026-12-09T10:00:00Z',
+      }),
+      'utf8',
+    );
+    const prevDbUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      await expect(
+        runPublishWave(
+          ['--wave', 'Wave_NoDb', '--batch-id', '2026-12-09', '--execute', '--approval-file', noDbApprovalPath],
+          { candidates: [candidate], publishedIntentKeys: new Set(), previousGate: goGate },
+        ),
+      ).rejects.toThrow(/DATABASE_URL is required for --execute/);
+    } finally {
+      if (prevDbUrl !== undefined) process.env.DATABASE_URL = prevDbUrl;
+    }
   });
 
   it('outputs UNKNOWN for missing API sources and excludes pending from paidRevenue in Weekly Report', () => {
