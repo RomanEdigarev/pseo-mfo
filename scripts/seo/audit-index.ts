@@ -8,9 +8,16 @@ import { offers, pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
 import { getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import type { PageCluster, PageFilters } from '@/lib/pseo/page-record';
+import { pseoSlug, type PageCluster, type PageFilters } from '@/lib/pseo/page-record';
 import { getAllSitemapPaths } from '@/lib/pseo/sitemap';
-import { calculatorPaths, clusterPaths, pseoPath, sitePaths } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  clusterPaths,
+  comparisonPath,
+  documentBuilderPath,
+  pseoPath,
+  sitePaths,
+} from '@/lib/pseo/urls';
 import { buildCrawlAuditReport, formatCrawlAuditMarkdown } from '@/lib/seo/crawl-audit';
 import {
   buildUrlInventory,
@@ -220,7 +227,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
         search28d.set(r.canonicalPath, { impressions: r.impressions, clicks: r.clicks });
       }
 
-      const dbPages = await db.select().from(pages).where(eq(pages.isPublished, true));
+      const dbPages = await db.select().from(pages).where(eq(pages.isPublished, true)).orderBy(pages.id);
       const sitemapSet = new Set(sitemapPaths);
 
       for (const row of dbPages) {
@@ -228,7 +235,9 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
         const routeSlug = row.cluster === 'bfl_city'
           ? (row.geoSlug ?? row.slug)
           : (row.slug.startsWith(prefix) ? row.slug.slice(prefix.length) : row.slug);
+        if (!pseoSlug.safeParse(routeSlug).success || isBlockedBrandText(routeSlug)) continue;
         const canonicalPath = pseoPath(row.cluster, routeSlug);
+        if (inputMap.has(canonicalPath)) continue;
         const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog);
         const y = yandexLatest.get(canonicalPath);
         const g = googleLatest.get(canonicalPath);
@@ -273,6 +282,8 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
       ...Object.values(sitePaths),
       ...Object.values(clusterPaths),
       ...Object.values(calculatorPaths),
+      comparisonPath,
+      documentBuilderPath,
       ...localPages.map((p) => p.canonicalPath),
     ]);
     sitemapPaths = [...localSitemapSet].sort();

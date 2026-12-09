@@ -6,6 +6,7 @@ import { getIndexNowKey, getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
+import { pseoSlug } from '@/lib/pseo/page-record';
 import { computePseoPageContentHash, computeStaticPageContentHash } from '@/lib/seo/content-hash';
 import {
   computeIndexNowQueue,
@@ -40,11 +41,11 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
     throw new Error('Refusing --execute without HUMAN_APPROVAL=true');
   }
 
-  const currentPages: IndexNowPageState[] = [];
+  const currentPagesMap = new Map<string, IndexNowPageState>();
   const lastHttp200 = new Map<string, LastSuccessfulIndexNowEvent>();
 
   for (const entry of getStaticInventoryPaths()) {
-    currentPages.push({
+    currentPagesMap.set(entry.canonicalPath, {
       canonicalPath: entry.canonicalPath,
       contentHash: computeStaticPageContentHash(entry.canonicalPath, entry.canonicalPath),
       isPublished: true,
@@ -88,16 +89,22 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
           intentTags: o.intentTags,
         }));
 
-      const dbPages = await db.select().from(pages);
+      const dbPages = await db.select().from(pages).orderBy(desc(pages.isPublished), pages.id);
+      const seenDbPaths = new Set<string>();
       for (const row of dbPages) {
         const prefix = `${clusterPaths[row.cluster].slice(1)}-`;
         const routeSlug = row.cluster === 'bfl_city'
           ? (row.geoSlug ?? row.slug)
           : (row.slug.startsWith(prefix) ? row.slug.slice(prefix.length) : row.slug);
+        if (!pseoSlug.safeParse(routeSlug).success || isBlockedBrandText(routeSlug)) continue;
+
         const canonicalPath = pseoPath(row.cluster, routeSlug);
+        if (seenDbPaths.has(canonicalPath)) continue;
+        seenDbPaths.add(canonicalPath);
+
         const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog);
 
-        currentPages.push({
+        currentPagesMap.set(canonicalPath, {
           canonicalPath,
           contentHash: computePseoPageContentHash({
             canonicalPath,
@@ -128,7 +135,7 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
         }
       }
 
-      const queue = computeIndexNowQueue(currentPages, lastHttp200);
+      const queue = computeIndexNowQueue([...currentPagesMap.values()], lastHttp200);
       const result = await submitIndexNowQueue({
         events: queue,
         origin,
@@ -157,7 +164,7 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
     }
   }
 
-  const queue = computeIndexNowQueue(currentPages, lastHttp200);
+  const queue = computeIndexNowQueue([...currentPagesMap.values()], lastHttp200);
   const result = await submitIndexNowQueue({
     events: queue,
     origin,
