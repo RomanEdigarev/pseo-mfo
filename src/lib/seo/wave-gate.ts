@@ -95,7 +95,7 @@ export function evaluatePreviousWaveGate(
 
   checks.push({
     criterion: 'technicalFailureRate',
-    status: technicalRate >= 0.15 ? 'STOP' : technicalRate < config.maxTechnicalFailureRate ? 'GO' : 'HOLD',
+    status: technicalRate >= config.stopTechnicalFailureRate ? 'STOP' : technicalRate < config.maxTechnicalFailureRate ? 'GO' : 'HOLD',
     actual: Math.round(technicalRate * 1000) / 1000,
     threshold: `< ${config.maxTechnicalFailureRate}`,
     note: `${metrics.technicalBlockCount} URLs with TECHNICAL_BLOCK`,
@@ -103,7 +103,7 @@ export function evaluatePreviousWaveGate(
 
   checks.push({
     criterion: 'lowQualityRate',
-    status: lowQualityRate >= 0.15 ? 'STOP' : lowQualityRate < config.maxLowQualityRate ? 'GO' : 'HOLD',
+    status: lowQualityRate >= config.stopLowQualityRate ? 'STOP' : lowQualityRate < config.maxLowQualityRate ? 'GO' : 'HOLD',
     actual: Math.round(lowQualityRate * 1000) / 1000,
     threshold: `< ${config.maxLowQualityRate}`,
     note: `${metrics.lowQualityCount} URLs with LOW_QUALITY_SIGNAL`,
@@ -121,7 +121,9 @@ export function evaluatePreviousWaveGate(
   const failingCategories = commercialEntries
     .filter(([, count]) => count < config.minActiveOffersPerCommercialCategory)
     .map(([cat]) => cat);
-  const commercialOk = metrics.allowToolOnlyCluster ? true : failingCategories.length === 0;
+  const commercialOk = metrics.allowToolOnlyCluster
+    ? true
+    : commercialEntries.length > 0 && failingCategories.length === 0;
 
   checks.push({
     criterion: 'commercialReadiness',

@@ -2,7 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
-import type { AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
+import { gte } from 'drizzle-orm';
+import { seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
+import { type AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
+import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
+import { buildAffiliateAttribution } from '@/lib/analytics/affiliate-attribution';
+import { hasDatabaseUrl } from '@/lib/env';
 import type { ScoredOpportunity } from '@/lib/seo/opportunity-score';
 import type { IndexHealthStatus, InventoryWave } from '@/lib/seo/url-inventory';
 import type { GateDecision } from '@/lib/seo/wave-gate';
@@ -28,18 +33,18 @@ export interface WeeklyReportInput {
     metrikaOrganicVisits: MetricEnvelope<number>;
   };
   indexation: {
-    totalUrls: number;
+    totalUrls: number | 'UNKNOWN';
     byStatus: Partial<Record<IndexHealthStatus, number>>;
-    byWave: Record<InventoryWave, { total: number; byStatus: Partial<Record<IndexHealthStatus, number>> }>;
+    byWave: Record<InventoryWave, { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> }>;
     sourceFreshness: string | 'UNKNOWN';
   };
   emptyShowcases: {
-    emptyCount: number;
-    brokenTermsUrls: string[];
-    staleVerifiedOffers: string[];
+    emptyCount: number | 'UNKNOWN';
+    brokenTermsUrls: string[] | 'UNKNOWN';
+    staleVerifiedOffers: string[] | 'UNKNOWN';
   };
   contentQuality: {
-    refreshQueueCount: number;
+    refreshQueueCount: number | 'UNKNOWN';
     triggers: Record<string, number>;
   };
   cannibalizationAlerts: Array<{
@@ -128,6 +133,13 @@ export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): st
   const fmtMetric = <T>(label: string, m: MetricEnvelope<T>) =>
     `- **${label}:** current=\`${m.current}\`, prev=\`${m.prevComparablePeriod}\`, cohort=\`${m.cohort}\`, n=${m.sampleSize}, confidence=\`${m.confidence}\`, freshness=\`${m.sourceFreshness}\``;
 
+  const brokenCount = report.emptyShowcases.brokenTermsUrls === 'UNKNOWN'
+    ? 'UNKNOWN'
+    : report.emptyShowcases.brokenTermsUrls.length;
+  const staleCount = report.emptyShowcases.staleVerifiedOffers === 'UNKNOWN'
+    ? 'UNKNOWN'
+    : report.emptyShowcases.staleVerifiedOffers.length;
+
   const lines: string[] = [
     `# Weekly Executive SEO Report (${report.reportDate})`,
     '',
@@ -146,8 +158,8 @@ export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): st
     '',
     '## 3. Empty Showcases & Offer Health',
     `- **Empty Showcase Pages:** ${report.emptyShowcases.emptyCount}`,
-    `- **Broken officialTermsUrl:** ${report.emptyShowcases.brokenTermsUrls.length}`,
-    `- **Stale termsVerifiedAt (>30d):** ${report.emptyShowcases.staleVerifiedOffers.length}`,
+    `- **Broken officialTermsUrl:** ${brokenCount}`,
+    `- **Stale termsVerifiedAt (>30d):** ${staleCount}`,
     '',
     '## 4. Content Quality & Refresh Queue',
     `- **Refresh Queue Items:** ${report.contentQuality.refreshQueueCount}`,
@@ -245,48 +257,195 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     }
   }
 
+  let topOpportunities: ScoredOpportunity[] = [];
+  const oppPath = path.resolve(rootDir, 'tmp/opportunity-queue.json');
+  if (existsSync(oppPath)) {
+    try {
+      const oppData = JSON.parse(readFileSync(oppPath, 'utf8')) as { ranked?: ScoredOpportunity[] };
+      topOpportunities = oppData.ranked ?? [];
+    } catch {
+      topOpportunities = [];
+    }
+  }
+
+  let indexation: WeeklyReportInput['indexation'] = {
+    totalUrls: 'UNKNOWN',
+    byStatus: {},
+    byWave: {
+      existing_55: { total: 'UNKNOWN', byStatus: {} },
+      'T5-18': { total: 'UNKNOWN', byStatus: {} },
+      static: { total: 'UNKNOWN', byStatus: {} },
+      other: { total: 'UNKNOWN', byStatus: {} },
+    },
+    sourceFreshness: 'UNKNOWN',
+  };
+
+  let emptyShowcases: WeeklyReportInput['emptyShowcases'] = {
+    emptyCount: 'UNKNOWN',
+    brokenTermsUrls: 'UNKNOWN',
+    staleVerifiedOffers: 'UNKNOWN',
+  };
+
+  const auditPath = path.resolve(rootDir, 'tmp/index-audit.json');
+  if (existsSync(auditPath)) {
+    try {
+      const auditData = JSON.parse(readFileSync(auditPath, 'utf8')) as {
+        report?: {
+          generatedAt?: string;
+          totalUrls?: number;
+          byStatus?: Partial<Record<IndexHealthStatus, number>>;
+          waves?: Array<{ wave: InventoryWave; total: number; byStatus: Partial<Record<IndexHealthStatus, number>> }>;
+          emptyShowcase?: { total: number };
+        };
+      };
+      if (auditData.report && typeof auditData.report.totalUrls === 'number') {
+        const byWave: WeeklyReportInput['indexation']['byWave'] = {
+          existing_55: { total: 'UNKNOWN', byStatus: {} },
+          'T5-18': { total: 'UNKNOWN', byStatus: {} },
+          static: { total: 'UNKNOWN', byStatus: {} },
+          other: { total: 'UNKNOWN', byStatus: {} },
+        };
+        for (const w of auditData.report.waves ?? []) {
+          byWave[w.wave] = { total: w.total, byStatus: w.byStatus };
+        }
+        indexation = {
+          totalUrls: auditData.report.totalUrls,
+          byStatus: auditData.report.byStatus ?? {},
+          byWave,
+          sourceFreshness: auditData.report.generatedAt ?? args.date,
+        };
+        if (auditData.report.emptyShowcase) {
+          emptyShowcases.emptyCount = auditData.report.emptyShowcase.total;
+        }
+      }
+    } catch {
+      // Keep UNKNOWN
+    }
+  }
+
+  let contentQuality: WeeklyReportInput['contentQuality'] = {
+    refreshQueueCount: 'UNKNOWN',
+    triggers: {},
+  };
+  const freshnessPath = path.resolve(rootDir, 'tmp/freshness-report.json');
+  if (existsSync(freshnessPath)) {
+    try {
+      const fresh = JSON.parse(readFileSync(freshnessPath, 'utf8')) as {
+        items?: Array<{ trigger: string; target: string }>;
+      };
+      if (Array.isArray(fresh.items)) {
+        const triggers: Record<string, number> = {};
+        const broken: string[] = [];
+        const stale: string[] = [];
+        for (const item of fresh.items) {
+          triggers[item.trigger] = (triggers[item.trigger] ?? 0) + 1;
+          if (item.trigger === 'BROKEN_TERMS_URL') broken.push(item.target);
+          if (item.trigger === 'STALE_TERMS') stale.push(item.target);
+        }
+        contentQuality = { refreshQueueCount: fresh.items.length, triggers };
+        emptyShowcases = {
+          ...emptyShowcases,
+          brokenTermsUrls: broken,
+          staleVerifiedOffers: stale,
+        };
+      }
+    } catch {
+      // Keep UNKNOWN
+    }
+  }
+
+  const acquisition: WeeklyReportInput['acquisition'] = {
+    gscImpressions: unknownMetric('all_published'),
+    gscClicks: unknownMetric('all_published'),
+    yandexImpressions: unknownMetric('all_published'),
+    yandexClicks: unknownMetric('all_published'),
+    metrikaOrganicVisits: unknownMetric('all_published'),
+  };
+  let affiliateAttribution: AffiliateAttributionReport | null = null;
+  let affiliateFreshness: string | 'UNKNOWN' = 'UNKNOWN';
+
+  if (hasDatabaseUrl()) {
+    const { db } = await import('@/db');
+    try {
+      const now = new Date(`${args.date}T00:00:00.000Z`);
+      const d14 = new Date(now);
+      d14.setUTCDate(d14.getUTCDate() - 14);
+      const d7 = new Date(now);
+      d7.setUTCDate(d7.getUTCDate() - 7);
+      const d14Str = d14.toISOString().slice(0, 10);
+      const d7Str = d7.toISOString().slice(0, 10);
+
+      const searchRows = await db.select().from(seoSearchDaily).where(gte(seoSearchDaily.date, d14Str));
+      let gCurrI = 0; let gPrevI = 0; let gCurrC = 0; let gPrevC = 0;
+      let yCurrI = 0; let yPrevI = 0; let yCurrC = 0; let yPrevC = 0;
+      let gRows = 0; let yRows = 0;
+
+      for (const r of searchRows) {
+        if (r.query !== null) continue;
+        const isCurr = r.date >= d7Str;
+        if (r.engine === 'google') {
+          gRows += 1;
+          if (isCurr) { gCurrI += r.impressions; gCurrC += r.clicks; }
+          else { gPrevI += r.impressions; gPrevC += r.clicks; }
+        } else if (r.engine === 'yandex') {
+          yRows += 1;
+          if (isCurr) { yCurrI += r.impressions; yCurrC += r.clicks; }
+          else { yPrevI += r.impressions; yPrevC += r.clicks; }
+        }
+      }
+
+      if (gRows > 0) {
+        acquisition.gscImpressions = { current: gCurrI, prevComparablePeriod: gPrevI, cohort: 'all_published', sampleSize: gRows, confidence: 'high', sourceFreshness: args.date };
+        acquisition.gscClicks = { current: gCurrC, prevComparablePeriod: gPrevC, cohort: 'all_published', sampleSize: gRows, confidence: 'high', sourceFreshness: args.date };
+      }
+      if (yRows > 0) {
+        acquisition.yandexImpressions = { current: yCurrI, prevComparablePeriod: yPrevI, cohort: 'all_published', sampleSize: yRows, confidence: 'high', sourceFreshness: args.date };
+        acquisition.yandexClicks = { current: yCurrC, prevComparablePeriod: yPrevC, cohort: 'all_published', sampleSize: yRows, confidence: 'high', sourceFreshness: args.date };
+      }
+
+      const metrikaRows = await db.select().from(seoMetrikaDaily).where(gte(seoMetrikaDaily.date, d14Str));
+      let mCurr = 0; let mPrev = 0; let mRows = 0;
+      for (const m of metrikaRows) {
+        if (m.trafficSource !== 'organic') continue;
+        mRows += 1;
+        if (m.date >= d7Str) mCurr += m.visits;
+        else mPrev += m.visits;
+      }
+      if (mRows > 0) {
+        acquisition.metrikaOrganicVisits = { current: mCurr, prevComparablePeriod: mPrev, cohort: 'organic', sampleSize: mRows, confidence: 'high', sourceFreshness: args.date };
+      }
+
+      const affiliateData = await loadAffiliateDataFromDb(d14Str, args.date);
+      if (affiliateData.clicks.length > 0 || affiliateData.postbacks.length > 0) {
+        affiliateAttribution = buildAffiliateAttribution(affiliateData);
+        affiliateFreshness = args.date;
+      }
+    } finally {
+      await db.$client.end();
+    }
+  }
+
   const report = buildWeeklyExecutiveReport({
     reportDate: args.date,
-    acquisition: {
-      gscImpressions: unknownMetric('all_published'),
-      gscClicks: unknownMetric('all_published'),
-      yandexImpressions: unknownMetric('all_published'),
-      yandexClicks: unknownMetric('all_published'),
-      metrikaOrganicVisits: unknownMetric('all_published'),
-    },
-    indexation: {
-      totalUrls: 0,
-      byStatus: {},
-      byWave: {
-        existing_55: { total: 0, byStatus: {} },
-        'T5-18': { total: 0, byStatus: {} },
-        static: { total: 0, byStatus: {} },
-        other: { total: 0, byStatus: {} },
-      },
-      sourceFreshness: 'UNKNOWN',
-    },
-    emptyShowcases: {
-      emptyCount: 0,
-      brokenTermsUrls: [],
-      staleVerifiedOffers: [],
-    },
-    contentQuality: {
-      refreshQueueCount: 0,
-      triggers: {},
-    },
+    acquisition,
+    indexation,
+    emptyShowcases,
+    contentQuality,
     cannibalizationAlerts: [],
     affiliateRevenue: {
-      attribution: null,
-      sourceFreshness: 'UNKNOWN',
+      attribution: affiliateAttribution,
+      sourceFreshness: affiliateFreshness,
     },
-    topOpportunities: [],
+    topOpportunities,
     aliceAiLastEntry,
     spendLedger,
     decisionFlags: [
       {
-        flag: 'HOLD',
+        flag: acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN' ? 'HOLD' : 'GO',
         scope: 'Wave_1',
-        reason: 'Awaiting live GSC/Yandex/Metrika sync baseline data',
+        reason: acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN'
+          ? 'Awaiting live GSC/Yandex/Metrika sync baseline data'
+          : 'Search telemetry present; evaluate Wave Gate before release',
         metricRef: 'acquisition.gscImpressions',
       },
     ],

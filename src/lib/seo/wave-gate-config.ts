@@ -8,8 +8,12 @@ export interface WaveGateConfig {
   minImpressionCoverage: number;
   /** Максимально допустимая доля технических исключений (TECHNICAL_BLOCK) */
   maxTechnicalFailureRate: number;
+  /** Порог немедленной остановки (STOP) по TECHNICAL_BLOCK */
+  stopTechnicalFailureRate: number;
   /** Максимально допустимая доля сигналов низкого качества (LOW_QUALITY_SIGNAL) */
   maxLowQualityRate: number;
+  /** Порог немедленной остановки (STOP) по LOW_QUALITY_SIGNAL */
+  stopLowQualityRate: number;
   /** Максимум неразрешённых конфликтов каннибализации в целевом кластере */
   maxUnresolvedCannibalization: number;
   /** Минимум активных офферов для коммерческих категорий новой волны */
@@ -28,7 +32,9 @@ export const DEFAULT_WAVE_GATE_CONFIG: WaveGateConfig = {
   operationalHypothesis: true,
   minImpressionCoverage: 0.7,
   maxTechnicalFailureRate: 0.05,
+  stopTechnicalFailureRate: 0.15,
   maxLowQualityRate: 0.05,
+  stopLowQualityRate: 0.15,
   maxUnresolvedCannibalization: 0,
   minActiveOffersPerCommercialCategory: 1,
   minOutboundSessionsForRevenue: 30,

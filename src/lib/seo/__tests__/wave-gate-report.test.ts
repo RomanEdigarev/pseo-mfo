@@ -164,6 +164,18 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     expect(res1.rollbackArtifact.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
     expect(existsSync(manifestPath)).toBe(true);
     expect(existsSync(rollbackPath)).toBe(true);
+
+    // Repeat run with same wave & batchId must NOT overwrite original rollback artifact
+    const res2 = await runPublishWave(
+      ['--wave', 'Wave_Test', '--batch-id', '2026-12-09', '--execute', '--approval-file', approvalPath],
+      {
+        candidates: [candidate],
+        publishedIntentKeys: new Set(),
+        previousGate: goGate,
+        applyDbPublish: async (slugs) => slugs.map((slug) => ({ slug, wasPublished: true })),
+      },
+    );
+    expect(res2.rollbackArtifact.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
   });
 
   it('outputs UNKNOWN for missing API sources and excludes pending from paidRevenue in Weekly Report', () => {
@@ -212,18 +224,18 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
         },
       },
       indexation: {
-        totalUrls: 180,
-        byStatus: { HEALTHY: 100, UNKNOWN: 80 },
+        totalUrls: 'UNKNOWN',
+        byStatus: {},
         byWave: {
-          existing_55: { total: 55, byStatus: { HEALTHY: 55 } },
-          'T5-18': { total: 125, byStatus: { HEALTHY: 45, UNKNOWN: 80 } },
-          static: { total: 0, byStatus: {} },
-          other: { total: 0, byStatus: {} },
+          existing_55: { total: 'UNKNOWN', byStatus: {} },
+          'T5-18': { total: 'UNKNOWN', byStatus: {} },
+          static: { total: 'UNKNOWN', byStatus: {} },
+          other: { total: 'UNKNOWN', byStatus: {} },
         },
-        sourceFreshness: '2026-12-09',
+        sourceFreshness: 'UNKNOWN',
       },
-      emptyShowcases: { emptyCount: 63, brokenTermsUrls: [], staleVerifiedOffers: [] },
-      contentQuality: { refreshQueueCount: 0, triggers: {} },
+      emptyShowcases: { emptyCount: 'UNKNOWN', brokenTermsUrls: 'UNKNOWN', staleVerifiedOffers: 'UNKNOWN' },
+      contentQuality: { refreshQueueCount: 'UNKNOWN', triggers: {} },
       cannibalizationAlerts: [],
       affiliateRevenue: {
         attribution: buildAffiliateAttribution({
@@ -245,6 +257,8 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     });
 
     expect(report.acquisition.gscImpressions.current).toBe('UNKNOWN');
+    expect(report.indexation.totalUrls).toBe('UNKNOWN');
+    expect(report.emptyShowcases.emptyCount).toBe('UNKNOWN');
     expect(report.revenueSummary.paidRevenueRub).toBe(2000);
     expect(report.revenueSummary.pendingRevenueRub).toBe(9000);
     expect(report.aliceAiLastEntry?.tier).toBe('baseline');
