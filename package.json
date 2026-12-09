@@ -28,6 +28,7 @@
     "seo:sync": "tsx scripts/seo/sync.ts",
     "seo:audit-index": "tsx scripts/seo/audit-index.ts",
     "seo:submit-indexnow": "tsx scripts/seo/submit-indexnow.ts",
+    "seo:opportunities": "tsx scripts/seo/build-opportunities.ts",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {
