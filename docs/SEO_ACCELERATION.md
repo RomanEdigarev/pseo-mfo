@@ -33,7 +33,7 @@
 | `[x]`      | **SEO-06** | **P2** (04–16.01)                  | Граф `query × URL` и детектор каннибализации, функциональный similarity-аудит поверх `pseo-uniqueness.ts` (без embeddings), реструктуризация `/zaimy` (70+ ссылок → 8 групп), `OpportunityScore`                                        | 7–11 ч / 1,5–2 ч           | Останавливает внутреннюю конкуренцию `/zaimy/`* и приоритизирует точки роста                         |
 | `[x]`      | **SEO-07** | **P2** (15–28.01)                  | Лёгкий реестр фактов (`src/lib/content/evidence.ts`), унификация сроков 545-ФЗ / 41-ФЗ / 9-ФЗ, защита от галлюцинации цифр, крон-проверка `officialTermsUrl` и TTL, Metadata QA в `npm run verify`                                      | 6–10 ч / 1,5–2,5 ч         | 0 неподтверждённых 0%-обещаний и устаревших условий на витринах                                      |
 | `[x]`      | **SEO-08** | **P2** (01–15.02)                  | Прокачка `F1` (`/kalkulyator/proverka-545-fz`) и базы жалоб ЦБ: shareable URL-state (zero-PII), экспорт CSV/JSON, embed-блок, ручной трекер SoV Алисы AI (`docs/ALICE_AI_LOG.md`) и белый PR до 01.03.2027                              | 6–10 ч / 3–5 ч *(PR)*      | Естественные упоминания и целевой трафик на пике реформ ЦБ без риска *link spam*                     |
-| `[ ]`      | **SEO-09** | **P2** (16–28.02)                  | Generic Wave Publisher (`scripts/publish-wave.ts`) с многомерным настраиваемым gate (без хардкода 70%), manifest + rollback + еженедельный Executive Report с флагами Stop/Go                                                           | 7–11 ч / 1–2 ч             | Ручной контроль SEO ≤ 1 ч/нед.; безопасный допуск к волнам `180 → 600`                               |
+| `[x]`      | **SEO-09** | **P2** (16–28.02)                  | Generic Wave Publisher (`scripts/publish-wave.ts`) с многомерным настраиваемым gate (без хардкода 70%), manifest + rollback + еженедельный Executive Report с флагами Stop/Go                                                           | 7–11 ч / 1–2 ч             | Ручной контроль SEO ≤ 1 ч/нед.; безопасный допуск к волнам `180 → 600`                               |
 | `[ ]`      | **SEO-10** | **P3** *(триггер ≥ 3–5k виз./мес)* | Zero-PII Production RUM (`LCP`/`INP`/`CLS`), контролируемый SEO Experiment Framework (`cohort` vs `control`), агрегатор Nginx access logs (crawl budget)                                                                                | 15–24 ч / 3–5 ч            | Статистически корректные эксперименты и оптимизация CWV/краулинга на масштабе                        |
 
 ## 3. Go/No-Go гейты и бюджет
@@ -501,7 +501,7 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 
 ```
 
-### `[ ]` SEO-09 (P2): Evidence-Driven Wave Publisher (`180 → 600`) и Weekly Executive Report
+### `[x]` SEO-09 (P2): Evidence-Driven Wave Publisher (`180 → 600`) и Weekly Executive Report
 
 - **Окно:** 16–28.02.2027 | **Зависимости:** `SEO-04`, `SEO-05`, `SEO-06`, `SEO-07` | **Оценка:** 7–11 ч агент / 1–2 ч человек.
 - **Промпт для Builder-сессии:**
@@ -671,3 +671,10 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 - Созданы публичная страница-исследование `/issledovaniya/reforma-mfo-2026-2027` (сводка дат, хронология 2025–2027 из `evidence.ts`, таблица жалоб из `cbr-complaints.ts`, embed-сниппет без трекеров `EmbedReformWidget`), read-only endpoint `GET /api/datasets/mfo-reform-2027?format=csv|json` (UTF-8 BOM для CSV, `attribution`, без ПДн) и перелинковка из `/kalkulyator/proverka-545-fz`, `/metodologiya` и `sitemap-site.xml`.
 - Создан `docs/ALICE_AI_LOG.md` (шаблон еженедельной фиксации SoV и список площадок белого PR).
 - Прошли `npm run verify` (50 тест-файлов, 470 тестов) и независимый diff-review (`APPROVE`, `488b55e...fdc41a7`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-09: Evidence-Driven Wave Publisher (`180 → 600`) и Weekly Executive Report (`028efb0`)
+
+- Реализован многомерный конфигурируемый Wave Gate (`src/lib/seo/wave-gate-config.ts`, `src/lib/seo/wave-gate.ts`) с явной пометкой `operationalHypothesis: true`: оценка предыдущей сопоставимой волны по 6 критериям (`impressionCoverage`, `technicalFailureRate`, `lowQualityRate`, `unresolvedCannibalization`, `commercialReadiness` с флагом `allowToolOnlyCluster`, `revenueSignal` с `INSUFFICIENT_SAMPLE_ESTIMATE` при `n < 30`) и покандидатная проверка (уникальность, value-блок, `evidence.ts`, Metadata QA, firewall, хаб/глубина <= 4, `OpportunityScore`, запрет `matrix_only` без доказанного спроса/источника).
+- Реализован универсальный публикатор волн `scripts/publish-wave.ts` (`npm run pseo:publish`, `--dry-run` по умолчанию, `--execute --approval-file <path>` с Zod-валидацией и обязательным `DATABASE_URL`, `--gate-file` с Zod-валидацией, manifest + идемпотентный rollback-артефакт в `tmp/manifests/`, без автовызова IndexNow).
+- Реализован еженедельный Executive SEO Report `scripts/seo/weekly-report.ts` (`npm run seo:report`) с генерацией `reports/weekly/YYYY-MM-DD.md` и `.json` из 10 разделов, разделением `paid`/`approved`/`pending` и строгим `UNKNOWN` при отсутствии/устаревании API-данных.
+- Прошли `npm run verify` (51 тест-файл, 474 теста), `npm run pseo:publish -- --wave Wave_1 --dry-run`, `npm run seo:report` и независимый diff-review (`APPROVE`, `f8bee4b...028efb0`). Направлен на публикацию в `origin/main` и релиз на VPS.

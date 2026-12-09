@@ -161,6 +161,10 @@
   - Реализованы `eligibility-url-state.ts` (whitelist 6 параметров, отбрасывание ПДн), `/issledovaniya/reforma-mfo-2026-2027` (`EmbedReformWidget`, `sitePaths` / `sitemap-site.xml`), `GET /api/datasets/mfo-reform-2027?format=csv|json` и `docs/ALICE_AI_LOG.md`.
   - DoD: `npm run verify` (50 тест-файлов, 470 тестов) и независимый diff-review (`APPROVE`, `fdc41a7`).
 
+- [x] **SEO-09: Evidence-Driven Wave Publisher (`180 → 600`) и Weekly Executive Report**
+  - Реализованы `src/lib/seo/wave-gate-config.ts`, `src/lib/seo/wave-gate.ts`, `scripts/publish-wave.ts` (`npm run pseo:publish`, `--dry-run` по умолчанию, `--execute --approval-file`, manifest + rollback-артефакт) и `scripts/seo/weekly-report.ts` (`npm run seo:report`, 10-секционный отчёт с инвариантом `UNKNOWN`).
+  - DoD: `npm run verify` (51 тест-файл, 474 теста), `npm run pseo:publish -- --wave Wave_1 --dry-run`, `npm run seo:report` и независимый diff-review (`APPROVE`, `028efb0`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -544,3 +548,9 @@
 - Реализован `src/lib/finance/eligibility-url-state.ts` (строгий Zod-whitelist 6 query-параметров, отбрасывание ПДн, чистый self-canonical) и кнопка копирования сценария в `/kalkulyator/proverka-545-fz`.
 - Созданы `/issledovaniya/reforma-mfo-2026-2027` (`EmbedReformWidget` без трекинговых скриптов), `GET /api/datasets/mfo-reform-2027?format=csv|json` (UTF-8 BOM CSV и JSON) и `docs/ALICE_AI_LOG.md`; страница добавлена в `sitePaths` (`sitemap-site.xml`) и перелинкована.
 - Прошли `npm run verify` (50 тест-файлов, 470 тестов) и независимый diff-review (`APPROVE`, `488b55e...fdc41a7`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-09. Evidence-Driven Wave Publisher (`180 → 600`) и Weekly Executive Report (`028efb0`)
+
+- Реализован конфигурируемый Wave Gate (`src/lib/seo/wave-gate-config.ts`, `src/lib/seo/wave-gate.ts`) с `operationalHypothesis: true`, проверкой 6 критериев предыдущей сопоставимой волны и покандидатным отбором (уникальность, value-блок, `evidence.ts`, Metadata QA, firewall, глубина <= 4, `OpportunityScore`, запрет `matrix_only` без доказанного спроса/источника).
+- Добавлен универсальный публикатор `scripts/publish-wave.ts` (`npm run pseo:publish`, `--dry-run` по умолчанию, `--execute --approval-file <path>`, manifest + идемпотентный rollback-артефакт, без автовызова IndexNow) и еженедельный отчёт `scripts/seo/weekly-report.ts` (`npm run seo:report`, `reports/weekly/YYYY-MM-DD.md` + `.json`, инвариант `UNKNOWN` и разделение `paid`/`pending`).
+- Прошли `npm run verify` (51 тест-файл, 474 теста), `npm run pseo:publish -- --wave Wave_1 --dry-run`, `npm run seo:report` и независимый diff-review (`APPROVE`, `f8bee4b...028efb0`). Направлен на публикацию в `origin/main` и релиз на VPS.
