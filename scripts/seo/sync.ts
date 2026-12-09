@@ -513,6 +513,9 @@ async function main() {
   const args = parseSyncArgs(process.argv.slice(2));
   const report = await runSeoSync(args);
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  if (report.sources.some((s) => s.status === 'AUTH_ERROR' || s.status === 'SCHEMA_ERROR' || s.status === 'FAILED')) {
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

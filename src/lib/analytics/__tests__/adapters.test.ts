@@ -59,9 +59,18 @@ describe('AnalyticsHttpClient', () => {
       },
     });
 
-    await expect(
-      client.requestJson(`https://example.test/api?token=${secret}`, { method: 'GET' }, z.object({ ok: z.boolean() })),
-    ).rejects.toBeInstanceOf(AnalyticsAuthError);
+    let caughtError: unknown;
+    try {
+      await client.requestJson(
+        `https://example.test/api?token=${secret}`,
+        { method: 'GET' },
+        z.object({ ok: z.boolean() }),
+      );
+    } catch (error) {
+      caughtError = error;
+    }
+    expect(caughtError).toBeInstanceOf(AnalyticsAuthError);
+    expect((caughtError as Error).message).not.toContain(secret);
     expect(calls).toBe(1);
   });
 
@@ -116,6 +125,34 @@ describe('SEO-04 adapters and seo:sync CLI', () => {
       '/zaimy/na-30-dney',
       '/kalkulyator/proverka-545-fz',
     ]);
+
+    // Verify deduplication when two raw URLs normalize to the same canonicalPath
+    const dupClient = new AnalyticsHttpClient({
+      source: 'gsc',
+      fetchFn: async (_input, init) => {
+        const body = JSON.parse(String(init?.body)) as { dimensions: string[] };
+        if (body.dimensions.includes('query')) {
+          return new Response(JSON.stringify({ rows: [] }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            rows: [
+              { keys: ['2026-12-06', 'https://www.opora-dolg.ru/zaimy/na-30-dney/?ysclid=1'], clicks: 10, impressions: 100, ctr: 0.1, position: 5 },
+              { keys: ['2026-12-06', 'https://opora-dolg.ru/zaimy/na-30-dney'], clicks: 5, impressions: 100, ctr: 0.05, position: 7 },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    const mergedRows = await fetchGscSearchAnalytics(dupClient, {
+      siteUrl: 'https://opora-dolg.ru/',
+      accessToken: 'tok',
+      startDate: '2026-12-06',
+      endDate: '2026-12-06',
+    });
+    expect(mergedRows).toHaveLength(1);
+    expect(mergedRows[0]).toMatchObject({ canonicalPath: '/zaimy/na-30-dney', impressions: 200, clicks: 15, position: 6 });
 
     const inspections = await fetchGscUrlInspection(client, ['https://opora-dolg.ru/zaimy/na-30-dney'], {
       siteUrl: 'https://opora-dolg.ru/',

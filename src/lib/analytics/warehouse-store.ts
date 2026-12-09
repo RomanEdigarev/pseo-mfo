@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import {
   clickLogs,
   leadgidConversions,
@@ -213,16 +213,20 @@ export async function loadAffiliateDataFromDb(fromDate: string, toDate: string):
     .leftJoin(offers, eq(clickLogs.offerId, offers.id))
     .where(and(gte(clickLogs.createdAt, start), lte(clickLogs.createdAt, end)));
 
-  const conversionRows = await db
-    .select({
-      leadId: leadgidConversions.leadId,
-      goalId: leadgidConversions.goalId,
-      network: leadgidConversions.network,
-      clickId: leadgidConversions.clickId,
-      status: leadgidConversions.status,
-      payoutRub: leadgidConversions.payoutRub,
-    })
-    .from(leadgidConversions);
+  const clickIds = clickRows.map((row) => row.clickId);
+  const conversionRows = clickIds.length === 0
+    ? []
+    : await db
+        .select({
+          leadId: leadgidConversions.leadId,
+          goalId: leadgidConversions.goalId,
+          network: leadgidConversions.network,
+          clickId: leadgidConversions.clickId,
+          status: leadgidConversions.status,
+          payoutRub: leadgidConversions.payoutRub,
+        })
+        .from(leadgidConversions)
+        .where(inArray(leadgidConversions.clickId, clickIds));
 
   return {
     clicks: clickRows.map((row) => ({

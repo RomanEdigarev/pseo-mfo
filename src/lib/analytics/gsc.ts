@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { normalizeCanonicalPath } from './canonical-url';
 import type { AnalyticsHttpClient } from './http-client';
-import type { IndexSnapshotRow, SearchDailyRow } from './types';
+import { mergeSearchDailyRows, type IndexSnapshotRow, type SearchDailyRow } from './types';
 
 const GSC_ROW_LIMIT = 25_000;
 const GSC_DAILY_ROW_CAP = 50_000;
@@ -162,7 +162,7 @@ export async function fetchGscSearchAnalytics(
     position: row.position,
   }));
 
-  return [...normalizedTotals, ...normalizedQueries];
+  return mergeSearchDailyRows([...normalizedTotals, ...normalizedQueries]);
 }
 
 export async function fetchGscUrlInspection(

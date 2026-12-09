@@ -44,7 +44,14 @@ export function canonicalPathToCluster(canonicalPath: string): CanonicalCluster 
   return 'other';
 }
 
-const staticCalculatorSlugs = new Set(['bankrotstvo', 'pereplata-mfo', 'podbor-zaima', 'proverka-545-fz']);
+const staticCalculatorSlugs = new Set([
+  'bankrotstvo',
+  'pereplata-mfo',
+  'podbor-zaima',
+  'proverka-545-fz',
+  'mfo-ili-kreditnaya-karta',
+  'konstruktor-zayavleniy',
+]);
 
 export function pageSlugToCanonicalPath(pageSlug: string): string {
   const trimmed = pageSlug.trim();

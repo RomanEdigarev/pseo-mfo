@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { normalizeCanonicalPath } from './canonical-url';
 import type { AnalyticsHttpClient } from './http-client';
-import type { IndexSnapshotRow, SearchDailyRow } from './types';
+import { mergeSearchDailyRows, type IndexSnapshotRow, type SearchDailyRow } from './types';
 
 const WEBMASTER_QUERY_LIMIT = 500;
 const WEBMASTER_SAMPLES_LIMIT = 100;
@@ -164,7 +164,7 @@ export async function fetchYandexQueryAnalytics(
     }
   }
 
-  return { rows, warning };
+  return { rows: mergeSearchDailyRows(rows), warning };
 }
 
 export async function fetchYandexIndexSamples(
