@@ -21,3 +21,16 @@ export function getCbrComplaintIndicator(inn: string) {
   if (value === null) return { value, tone: 'green' as const };
   return { value, tone: value < 1 ? 'green' as const : value <= 5 ? 'amber' as const : 'red' as const };
 }
+
+export function getCbrComplaintsDataset() {
+  return Object.entries(reviewedLenders)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([inn, value]) => ({
+      inn,
+      complaintsPer100k: value,
+      tone: value === null ? ('green' as const) : value < 1 ? ('green' as const) : value <= 5 ? ('amber' as const) : ('red' as const),
+      reportYear: complaintsReport.year,
+      sourceUrl: complaintsReport.url,
+      retrievedAt: '2026-12-07T00:00:00.000Z',
+    }));
+}

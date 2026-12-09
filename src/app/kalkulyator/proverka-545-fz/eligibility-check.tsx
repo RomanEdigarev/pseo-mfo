@@ -2,6 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import {
+  buildEligibilityShareUrl,
+  periodValueToRegime,
+  regimeToPeriodValue,
+  type EligibilityUrlState,
+} from '@/lib/finance/eligibility-url-state';
 import { checkOnlineMfoEligibility, getExpensiveCreditThreshold, type OnlineMfoCheckInput } from '@/lib/finance/mfo-scoring';
 
 const field = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-slate-900';
@@ -33,16 +39,37 @@ const unanswered = {
   expensive_limit: 'Для вывода по 545-ФЗ нужны ПСК нового договора и сведения о дорогих договорах.',
 };
 
-export function EligibilityCheck({ today }: { today: string }) {
-  const [period, setPeriod] = useState('now');
+function subtractDaysIso(isoDate: string, days: number): string {
+  const base = new Date(`${isoDate}T00:00:00.000Z`);
+  base.setUTCDate(base.getUTCDate() - days);
+  return base.toISOString().slice(0, 10);
+}
+
+export function EligibilityCheck({ today, initialState }: { today: string; initialState?: EligibilityUrlState }) {
+  const initialPeriod = regimeToPeriodValue(initialState?.regime);
+  const initialAppDate = initialPeriod === 'now' ? today : initialPeriod;
+  const [period, setPeriod] = useState(initialPeriod);
   const [lender, setLender] = useState<OnlineMfoCheckInput['lender']>('mcc');
-  const [active, setActive] = useState('');
+  const [active, setActive] = useState(
+    initialState?.activeExpensiveLoans !== undefined ? String(initialState.activeExpensiveLoans) : '',
+  );
   const [psk, setPsk] = useState('');
-  const [settlement, setSettlement] = useState('unknown');
-  const [settlementDate, setSettlementDate] = useState('');
-  const [hasBiometrics, setBiometrics] = useState<boolean>();
-  const [hasSelfBan, setSelfBan] = useState<boolean>();
-  const [fraudDatabase, setFraudDatabase] = useState<OnlineMfoCheckInput['fraudDatabase']>('unknown');
+  const [settlement, setSettlement] = useState(
+    initialState?.daysSinceClose !== undefined ? 'date' : 'unknown',
+  );
+  const [settlementDate, setSettlementDate] = useState(
+    initialState?.daysSinceClose !== undefined ? subtractDaysIso(initialAppDate, initialState.daysSinceClose) : '',
+  );
+  const [hasBiometrics, setBiometrics] = useState<boolean | undefined>(
+    initialState?.hasEbs === undefined ? undefined : initialState.hasEbs === 'yes',
+  );
+  const [hasSelfBan, setSelfBan] = useState<boolean | undefined>(
+    initialState?.hasSelfBan === undefined ? undefined : initialState.hasSelfBan === 'yes',
+  );
+  const [fraudDatabase, setFraudDatabase] = useState<OnlineMfoCheckInput['fraudDatabase']>(
+    initialState?.fincertRisk === 'yes' ? 'confirmed' : initialState?.fincertRisk === 'no' ? 'no' : 'unknown',
+  );
+  const [copied, setCopied] = useState(false);
   const applicationDate = period === 'now' ? today : period;
   const threshold = getExpensiveCreditThreshold(applicationDate);
   const result = checkOnlineMfoEligibility({ applicationDate, lender, hasBiometrics, hasSelfBan, fraudDatabase,
@@ -116,6 +143,37 @@ export function EligibilityCheck({ today }: { today: string }) {
           {result.blockers.includes('biometrics') && <p><a className={bodyLink} href="https://ebs.ru/">Как зарегистрировать биометрию в ЕБС</a>.</p>}
           {canCompare && result.blockers.some((code) => code.startsWith('expensive_')) && <p>Сравните договоры с подтверждённой ПСК до {result.thresholdPct}% включительно. У банка можно уточнить ПСК кредитной карты или условия рефинансирования. Начните со <Link className={bodyLink} href="/zaimy/pod-0-procentov">сравнения условий акций 0%</Link> и проверьте, действуют ли они для вас.</p>}
         </>}
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const daysDiff = settlement === 'date' && settlementDate
+                ? Math.max(0, Math.min(30, Math.round((new Date(`${applicationDate}T00:00:00.000Z`).getTime() - new Date(`${settlementDate}T00:00:00.000Z`).getTime()) / 86_400_000)))
+                : undefined;
+              const activeNum = active !== '' && Number.isInteger(Number(active)) && Number(active) >= 0 && Number(active) <= 5
+                ? Number(active)
+                : undefined;
+              const shareUrl = buildEligibilityShareUrl(window.location.origin, {
+                regime: periodValueToRegime(period),
+                activeExpensiveLoans: activeNum,
+                daysSinceClose: daysDiff,
+                hasEbs: hasBiometrics === undefined ? undefined : hasBiometrics ? 'yes' : 'no',
+                hasSelfBan: hasSelfBan === undefined ? undefined : hasSelfBan ? 'yes' : 'no',
+                fincertRisk: fraudDatabase === 'confirmed' ? 'yes' : fraudDatabase === 'no' ? 'no' : undefined,
+              });
+              try {
+                await navigator.clipboard.writeText(shareUrl);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2500);
+              } catch {
+                setCopied(false);
+              }
+            }}
+            className="inline-flex min-h-11 items-center rounded-lg border border-teal-800 bg-white px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50"
+          >
+            {copied ? 'Ссылка скопирована (без ПДн)' : 'Скопировать ссылку на этот сценарий'}
+          </button>
+        </div>
       </section>
     </div>
   );

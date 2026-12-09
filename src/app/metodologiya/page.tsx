@@ -47,7 +47,7 @@ export default function MethodologyPage() {
         <section>
           <h2 className="text-2xl font-semibold text-slate-900">Проверка расчётов</h2>
           <p className="mt-2">Для расчёта переплаты используем дату договора и применимый предел начислений. Чекер онлайн-займов учитывает отдельные даты вступления в силу правил по ПСК и биометрии.</p>
-          <p className="mt-2"><Link className={linkStyle} href={calculatorPaths.mfo_cap}>Калькулятор переплаты</Link> · <Link className={linkStyle} href={calculatorPaths.mfo_eligibility}>Чекер ограничений онлайн-займа</Link></p>
+          <p className="mt-2"><Link className={linkStyle} href={calculatorPaths.mfo_cap}>Калькулятор переплаты</Link> · <Link className={linkStyle} href={calculatorPaths.mfo_eligibility}>Чекер ограничений онлайн-займа</Link> · <Link className={linkStyle} href={sitePaths.researchReform2027}>Исследование реформы МФО 2026–2027 и открытый датасет</Link></p>
         </section>
       </div>
     </main>

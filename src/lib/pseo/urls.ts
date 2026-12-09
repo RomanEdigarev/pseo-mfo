@@ -9,7 +9,14 @@ export const clusterPaths = {
   mfo_intent: '/zaimy',
 } as const satisfies Record<PageCluster, string>;
 
-export const sitePaths = { home: '/', about: '/about', privacy: '/privacy', contacts: '/contacts', methodology: '/metodologiya' } as const;
+export const sitePaths = {
+  home: '/',
+  about: '/about',
+  privacy: '/privacy',
+  contacts: '/contacts',
+  methodology: '/metodologiya',
+  researchReform2027: '/issledovaniya/reforma-mfo-2026-2027',
+} as const;
 export const comparisonPath = '/kalkulyator/mfo-ili-kreditnaya-karta';
 export const documentBuilderPath = '/kalkulyator/konstruktor-zayavleniy';
 export const sitemapIndexPath = '/sitemap.xml';
