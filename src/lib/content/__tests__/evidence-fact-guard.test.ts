@@ -43,6 +43,15 @@ describe('evidence registry and fact-guard', () => {
     });
     expect(unverifiedZero.valid).toBe(false);
     expect(unverifiedZero.violations.some((v) => v.includes('Unverified 0% claim'))).toBe(true);
+
+    const cyrillicStopWords = validateClaimsAgainstEvidence({
+      canonicalPath: '/zaimy/best',
+      title: 'Лучший заём онлайн',
+      description: 'Одобрение гарантированно всем клиентам.',
+      h1: 'Лучший заём',
+    });
+    expect(cyrillicStopWords.valid).toBe(false);
+    expect(cyrillicStopWords.violations.some((v) => v.includes('38-FZ'))).toBe(true);
   });
 
   it('hides promo badge and queues refresh when fact or promo TTL expires', () => {

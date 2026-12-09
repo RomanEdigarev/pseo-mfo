@@ -51,6 +51,16 @@ describe('check-freshness and check-metadata', () => {
     expect(bad.errors.some((e) => e.includes('duplicate title'))).toBe(true);
     expect(bad.errors.some((e) => e.includes('38-FZ promise'))).toBe(true);
 
+    const cyrillicBad = validateMetadataBatch([
+      {
+        slug: 'page-best',
+        title: 'Лучший заём на карту онлайн — подайте заявку сейчас',
+        description: 'Оформление гарантированно и быстро с проверкой условий по 353-ФЗ для всех заёмщиков.',
+      },
+    ]);
+    expect(cyrillicBad.ok).toBe(false);
+    expect(cyrillicBad.errors.some((e) => e.includes('38-FZ promise'))).toBe(true);
+
     const previewItems = loadPreviewMetadataItems();
     expect(previewItems).toHaveLength(180);
     const previewQa = validateMetadataBatch(previewItems);

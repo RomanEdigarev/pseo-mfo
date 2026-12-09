@@ -92,6 +92,9 @@ async function generatePage<T extends z.ZodType>(
     if (!guard.valid) {
       throw new Error(`Fact guard violation for ${slug}: ${guard.violations.join('; ')}`);
     }
+    if (guard.warnings.length > 0) {
+      console.warn(`[fact-guard] ${slug}: ${guard.warnings.join('; ')}`);
+    }
     return parsed as z.infer<T>;
   } catch (error) {
     if (error instanceof z.ZodError) {
