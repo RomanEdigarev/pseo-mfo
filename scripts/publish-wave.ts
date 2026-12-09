@@ -172,6 +172,7 @@ export async function runPublishWave(
         lowQualityCount: z.number().int().nonnegative(),
         unresolvedCannibalizationCount: z.number().int().nonnegative(),
         commercialCategoriesActiveOffers: z.record(z.string(), z.number().int().nonnegative()),
+        allowToolOnlyCluster: z.boolean().optional(),
         organicOutboundSessions: z.number().int().nonnegative(),
         approvedRevenuePerSessionRub: z.number().nonnegative().nullable(),
         proxyRevenuePerSessionRub: z.number().nonnegative().nullable(),
@@ -332,7 +333,7 @@ export async function runPublishWave(
           title?: string;
           wsExactSum?: number;
           wsBaseSum?: number;
-          sources?: string[];
+          sources?: string | string[];
           demandStatus?: string;
           filterRules?: unknown;
           relatedCalculator?: string;
@@ -362,9 +363,12 @@ export async function runPublishWave(
         }]);
 
         const demandScore = impr > 0 ? impr : Math.max(item.wsExactSum ?? 0, item.wsBaseSum ?? 0);
+        const hasSources =
+          typeof item.sources === 'string'
+            ? item.sources.trim().length > 0
+            : Array.isArray(item.sources) && item.sources.length > 0;
         const hasExternalSource =
-          (Array.isArray(item.sources) && item.sources.length > 0 && demandScore > 0) ||
-          item.demandStatus === 'confirmed_in_exports';
+          (hasSources && demandScore > 0) || item.demandStatus === 'confirmed_in_exports';
 
         return {
           slug: `${prefix}${item.slug}`,
@@ -389,6 +393,9 @@ export async function runPublishWave(
           slug: string;
           title?: string;
           wsExactSum?: number;
+          wsBaseSum?: number;
+          sources?: string | string[];
+          demandStatus?: string;
           filterRules?: unknown;
         }>;
         for (const item of seedIntents) {
@@ -403,6 +410,9 @@ export async function runPublishWave(
           slug: string;
           title?: string;
           wsExactSum?: number;
+          wsBaseSum?: number;
+          sources?: string | string[];
+          demandStatus?: string;
           relatedCalculator?: string;
         }>;
         for (const item of seedScenarios) {
@@ -417,6 +427,9 @@ export async function runPublishWave(
           slug: string;
           title?: string;
           wsExactSum?: number;
+          wsBaseSum?: number;
+          sources?: string | string[];
+          demandStatus?: string;
           featureTag?: string;
         }>;
         for (const item of seedCalculators) {

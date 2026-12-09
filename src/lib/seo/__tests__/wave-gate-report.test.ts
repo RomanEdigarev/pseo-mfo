@@ -198,8 +198,21 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     ).rejects.toThrow(/Wave Gate is HOLD/);
 
     // Dry-run on real seed files excludes existing_55 baseline slugs (e.g. pod-0-procentov)
-    const dryRes = await runPublishWave(['--wave', 'Wave_1', '--dry-run', '--limit', '5']);
+    // and classifies seed items with string sources + wsBaseSum/wsExactSum as external_export
+    const dryRes = await runPublishWave(['--wave', 'Wave_1', '--batch-id', 'real-seed-check', '--dry-run', '--limit', '5']);
     expect(dryRes.manifest.rejected.some((r) => r.slug === 'zaimy-pod-0-procentov')).toBe(false);
+    expect(dryRes.manifest.accepted.length).toBeGreaterThan(0);
+    expect(dryRes.manifest.accepted.some((a) => a.evidenceConfidence === 'external_export')).toBe(true);
+
+    // Invalid --gate-file schema must be rejected by Zod
+    const badGatePath = path.join(path.dirname(approvalPath), 'bad-gate.json');
+    writeFileSync(badGatePath, JSON.stringify({ waveName: 'T5-18', totalUrls: -5 }), 'utf8');
+    await expect(
+      runPublishWave(['--wave', 'Wave_BadGate', '--batch-id', '2026-12-09', '--dry-run', '--gate-file', badGatePath], {
+        candidates: [candidate],
+        publishedIntentKeys: new Set(),
+      }),
+    ).rejects.toThrow();
 
     // Candidate with external_export evidence and proven demand is accepted in dry-run
     const externalExportCandidate = {
