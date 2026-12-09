@@ -23,8 +23,8 @@ const fields = [
 ] as const;
 
 export function LoanCardComparison({ mfoOffers, creditCards, pageSlug, metrikaCounterId }: {
-  mfoOffers: PublicMfoOffer[];
-  creditCards: PublicOffer[];
+  mfoOffers: PublicMfoOffer[] | null;
+  creditCards: PublicOffer[] | null;
   pageSlug: string;
   metrikaCounterId?: number | null;
 }) {
@@ -32,8 +32,8 @@ export function LoanCardComparison({ mfoOffers, creditCards, pageSlug, metrikaCo
   const [termDays, setTermDays] = useState<number>(30);
   const rows = compareLoanAndCard(input);
   const terms = { amountRub: input.amountRub, termDays };
-  const loans = rows ? getIntentPreview(mfoOffers, terms).slice(0, 3) : [];
-  const cards = rows ? creditCards.filter(({ minAmountRub, maxAmountRub }) =>
+  const loans = rows && mfoOffers ? getIntentPreview(mfoOffers, terms).slice(0, 3) : [];
+  const cards = rows && creditCards ? creditCards.filter(({ minAmountRub, maxAmountRub }) =>
     terms.amountRub >= minAmountRub && terms.amountRub <= maxAmountRub).slice(0, 3) : [];
 
   return (
@@ -81,7 +81,8 @@ export function LoanCardComparison({ mfoOffers, creditCards, pageSlug, metrikaCo
       </div>
       <div className="space-y-3">
         <h3 className="text-xl font-semibold">Займы на указанную сумму и срок</h3>
-        {!loans.length && <p>Подходящих проверенных предложений сейчас нет.</p>}
+        {mfoOffers === null && <p role="status">Каталог займов временно недоступен.</p>}
+        {rows && mfoOffers !== null && loans.length === 0 && <p>Подходящих проверенных предложений сейчас нет.</p>}
         {loans.map((offer, index) => (
           <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment="comparison" position={index + 1}
             metrikaCounterId={metrikaCounterId} zeroPercentApplied={isPresetZeroPercentEligible(offer, terms)} />
@@ -90,7 +91,8 @@ export function LoanCardComparison({ mfoOffers, creditCards, pageSlug, metrikaCo
       <div className="space-y-3">
         <h3 className="text-xl font-semibold">Кредитные карты с подходящим лимитом</h3>
         <p className="text-sm text-slate-700">Длительность грейса, ставка и комиссии в расчёте задаются отдельно. Откройте условия карты, чтобы сверить параметры.</p>
-        {rows && cards.length === 0 && <EmptyOffersFallback context="credit_card" />}
+        {creditCards === null && <p role="status">Подборка карт временно недоступна.</p>}
+        {rows && creditCards !== null && cards.length === 0 && <EmptyOffersFallback context="credit_card" />}
         {cards.map((offer, index) => (
           <OfferCard key={offer.id} offer={offer} pageSlug={pageSlug} calcSegment="comparison" metrikaCounterId={metrikaCounterId}
             position={loans.length + index + 1} />

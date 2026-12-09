@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pageFilterRulesSchema } from '../src/lib/pseo/page-record';
+import { mfoPreviewSchema } from './pseo-batch';
 import {
+  alignRefinanceRecord,
   nextRefinanceFilterRules,
   parseFixRefinanceArgs,
   planRefinancePresetUpdates,
+  refinanceCostExample,
   refinancePresetAmountRub,
   runFixRefinancePresets,
   staleRefinanceAmountRub,
@@ -39,8 +42,9 @@ function storeFrom(rows: RefinancePageRow[]): RefinancePresetStore & { applyCall
       let updated = 0;
       for (const change of changes) {
         const current = rows.find((item) => item.id === change.id);
-        if (!current || nextRefinanceFilterRules(current.filterRulesJson) === null) continue;
+        if (!current || alignRefinanceRecord(current) === null) continue;
         current.filterRulesJson = change.filterRulesJson;
+        if (change.contentJson) current.contentJson = change.contentJson;
         updated += 1;
       }
       return updated;
@@ -122,11 +126,59 @@ describe('fix refinance presets', () => {
     expect(() => parseFixRefinanceArgs(['--force'])).toThrow(/Unknown argument/);
   });
 
+  it('пересчитывает пример и видимые суммы вместе с пресетом', () => {
+    const previous = refinanceCostExample(staleRefinanceAmountRub, 90);
+    const next = refinanceCostExample(refinancePresetAmountRub, 90);
+    const row: RefinancePageRow = {
+      id: 8,
+      slug: 'zaimy-refinansirovanie-bez-vizita-v-bank',
+      cluster: 'mfo_intent',
+      filterRulesJson: { ...refinanceRules, categories: ['refinance'] },
+      contentJson: {
+        kind: 'mfo_intent',
+        introLead: 'Для рефинансирования можно рассмотреть сумму 30 000 ₽ на 90 дней. В примере возврат — 51 600 ₽; предел — 60 000 ₽. Наличие предложения не гарантировано, решение принимает кредитор и сверяется с договором.',
+        selectionCriteria: ['a'.repeat(20), 'b'.repeat(20), 'Фильтр витрины настроен на сумму 30 000 ₽ и срок 90 дней, без гарантии предложения.'],
+        borrowingPitfalls: ['c'.repeat(25), 'd'.repeat(25), 'e'.repeat(25)],
+        faq: [
+          { question: 'q'.repeat(15), answer: 'a'.repeat(50) },
+          { question: 'w'.repeat(15), answer: 'b'.repeat(50) },
+          { question: 'e'.repeat(15), answer: 'c'.repeat(50) },
+          { question: 'r'.repeat(15), answer: 'Фильтр учитывает сумму 30 000 рублей и срок 90 дней, но не гарантирует наличие подходящего продукта.' },
+        ],
+        costExample: previous,
+        locale: 'ru',
+      },
+    };
+    const aligned = alignRefinanceRecord(row);
+    if (!aligned?.contentJson || aligned.contentJson.kind !== 'mfo_intent') throw new Error('content was not aligned');
+    expect(aligned.filterRulesJson.targetAmountRub).toBe(refinancePresetAmountRub);
+    expect(aligned.contentJson.costExample).toEqual(next);
+    expect(aligned.contentJson.introLead).toContain('150 000');
+    expect(aligned.contentJson.introLead).toContain('258 000');
+    expect(aligned.contentJson.introLead).toContain('300 000');
+    expect(aligned.contentJson.introLead).not.toContain('30 000');
+    expect(alignRefinanceRecord({ ...row, filterRulesJson: aligned.filterRulesJson, contentJson: aligned.contentJson })).toBeNull();
+  });
+
   it('в каталогах страниц не осталось пресета рефинансирования на 30 000 ₽', () => {
     const files = ['../src/db/seed-mfo-intents.json', '../src/db/generated-t5-18-pages.json'] as const;
     const rows = files.flatMap((file) => catalogRows(new URL(file, import.meta.url)));
     expect(rows.some((item) => item.cluster === 'mfo_intent' && item.filterRulesJson.categories.includes('refinance'))).toBe(true);
     expect(planRefinancePresetUpdates(rows)).toEqual([]);
+    const generated: unknown = JSON.parse(readFileSync(new URL('../src/db/generated-t5-18-pages.json', import.meta.url), 'utf8'));
+    const intents = generated && typeof generated === 'object' && 'intents' in generated && Array.isArray(generated.intents)
+      ? generated.intents : [];
+    const refinancePages = intents.filter((item) => (
+      !!item && typeof item === 'object' && 'filterRules' in item &&
+      !!item.filterRules && typeof item.filterRules === 'object' && 'categories' in item.filterRules &&
+      Array.isArray(item.filterRules.categories) && item.filterRules.categories.includes('refinance')
+    ));
+    expect(refinancePages.length).toBeGreaterThan(0);
+    for (const page of refinancePages) {
+      const parsed = mfoPreviewSchema.safeParse(page);
+      const slug = page && typeof page === 'object' && 'slug' in page ? String(page.slug) : 'page';
+      expect(parsed.success, slug).toBe(true);
+    }
   });
 });
 

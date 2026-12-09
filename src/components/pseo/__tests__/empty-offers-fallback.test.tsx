@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { LoanCardComparison } from '@/components/tools/loan-card-comparison';
 import { IntentOffers } from '@/components/pseo/intent-offers';
 import { LoanProductSchema, priceRange } from '@/components/pseo/commercial-extras';
 import { EmptyOffersFallback, type EmptyOffersLocale } from '@/components/pseo/empty-offers-fallback';
@@ -110,6 +111,16 @@ describe('EmptyOffersFallback', () => {
     expect(html).toContain('tekshirilgan takliflar');
     expect(html).not.toContain('/api/go/');
     expect(html).not.toContain('AggregateOffer');
+  });
+
+  it('не называет сбой каталога в сравнителе пустой витриной', () => {
+    const html = renderToStaticMarkup(
+      <LoanCardComparison mfoOffers={null} creditCards={null} pageSlug="kalkulyator-mfo-ili-kreditnaya-karta" />,
+    );
+    expect(html).toContain('Каталог займов временно недоступен.');
+    expect(html).toContain('Подборка карт временно недоступна.');
+    expect(html).not.toContain('data-empty-offers');
+    expect(html).not.toContain('Подходящих проверенных предложений сейчас нет.');
   });
 
   it('не рисует пустой AggregateOffer, если видимых предложений нет', async () => {

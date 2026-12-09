@@ -40,7 +40,7 @@ describe('verify IndexNow', () => {
       request,
       write: (line) => lines.push(line),
     });
-    expect(result).toMatchObject({ ok: true, action: 'probe', status, statusLine });
+    expect(result).toMatchObject({ ok: status === 200 || status === 202, action: 'probe', status, statusLine });
     expect(formatIndexNowStatus(status)).toBe(statusLine);
     expect(lines).toEqual([`IndexNow probe: ${statusLine}`]);
     expect(lines.join('\n')).not.toContain(key);

@@ -29,7 +29,7 @@ export async function CalculatorTool({ slug, pageSlug }: { slug: string; pageSlu
     case 'mfo-ili-kreditnaya-karta':
     case 'kalkulyator-kreditnoy-karty': {
       const [mfoOffers, creditCards] = await Promise.all([loadMfoCatalog(), loadPartnerOffers(['credit_card'])]);
-      return <LoanCardComparison mfoOffers={mfoOffers ?? []} creditCards={creditCards ?? []} pageSlug={pageSlug} metrikaCounterId={getMetrikaCounterId()} />;
+      return <LoanCardComparison mfoOffers={mfoOffers} creditCards={creditCards} pageSlug={pageSlug} metrikaCounterId={getMetrikaCounterId()} />;
     }
     case 'konstruktor-zayavleniy':
     case 'vozvrat-strahovki-mfo':

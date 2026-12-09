@@ -14,7 +14,7 @@ const keyPattern = /^[a-zA-Z0-9-]{8,128}$/;
 export type VerifyIndexNowResult =
   | { ok: true; action: 'check' }
   | { ok: true; action: 'probe'; status: number; statusLine: string }
-  | { ok: false; action: 'check' | 'probe' | 'invalid'; reason: string };
+  | { ok: false; action: 'check' | 'probe' | 'invalid'; reason: string; status?: number; statusLine?: string };
 
 export function formatIndexNowStatus(status: number): string {
   switch (status) {
@@ -152,7 +152,10 @@ export async function runVerifyIndexNow({ argv, env, request = fetch, write = ()
   }
   const probed = await probeIndexNowUrl({ key, canonicalUrl: parsed.canonicalUrl, request });
   write(`IndexNow probe: ${probed.statusLine}`);
-  return { ok: true, action: 'probe', status: probed.status, statusLine: probed.statusLine };
+  const accepted = probed.status === 200 || probed.status === 202;
+  return accepted
+    ? { ok: true, action: 'probe', status: probed.status, statusLine: probed.statusLine }
+    : { ok: false, action: 'probe', reason: probed.statusLine, status: probed.status, statusLine: probed.statusLine };
 }
 
 const entry = process.argv[1] ?? '';
