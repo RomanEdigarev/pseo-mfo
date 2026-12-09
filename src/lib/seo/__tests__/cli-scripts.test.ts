@@ -1,0 +1,57 @@
+import { existsSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { comparisonPath, documentBuilderPath } from '@/lib/pseo/urls';
+import { parseAuditArgs, runAuditIndex } from '../../../../scripts/seo/audit-index';
+import { parseSubmitIndexNowArgs, runSubmitIndexNow } from '../../../../scripts/seo/submit-indexnow';
+import { resolveWave } from '../url-inventory';
+
+describe('SEO-05 CLI scripts and wave resolution', () => {
+  const tempOut = path.resolve(process.cwd(), 'tmp/test-index-audit.md');
+  const tempJson = tempOut.replace(/\.md$/, '.json');
+
+  afterEach(() => {
+    if (existsSync(tempOut)) rmSync(tempOut);
+    if (existsSync(tempJson)) rmSync(tempJson);
+  });
+
+  it('parses audit-index and submit-indexnow CLI arguments safely', () => {
+    expect(parseAuditArgs([])).toEqual({ out: 'tmp/index-audit.md', fixtures: false });
+    expect(parseAuditArgs(['--fixtures', '--out', 'tmp/custom.md'])).toEqual({
+      out: 'tmp/custom.md',
+      fixtures: true,
+    });
+    expect(() => parseAuditArgs(['--unknown'])).toThrow(/Unknown argument/);
+
+    expect(parseSubmitIndexNowArgs([])).toEqual({ execute: false });
+    expect(parseSubmitIndexNowArgs(['--dry-run'])).toEqual({ execute: false });
+    expect(parseSubmitIndexNowArgs(['--execute'])).toEqual({ execute: true });
+    expect(() => parseSubmitIndexNowArgs(['--bad'])).toThrow(/Unknown argument/);
+  });
+
+  it('runs audit-index in --fixtures mode and produces valid report', async () => {
+    const report = await runAuditIndex(['--fixtures', '--out', 'tmp/test-index-audit.md']);
+    expect(report.totalUrls).toBeGreaterThanOrEqual(180);
+    expect(report.sitemapAudit.isExactMatch).toBe(true);
+    expect(report.robotsAudit.ok).toBe(true);
+    expect(report.queryCanonicalAudit.ok).toBe(true);
+    expect(existsSync(tempOut)).toBe(true);
+    expect(existsSync(tempJson)).toBe(true);
+  });
+
+  it('blocks submit-indexnow --execute without HUMAN_APPROVAL=true', async () => {
+    const prev = process.env.HUMAN_APPROVAL;
+    delete process.env.HUMAN_APPROVAL;
+    try {
+      await expect(runSubmitIndexNow(['--execute'])).rejects.toThrow(/HUMAN_APPROVAL=true/);
+    } finally {
+      if (prev !== undefined) process.env.HUMAN_APPROVAL = prev;
+    }
+  });
+
+  it('classifies comparisonPath and documentBuilderPath as static when not in wave sets', () => {
+    const emptySets = { existing55: new Set<string>(), t518: new Set<string>() };
+    expect(resolveWave(comparisonPath, 'calculator', emptySets)).toBe('static');
+    expect(resolveWave(documentBuilderPath, 'calculator', emptySets)).toBe('static');
+  });
+});

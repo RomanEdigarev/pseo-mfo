@@ -1,4 +1,10 @@
-import { getSiteOrigin } from '@/lib/env';
+import { desc, eq } from 'drizzle-orm';
+import { offers, seoIndexnowEvents } from '@/db/schema';
+import { getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
+import { isBlockedBrandText } from '@/lib/firewall-guard';
+import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import { computePseoPageContentHash, resolveHonestLastmod } from '@/lib/seo/content-hash';
+import { matchPageActiveOffers, toContentHashOffers } from '@/lib/seo/url-inventory';
 import { listPublishedPages } from './load-page';
 import { calculatorPaths, clusterPaths, pseoPath, sitePaths } from './urls';
 
@@ -25,11 +31,83 @@ function escapeXml(value: string): string {
     .replaceAll('>', '&gt;');
 }
 
-function toValidIsoDate(raw?: string): string | undefined {
+function toValidDate(raw?: string): Date | undefined {
   if (!raw) return undefined;
   const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString();
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+interface SitemapLastmodContext {
+  catalog: PublicMfoOffer[];
+  offerUpdatedAtById: Map<number, Date>;
+  lastIndexNowByPath: Map<string, { contentHash: string; lastmod: string }>;
+}
+
+async function loadSitemapLastmodContext(): Promise<SitemapLastmodContext> {
+  if (!hasDatabaseUrl()) {
+    return { catalog: [], offerUpdatedAtById: new Map(), lastIndexNowByPath: new Map() };
+  }
+
+  const { db } = await import('@/db');
+  const activeOffersRows = await db.select().from(offers).where(eq(offers.isActive, true));
+  const offerUpdatedAtById = new Map<number, Date>();
+  const catalog: PublicMfoOffer[] = [];
+
+  for (const o of activeOffersRows) {
+    if (isBlockedBrandText(o.slug) || o.category !== 'mfo') continue;
+    offerUpdatedAtById.set(o.id, o.updatedAt);
+    catalog.push({
+      id: o.id,
+      slug: o.slug,
+      isActive: o.isActive,
+      category: 'mfo',
+      title: o.title,
+      legalEntity: o.legalEntity,
+      inn: o.inn,
+      erid: o.erid,
+      rateText: o.rateText,
+      pskText: o.pskText,
+      officialTermsUrl: '',
+      minAmountRub: o.minAmountRub,
+      maxAmountRub: o.maxAmountRub,
+      minTermDays: o.minTermDays,
+      maxTermDays: o.maxTermDays,
+      dailyRatePct: Number(o.dailyRatePct),
+      isZeroPercentFirstLoan: o.isZeroPercentFirstLoan,
+      acceptsBadCredit: o.acceptsBadCredit,
+      isRoundTheClock: o.isRoundTheClock,
+      noPhoneCalls: o.noPhoneCalls,
+      ageMin: o.ageMin,
+      ageMax: o.ageMax,
+      approvalRatePct: o.approvalRatePct,
+      payoutMethods: o.payoutMethods,
+      hasSbp: o.payoutMethods.includes('sbp'),
+      epcRub: Number(o.epcRub),
+      priorityWeight: o.priorityWeight,
+      intentTags: o.intentTags,
+    });
+  }
+
+  const lastIndexNowByPath = new Map<string, { contentHash: string; lastmod: string }>();
+  try {
+    const events = await db
+      .select()
+      .from(seoIndexnowEvents)
+      .where(eq(seoIndexnowEvents.httpStatus, 200))
+      .orderBy(desc(seoIndexnowEvents.submittedAt));
+    for (const ev of events) {
+      if (!lastIndexNowByPath.has(ev.canonicalPath)) {
+        lastIndexNowByPath.set(ev.canonicalPath, {
+          contentHash: ev.contentHash,
+          lastmod: ev.submittedAt.toISOString(),
+        });
+      }
+    }
+  } catch {
+    // Table may not exist yet before migration 0007 is applied
+  }
+
+  return { catalog, offerUpdatedAtById, lastIndexNowByPath };
 }
 
 export async function getSitemapEntries(cluster: SitemapCluster): Promise<SitemapEntry[]> {
@@ -37,7 +115,10 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
     return Object.values(sitePaths).sort().map((path) => ({ path }));
   }
 
-  const published = await listPublishedPages(cluster);
+  const [published, context] = await Promise.all([
+    listPublishedPages(cluster),
+    loadSitemapLastmodContext(),
+  ]);
   const byPath = new Map<string, SitemapEntry>();
 
   if (cluster === 'calculator') {
@@ -51,7 +132,32 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
   }
   for (const { slug, page } of published) {
     const path = pseoPath(cluster, slug);
-    byPath.set(path, { path, lastmod: toValidIsoDate(page.updatedAt) });
+    const matchedOffers = matchPageActiveOffers(cluster, slug, page.filterRulesJson, context.catalog);
+    const contentHash = computePseoPageContentHash({
+      canonicalPath: path,
+      title: page.title,
+      description: page.description,
+      h1: page.h1,
+      contentJson: page.contentJson,
+      filterRulesJson: page.filterRulesJson,
+      activeOffers: toContentHashOffers(matchedOffers),
+    });
+
+    const pageDate = toValidDate(page.updatedAt);
+    let latestContentDate = pageDate;
+    for (const offer of matchedOffers) {
+      const offerDate = context.offerUpdatedAtById.get(offer.id);
+      if (offerDate && (!latestContentDate || offerDate > latestContentDate)) {
+        latestContentDate = offerDate;
+      }
+    }
+
+    const previous = context.lastIndexNowByPath.get(path);
+    const lastmod = previous || latestContentDate
+      ? resolveHonestLastmod(previous, contentHash, latestContentDate)
+      : undefined;
+
+    byPath.set(path, { path, lastmod });
   }
 
   return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));

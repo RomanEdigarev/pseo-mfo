@@ -7,7 +7,6 @@ import { GET as getRobotsTxt } from '@/app/robots.txt/route';
 import { offers, pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
 import { getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
-import { getIntentPreview, getMfoIntentPreset } from '@/lib/mfo/intent';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { PageCluster, PageFilters } from '@/lib/pseo/page-record';
 import { getAllSitemapPaths } from '@/lib/pseo/sitemap';
@@ -15,14 +14,18 @@ import { calculatorPaths, clusterPaths, pseoPath, sitePaths } from '@/lib/pseo/u
 import { buildCrawlAuditReport, formatCrawlAuditMarkdown } from '@/lib/seo/crawl-audit';
 import {
   buildUrlInventory,
-  computePseoPageContentHash,
-  computeStaticPageContentHash,
   getStaticInventoryPaths,
   loadWavePathSets,
+  matchPageActiveOffers,
   parseYandexExcludedReason,
   resolveWave,
+  toContentHashOffers,
   type UrlInventoryInputItem,
 } from '@/lib/seo/url-inventory';
+import {
+  computePseoPageContentHash,
+  computeStaticPageContentHash,
+} from '@/lib/seo/content-hash';
 
 export function parseAuditArgs(argv: readonly string[]): { out: string; fixtures: boolean } {
   let out = 'tmp/index-audit.md';
@@ -130,23 +133,6 @@ function loadLocalPreviewPages(rootDir: string): Array<{
   return rows;
 }
 
-function countMatchingOffers(
-  cluster: PageCluster,
-  slug: string,
-  rules: PageFilters,
-  catalog: PublicMfoOffer[],
-): { activeOffersCount: number; hasEmptyShowcase: boolean } {
-  if (cluster !== 'mfo_intent') {
-    return { activeOffersCount: 0, hasEmptyShowcase: false };
-  }
-  const preset = getMfoIntentPreset(rules);
-  const matched = getIntentPreview(catalog, preset, undefined, slug);
-  return {
-    activeOffersCount: matched.length,
-    hasEmptyShowcase: matched.length === 0,
-  };
-}
-
 export async function runAuditIndex(argv: readonly string[] = process.argv.slice(2)) {
   loadEnvConfig(process.cwd());
   const args = parseAuditArgs(argv);
@@ -243,7 +229,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
           ? (row.geoSlug ?? row.slug)
           : (row.slug.startsWith(prefix) ? row.slug.slice(prefix.length) : row.slug);
         const canonicalPath = pseoPath(row.cluster, routeSlug);
-        const offerStats = countMatchingOffers(row.cluster, routeSlug, row.filterRulesJson, catalog);
+        const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog);
         const y = yandexLatest.get(canonicalPath);
         const g = googleLatest.get(canonicalPath);
         const s = search28d.get(canonicalPath);
@@ -260,10 +246,10 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
             h1: row.h1,
             contentJson: row.contentJson,
             filterRulesJson: row.filterRulesJson,
-            activeOffers: [],
+            activeOffers: toContentHashOffers(matchedOffers),
           }),
-          activeOffersCount: offerStats.activeOffersCount,
-          hasEmptyShowcase: offerStats.hasEmptyShowcase,
+          activeOffersCount: matchedOffers.length,
+          hasEmptyShowcase: row.cluster === 'mfo_intent' && matchedOffers.length === 0,
           inSitemap: sitemapSet.has(canonicalPath),
           declaredCanonical: new URL(canonicalPath, origin).href,
           httpStatus: null,
@@ -292,7 +278,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
     sitemapPaths = [...localSitemapSet].sort();
 
     for (const row of localPages) {
-      const offerStats = countMatchingOffers(row.cluster, row.slug, row.filterRulesJson, catalog);
+      const matchedOffers = matchPageActiveOffers(row.cluster, row.slug, row.filterRulesJson, catalog);
       inputMap.set(row.canonicalPath, {
         canonicalPath: row.canonicalPath,
         cluster: row.cluster,
@@ -305,10 +291,10 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
           h1: row.h1,
           contentJson: row.contentJson,
           filterRulesJson: row.filterRulesJson,
-          activeOffers: [],
+          activeOffers: toContentHashOffers(matchedOffers),
         }),
-        activeOffersCount: offerStats.activeOffersCount,
-        hasEmptyShowcase: offerStats.hasEmptyShowcase,
+        activeOffersCount: matchedOffers.length,
+        hasEmptyShowcase: row.cluster === 'mfo_intent' && matchedOffers.length === 0,
         inSitemap: localSitemapSet.has(row.canonicalPath),
         declaredCanonical: new URL(row.canonicalPath, origin).href,
         httpStatus: null,

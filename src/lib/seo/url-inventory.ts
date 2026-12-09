@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeCanonicalPath } from '@/lib/analytics/canonical-url';
+import { getIntentPreview, getMfoIntentPreset } from '@/lib/mfo/intent';
+import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import {
   calculatorPaths,
   clusterPaths,
@@ -9,6 +11,7 @@ import {
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
+import type { PageCluster, PageFilters } from '@/lib/pseo/page-record';
 import { computePageContentHash, type ContentHashOfferInput } from './content-hash';
 
 export const YANDEX_EXCLUDED_REASONS = [
@@ -304,11 +307,44 @@ export function resolveWave(
 ): InventoryWave {
   if (waveSets.existing55.has(canonicalPath)) return 'existing_55';
   if (waveSets.t518.has(canonicalPath)) return 'T5-18';
-  if (cluster === 'site' || Object.values(clusterPaths).includes(canonicalPath as (typeof clusterPaths)[keyof typeof clusterPaths]) ||
-      Object.values(calculatorPaths).includes(canonicalPath as (typeof calculatorPaths)[keyof typeof calculatorPaths])) {
+  if (
+    cluster === 'site' ||
+    canonicalPath === comparisonPath ||
+    canonicalPath === documentBuilderPath ||
+    Object.values(clusterPaths).includes(canonicalPath as (typeof clusterPaths)[keyof typeof clusterPaths]) ||
+    Object.values(calculatorPaths).includes(canonicalPath as (typeof calculatorPaths)[keyof typeof calculatorPaths])
+  ) {
     return 'static';
   }
   return 'other';
+}
+
+export function matchPageActiveOffers(
+  cluster: PageCluster,
+  slug: string,
+  rules: PageFilters,
+  catalog: PublicMfoOffer[],
+): PublicMfoOffer[] {
+  if (cluster !== 'mfo_intent') return [];
+  const preset = getMfoIntentPreset(rules);
+  return getIntentPreview(catalog, preset, undefined, slug);
+}
+
+export function toContentHashOffers(matched: readonly PublicMfoOffer[]): ContentHashOfferInput[] {
+  return matched.map((offer) => ({
+    id: offer.id,
+    slug: offer.slug,
+    title: offer.title,
+    dailyRatePct: offer.dailyRatePct,
+    minAmountRub: offer.minAmountRub,
+    maxAmountRub: offer.maxAmountRub,
+    minTermDays: offer.minTermDays,
+    maxTermDays: offer.maxTermDays,
+    rateText: offer.rateText,
+    pskText: offer.pskText,
+    isZeroPercentFirstLoan: offer.isZeroPercentFirstLoan,
+    erid: offer.erid,
+  }));
 }
 
 export function computeStaticPageContentHash(canonicalPath: string, title: string): string {
