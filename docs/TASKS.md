@@ -495,3 +495,9 @@
 - Добавлены `canonical-url.ts`, `http-client.ts` (retry+jitter на 429/408/5xx, немедленный abort на 401/403, маскировка секретов, Zod), `gsc.ts`, `yandex-webmaster.ts` (`RETENTION_GAP_WARNING`), `metrika-reporting.ts`, `affiliate-attribution.ts` (дедупликация мультикликов, late postback, `pending` отдельно от `paid`, `unmatchedReconciliationQueue`).
 - Добавлены `drizzle/0006_seo_warehouse.sql`, `warehouse-store.ts` и CLI `scripts/seo/sync.ts` (`npm run seo:sync`).
 - Прошли `npm run verify` (40 тест-файлов, 435 тестов), `--dry-run --fixtures` и независимый diff-review (`APPROVE`, `62e4dde...a756414`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-04-fix & Единый релиз SEO-01..SEO-04 на VPS (`3ea9483`)
+
+- Исправлены `0006_snapshot.json`, проверка снапшотов в `preflight.ts`, `SITE_WIDE_CANONICAL_PATH = '__SITE_WIDE__'` и `affiliate-attribution.ts` (`trafficScope: 'organic_only'`, 30-минутное окно сессий).
+- Добавлена нативная авторизация GSC OAuth (`resolveGscAccessToken`) и `npm run verify` (40 файлов, 438 тестов).
+- Релиз `3ea9483` выкачен на VPS, `/api/health` → `200`, IndexNow → `200 OK`, первый боевой `seo:sync` (`246` / `59` строк) идемпотентен, настроен ежедневный cron (`20 4 * * *`).

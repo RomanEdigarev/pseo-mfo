@@ -635,3 +635,9 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 - Реализованы `normalizeCanonicalPath`, устойчивый HTTP-клиент (`AnalyticsHttpClient` с 429/408/5xx retry+jitter, немедленным abort на 401/403, Zod-валидацией и маскировкой секретов), 4 read-only адаптера (`gsc.ts`, `yandex-webmaster.ts`, `metrika-reporting.ts`, `affiliate-attribution.ts`) с фикстурами и дедупликацией нормализованных строк (`mergeSearchDailyRows`).
 - Добавлена миграция `drizzle/0006_seo_warehouse.sql` (`seo_sync_runs`, `seo_search_daily`, `seo_index_snapshots`, `seo_metrika_daily`), таблицы в `src/db/schema.ts`, `warehouse-store.ts` и CLI `scripts/seo/sync.ts` (`npm run seo:sync`).
 - Прошли `npm run verify` (40 тест-файлов, 435 тестов), `--dry-run --fixtures` с генерацией baseline-отчёта и независимый diff-review (`APPROVE` для `62e4dde...a756414`). Направлен на публикацию в `origin/main` и накатку миграции `0006` на VPS.
+
+### 2026-12-09 — SEO-04-fix & Единый релиз SEO-01..SEO-04 на VPS (`3ea9483`)
+
+- Устранены дефекты `SEO-04`: добавлен `drizzle/meta/0006_snapshot.json` и `.nullsNotDistinct()` в `schema.ts`, усилен `preflight.ts` проверкой снапшотов, для общесайтовых запросов Яндекса введена константа `__SITE_WIDE__`, в `affiliate-attribution.ts` добавлены `trafficScope: 'organic_only'` и 30-минутное окно группировки сессий без `sessionId`.
+- Добавлена нативная поддержка `GSC_REFRESH_TOKEN` / Service Account в `resolveGscAccessToken`, обработаны `DEMAND` и `404 HOST_NOT_LOADED` в Яндекс Вебмастере, обновлены `.env.example` и `.gitignore`.
+- Выкачен релиз `3ea9483` на VPS (`opora-web:3ea9483`), `/api/health` → `200`, IndexNow `--check-key` → `200`, `--probe-url` → `200 OK`, выполнен первый боевой `seo:sync` за `2026-12-01..2026-12-08` (`246` строк поиска, `59` строк Метрики, идемпотентность подтверждена), установлен ежедневный cron (`20 4 * * *`).
