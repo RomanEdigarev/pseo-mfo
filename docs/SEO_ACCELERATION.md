@@ -32,7 +32,7 @@
 | `[x]`      | **SEO-05** | **P1** (24–31.12)                  | Единый URL Inventory по 180 URL (8 статусов, сбой API = строго `UNKNOWN`), аудит crawl-surface (`canonical`, `robots.txt`, `sitemap`, честный `lastmod` по `contentHash`) и событийная очередь IndexNow                                 | 6–9 ч / 1–1,5 ч            | Прозрачная диагностика индексации 180 URL и нулевые технические исключения                           |
 | `[x]`      | **SEO-06** | **P2** (04–16.01)                  | Граф `query × URL` и детектор каннибализации, функциональный similarity-аудит поверх `pseo-uniqueness.ts` (без embeddings), реструктуризация `/zaimy` (70+ ссылок → 8 групп), `OpportunityScore`                                        | 7–11 ч / 1,5–2 ч           | Останавливает внутреннюю конкуренцию `/zaimy/`* и приоритизирует точки роста                         |
 | `[x]`      | **SEO-07** | **P2** (15–28.01)                  | Лёгкий реестр фактов (`src/lib/content/evidence.ts`), унификация сроков 545-ФЗ / 41-ФЗ / 9-ФЗ, защита от галлюцинации цифр, крон-проверка `officialTermsUrl` и TTL, Metadata QA в `npm run verify`                                      | 6–10 ч / 1,5–2,5 ч         | 0 неподтверждённых 0%-обещаний и устаревших условий на витринах                                      |
-| `[ ]`      | **SEO-08** | **P2** (01–15.02)                  | Прокачка `F1` (`/kalkulyator/proverka-545-fz`) и базы жалоб ЦБ: shareable URL-state (zero-PII), экспорт CSV/JSON, embed-блок, ручной трекер SoV Алисы AI (`docs/ALICE_AI_LOG.md`) и белый PR до 01.03.2027                              | 6–10 ч / 3–5 ч *(PR)*      | Естественные упоминания и целевой трафик на пике реформ ЦБ без риска *link spam*                     |
+| `[x]`      | **SEO-08** | **P2** (01–15.02)                  | Прокачка `F1` (`/kalkulyator/proverka-545-fz`) и базы жалоб ЦБ: shareable URL-state (zero-PII), экспорт CSV/JSON, embed-блок, ручной трекер SoV Алисы AI (`docs/ALICE_AI_LOG.md`) и белый PR до 01.03.2027                              | 6–10 ч / 3–5 ч *(PR)*      | Естественные упоминания и целевой трафик на пике реформ ЦБ без риска *link spam*                     |
 | `[ ]`      | **SEO-09** | **P2** (16–28.02)                  | Generic Wave Publisher (`scripts/publish-wave.ts`) с многомерным настраиваемым gate (без хардкода 70%), manifest + rollback + еженедельный Executive Report с флагами Stop/Go                                                           | 7–11 ч / 1–2 ч             | Ручной контроль SEO ≤ 1 ч/нед.; безопасный допуск к волнам `180 → 600`                               |
 | `[ ]`      | **SEO-10** | **P3** *(триггер ≥ 3–5k виз./мес)* | Zero-PII Production RUM (`LCP`/`INP`/`CLS`), контролируемый SEO Experiment Framework (`cohort` vs `control`), агрегатор Nginx access logs (crawl budget)                                                                                | 15–24 ч / 3–5 ч            | Статистически корректные эксперименты и оптимизация CWV/краулинга на масштабе                        |
 
@@ -462,7 +462,7 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 
 ```
 
-### `[ ]` SEO-08 (P2): Усиление утилит под окно ЦБ РФ (01.03 / 01.04.2027) и Linkable Assets для белого PR
+### `[x]` SEO-08 (P2): Усиление утилит под окно ЦБ РФ (01.03 / 01.04.2027) и Linkable Assets для белого PR
 
 - **Окно:** 01–15.02.2027 | **Зависимости:** `SEO-07` | **Оценка:** 6–10 ч агент / 3–5 ч человек *(PR)*.
 - **Промпт для Builder-сессии:**
@@ -664,3 +664,10 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 - Реализован `src/lib/content/fact-guard.ts` (`validateClaimsAgainstEvidence`) и интегрирован в `src/lib/schemas/pseo-page.ts` (`immutableEvidence`) и `scripts/generate-pages.ts` (блокировка неподтверждённого `0%`, неразрешённых ставок и стоп-фраз 38-ФЗ с Unicode-границами, скрытие промо-бейджа при истёкшем TTL). Очищен `title` у `zaimy-luchshie-kreditnye-karty` в `src/db/generated-t5-18-pages.json`.
 - Реализован `scripts/seo/check-freshness.ts` (`npm run seo:check-freshness`, `--dry-run` по умолчанию, `--check-urls` с `redirect: 'manual'` и bounded retry+jitter, 4 триггера очереди рефреша, 0 diff при повторном запуске) и `scripts/seo/check-metadata.ts` (`npm run seo:check-metadata`, встроен в `npm run verify`).
 - Прошли `npm run verify` (180 страниц Metadata QA, 48 тест-файлов, 465 тестов), `npm run seo:check-freshness` и независимый diff-review (`APPROVE`, `3485437...897aa2c`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-08: Linkable Assets (`F1` + база жалоб ЦБ), zero-PII URL-state, CSV/JSON API и `ALICE_AI_LOG.md` (`fdc41a7`)
+
+- Реализован `src/lib/finance/eligibility-url-state.ts` (строгий Zod-whitelist 6 query-параметров: `regime`, `activeExpensiveLoans`, `daysSinceClose`, `hasEbs`, `hasSelfBan`, `fincertRisk`; посторонние/ПДн-параметры отбрасываются, self-canonical чистый). Интегрирован в `/kalkulyator/proverka-545-fz` с кнопкой «Скопировать ссылку на этот сценарий».
+- Созданы публичная страница-исследование `/issledovaniya/reforma-mfo-2026-2027` (сводка дат, хронология 2025–2027 из `evidence.ts`, таблица жалоб из `cbr-complaints.ts`, embed-сниппет без трекеров `EmbedReformWidget`), read-only endpoint `GET /api/datasets/mfo-reform-2027?format=csv|json` (UTF-8 BOM для CSV, `attribution`, без ПДн) и перелинковка из `/kalkulyator/proverka-545-fz`, `/metodologiya` и `sitemap-site.xml`.
+- Создан `docs/ALICE_AI_LOG.md` (шаблон еженедельной фиксации SoV и список площадок белого PR).
+- Прошли `npm run verify` (50 тест-файлов, 470 тестов) и независимый diff-review (`APPROVE`, `488b55e...fdc41a7`). Направлен на публикацию в `origin/main` и релиз на VPS.

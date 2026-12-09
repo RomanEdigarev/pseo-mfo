@@ -157,6 +157,10 @@
   - Реализованы `src/lib/content/evidence.ts` (унификация 545-ФЗ / 41-ФЗ / 9-ФЗ / 161-ФЗ, SHA-256 `checksum`, `ttlDays`), `src/lib/content/fact-guard.ts` + интеграция в `pseo-page.ts` и `generate-pages.ts`, `scripts/seo/check-freshness.ts` (`--dry-run` по умолчанию, `--check-urls`) и `scripts/seo/check-metadata.ts` (встроен в `npm run verify`).
   - DoD: `npm run verify` (180 страниц Metadata QA, 465 тестов), `npm run seo:check-freshness` и независимый diff-review (`APPROVE`, `897aa2c`).
 
+- [x] **SEO-08: Linkable Assets (`F1` + база жалоб ЦБ), zero-PII URL-state, CSV/JSON API и `docs/ALICE_AI_LOG.md`**
+  - Реализованы `eligibility-url-state.ts` (whitelist 6 параметров, отбрасывание ПДн), `/issledovaniya/reforma-mfo-2026-2027` (`EmbedReformWidget`, `sitePaths` / `sitemap-site.xml`), `GET /api/datasets/mfo-reform-2027?format=csv|json` и `docs/ALICE_AI_LOG.md`.
+  - DoD: `npm run verify` (50 тест-файлов, 470 тестов) и независимый diff-review (`APPROVE`, `fdc41a7`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -534,3 +538,9 @@
 - Реализован `src/lib/content/fact-guard.ts` и интегрирован в `pseo-page.ts` (`immutableEvidence`) и `scripts/generate-pages.ts`; очищен `title` `zaimy-luchshie-kreditnye-karty` в `generated-t5-18-pages.json`.
 - Добавлены `scripts/seo/check-freshness.ts` (`npm run seo:check-freshness`, `--dry-run` по умолчанию) и `scripts/seo/check-metadata.ts` (`npm run seo:check-metadata`, встроен в `npm run verify`).
 - Прошли `npm run verify` (180 страниц Metadata QA, 48 тест-файлов, 465 тестов), `npm run seo:check-freshness` и независимый diff-review (`APPROVE`, `3485437...897aa2c`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-08. Linkable Assets (`F1` + база жалоб ЦБ), zero-PII URL-state, CSV/JSON API и `ALICE_AI_LOG.md` (`fdc41a7`)
+
+- Реализован `src/lib/finance/eligibility-url-state.ts` (строгий Zod-whitelist 6 query-параметров, отбрасывание ПДн, чистый self-canonical) и кнопка копирования сценария в `/kalkulyator/proverka-545-fz`.
+- Созданы `/issledovaniya/reforma-mfo-2026-2027` (`EmbedReformWidget` без трекинговых скриптов), `GET /api/datasets/mfo-reform-2027?format=csv|json` (UTF-8 BOM CSV и JSON) и `docs/ALICE_AI_LOG.md`; страница добавлена в `sitePaths` (`sitemap-site.xml`) и перелинкована.
+- Прошли `npm run verify` (50 тест-файлов, 470 тестов) и независимый diff-review (`APPROVE`, `488b55e...fdc41a7`). Направлен на публикацию в `origin/main` и релиз на VPS.
