@@ -26,6 +26,8 @@
     "offers:fix-refinance-presets": "tsx scripts/fix-refinance-presets.ts",
     "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts",
     "seo:sync": "tsx scripts/seo/sync.ts",
+    "seo:audit-index": "tsx scripts/seo/audit-index.ts",
+    "seo:submit-indexnow": "tsx scripts/seo/submit-indexnow.ts",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {

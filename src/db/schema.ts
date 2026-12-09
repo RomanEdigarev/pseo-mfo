@@ -268,3 +268,20 @@ export const seoMetrikaDaily = pgTable(
     index('seo_metrika_daily_path_date_idx').on(table.canonicalPath, table.date),
   ]
 );
+
+export const seoIndexnowEvents = pgTable(
+  'seo_indexnow_events',
+  {
+    id: serial('id').primaryKey(),
+    canonicalPath: text('canonical_path').notNull(),
+    eventType: text('event_type').notNull(),
+    contentHash: text('content_hash').notNull(),
+    batchId: text('batch_id').notNull(),
+    httpStatus: integer('http_status'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('seo_indexnow_events_path_submitted_idx').on(table.canonicalPath, table.submittedAt),
+    index('seo_indexnow_events_batch_idx').on(table.batchId),
+  ]
+);
