@@ -153,6 +153,10 @@
   - Реализованы `cannibalization.ts` (граф `query × URL`, 6 категорий), `value-audit.ts` (поверх `pseo-uniqueness.ts`, без embeddings и авто-правок), реструктуризация `/zaimy` в 8 групп (`<= 25` ссылок в секции, без дублей), `link-graph-audit.ts` (`0` сирот), `opportunity-config.ts`, `opportunity-score.ts` и `scripts/seo/build-opportunities.ts`.
   - DoD: `npm run verify` (460 тестов), `npm run seo:opportunities -- --fixtures` и независимый diff-review (`APPROVE`, `536307a`).
 
+- [x] **SEO-07: Evidence Layer, Fact Guard, Refresh Scheduler и Metadata QA**
+  - Реализованы `src/lib/content/evidence.ts` (унификация 545-ФЗ / 41-ФЗ / 9-ФЗ / 161-ФЗ, SHA-256 `checksum`, `ttlDays`), `src/lib/content/fact-guard.ts` + интеграция в `pseo-page.ts` и `generate-pages.ts`, `scripts/seo/check-freshness.ts` (`--dry-run` по умолчанию, `--check-urls`) и `scripts/seo/check-metadata.ts` (встроен в `npm run verify`).
+  - DoD: `npm run verify` (180 страниц Metadata QA, 465 тестов), `npm run seo:check-freshness` и независимый diff-review (`APPROVE`, `897aa2c`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -523,3 +527,10 @@
 - Пересобран каталог `/zaimy` (`src/lib/mfo/intent-directory.ts`, `src/app/zaimy/page.tsx`) на 8 семантических групп без дублирования URL (`<= 25` ссылок в группе) и с подблоком `uz`/`tg`/`ky`.
 - Добавлены `opportunity-config.ts`, детерминированный `opportunity-score.ts` (без LLM) и CLI `scripts/seo/build-opportunities.ts` (`npm run seo:opportunities`).
 - Прошли `npm run verify` (46 тест-файлов, 460 тестов), `npm run seo:opportunities -- --fixtures` и независимый diff-review (`APPROVE`, `470b5b8...536307a`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-07. Evidence Layer, Fact Guard, Refresh Scheduler и Metadata QA (`897aa2c`)
+
+- Реализован `src/lib/content/evidence.ts` (Zod-реестр 11 фактов с SHA-256 `checksum`, `ttlDays`, `retrievedAt`), унифицированы нормы 545-ФЗ (3 дня / 4-й календарный день), 41-ФЗ, 9-ФЗ (4 ч до 200 000 ₽ включительно, 48 ч свыше 200 000 ₽) и 161-ФЗ в `evidence.ts`, `eligibility-check.tsx` и `overdue-simulator.tsx`.
+- Реализован `src/lib/content/fact-guard.ts` и интегрирован в `pseo-page.ts` (`immutableEvidence`) и `scripts/generate-pages.ts`; очищен `title` `zaimy-luchshie-kreditnye-karty` в `generated-t5-18-pages.json`.
+- Добавлены `scripts/seo/check-freshness.ts` (`npm run seo:check-freshness`, `--dry-run` по умолчанию) и `scripts/seo/check-metadata.ts` (`npm run seo:check-metadata`, встроен в `npm run verify`).
+- Прошли `npm run verify` (180 страниц Metadata QA, 48 тест-файлов, 465 тестов), `npm run seo:check-freshness` и независимый diff-review (`APPROVE`, `3485437...897aa2c`). Направлен на публикацию в `origin/main` и релиз на VPS.
