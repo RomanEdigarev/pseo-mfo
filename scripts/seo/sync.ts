@@ -9,7 +9,7 @@ import {
   type AttributionClickInput,
   type AttributionPostbackInput,
 } from '@/lib/analytics/affiliate-attribution';
-import { computeGscWindow, fetchGscSearchAnalytics, fetchGscUrlInspection } from '@/lib/analytics/gsc';
+import { computeGscWindow, fetchGscSearchAnalytics, fetchGscUrlInspection, resolveGscAccessToken } from '@/lib/analytics/gsc';
 import { AnalyticsAuthError, AnalyticsHttpClient, AnalyticsSchemaError, type FetchFn } from '@/lib/analytics/http-client';
 import { fetchMetrikaDaily } from '@/lib/analytics/metrika-reporting';
 import type { IndexSnapshotRow, MetrikaDailyRow, SearchDailyRow, SyncRunStatus, SyncSourceName } from '@/lib/analytics/types';
@@ -219,7 +219,7 @@ export async function runSeoSync(
 
   const effectiveConfig: SeoAnalyticsConfig = args.fixtures
     ? {
-        gsc: config.gsc ?? { siteUrl: 'https://opora-dolg.ru/', accessToken: 'fixture-gsc-token' },
+        gsc: config.gsc ?? { mode: 'access_token', siteUrl: 'https://opora-dolg.ru/', accessToken: 'fixture-gsc-token' },
         yandexWebmaster: config.yandexWebmaster ?? {
           token: 'fixture-wm-token',
           userId: '1001',
@@ -245,20 +245,25 @@ export async function runSeoSync(
         continue;
       }
       try {
+        const { accessToken, secrets } = await resolveGscAccessToken(effectiveConfig.gsc, { fetchFn: fixtureFetch });
         const client = new AnalyticsHttpClient({
           source: 'gsc',
           fetchFn: fixtureFetch,
           minIntervalMs: args.fixtures ? 0 : 120,
-          secrets: [effectiveConfig.gsc.accessToken],
+          secrets,
         });
         const watermark = !args.dryRun && dbAvailable ? (await getLastSyncWatermark('gsc')).watermarkDate : null;
         const window = computeGscWindow({ watermarkDate: watermark, from: args.from, to: args.to });
         const rows = await fetchGscSearchAnalytics(client, {
-          ...effectiveConfig.gsc,
+          siteUrl: effectiveConfig.gsc.siteUrl,
+          accessToken,
           ...window,
         });
         const inspectionUrls = [...new Set(rows.filter((r) => r.query === null).map((r) => `https://opora-dolg.ru${r.canonicalPath}`))];
-        const snapshots = await fetchGscUrlInspection(client, inspectionUrls, effectiveConfig.gsc);
+        const snapshots = await fetchGscUrlInspection(client, inspectionUrls, {
+          siteUrl: effectiveConfig.gsc.siteUrl,
+          accessToken,
+        });
 
         let upserted = 0;
         if (!args.dryRun && dbAvailable) {

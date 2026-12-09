@@ -11,3 +11,5 @@ coverage/
 .app-db.*
 *.tsbuildinfo
 .DS_Store
+tmp/
+reports/

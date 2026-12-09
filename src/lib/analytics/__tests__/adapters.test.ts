@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { normalizeCanonicalPath } from '../canonical-url';
-import { computeGscWindow, fetchGscSearchAnalytics, fetchGscUrlInspection } from '../gsc';
+import { computeGscWindow, fetchGscSearchAnalytics, fetchGscUrlInspection, resolveGscAccessToken } from '../gsc';
 import { AnalyticsAuthError, AnalyticsHttpClient, AnalyticsSchemaError } from '../http-client';
 import { fetchMetrikaDaily } from '../metrika-reporting';
 import { checkYandexRetentionGap, fetchYandexIndexSamples, fetchYandexQueryAnalytics, SITE_WIDE_CANONICAL_PATH } from '../yandex-webmaster';
@@ -160,6 +160,55 @@ describe('SEO-04 adapters and seo:sync CLI', () => {
       checkedAt: '2026-12-09T00:00:00Z',
     });
     expect(inspections[0]?.verdict).toBe('PASS');
+  });
+
+  it('resolves GSC access token via refresh_token and masks secrets on 400/401 errors', async () => {
+    const clientSecret = 'gsc-client-secret-999';
+    const refreshToken = '1//0gsc-refresh-token-888';
+    const okResult = await resolveGscAccessToken(
+      {
+        mode: 'refresh_token',
+        siteUrl: 'sc-domain:opora-dolg.ru',
+        clientId: 'cid-1',
+        clientSecret,
+        refreshToken,
+      },
+      {
+        fetchFn: async () =>
+          new Response(JSON.stringify({ access_token: 'fresh-access-tok', expires_in: 3600 }), { status: 200 }),
+      },
+    );
+    expect(okResult.accessToken).toBe('fresh-access-tok');
+    expect(okResult.secrets).toContain(clientSecret);
+    expect(okResult.secrets).toContain(refreshToken);
+
+    let err400: unknown;
+    try {
+      await resolveGscAccessToken(
+        {
+          mode: 'refresh_token',
+          siteUrl: 'sc-domain:opora-dolg.ru',
+          clientId: 'cid-1',
+          clientSecret,
+          refreshToken,
+        },
+        {
+          fetchFn: async () => new Response('invalid_grant', { status: 400 }),
+        },
+      );
+    } catch (err) {
+      err400 = err;
+    }
+    expect(err400).toBeInstanceOf(AnalyticsAuthError);
+    expect((err400 as Error).message).not.toContain(clientSecret);
+    expect((err400 as Error).message).not.toContain(refreshToken);
+
+    const direct = await resolveGscAccessToken({
+      mode: 'access_token',
+      siteUrl: 'sc-domain:opora-dolg.ru',
+      accessToken: 'direct-tok',
+    });
+    expect(direct.accessToken).toBe('direct-tok');
   });
 
   it('detects Yandex Webmaster 14-day retention gap warning and parses URL/QUERY passes', async () => {

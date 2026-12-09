@@ -1,7 +1,131 @@
+import { createSign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import type { GscAuthConfig } from '@/lib/env';
 import { normalizeCanonicalPath } from './canonical-url';
-import type { AnalyticsHttpClient } from './http-client';
+import { AnalyticsAuthError, AnalyticsHttpClient, AnalyticsHttpError, redactSecrets, type FetchFn } from './http-client';
 import { mergeSearchDailyRows, type IndexSnapshotRow, type SearchDailyRow } from './types';
+
+const oauthTokenResponseSchema = z.object({
+  access_token: z.string().min(1),
+});
+
+const serviceAccountSchema = z.object({
+  client_email: z.string().email(),
+  private_key: z.string().min(1),
+  token_uri: z.string().url().optional(),
+});
+
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+export async function resolveGscAccessToken(
+  config: GscAuthConfig,
+  options: { fetchFn?: FetchFn; timeoutMs?: number } = {},
+): Promise<{ accessToken: string; secrets: string[] }> {
+  if (config.mode === 'access_token') {
+    return { accessToken: config.accessToken, secrets: [config.accessToken] };
+  }
+
+  if (config.mode === 'refresh_token') {
+    const secrets = [config.clientSecret, config.refreshToken];
+    const client = new AnalyticsHttpClient({
+      source: 'gsc-oauth',
+      fetchFn: options.fetchFn,
+      timeoutMs: options.timeoutMs,
+      maxRetries: 2,
+      secrets,
+    });
+
+    const body = new URLSearchParams({
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      refresh_token: config.refreshToken,
+      grant_type: 'refresh_token',
+    });
+
+    try {
+      const tokenResponse = await client.requestJson(
+        'https://oauth2.googleapis.com/token',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString(),
+        },
+        oauthTokenResponseSchema,
+      );
+      return {
+        accessToken: tokenResponse.access_token,
+        secrets: [...secrets, tokenResponse.access_token],
+      };
+    } catch (error) {
+      if (error instanceof AnalyticsHttpError && (error.status === 400 || error.status === 401 || error.status === 403)) {
+        throw new AnalyticsAuthError(
+          'gsc-oauth',
+          error.status,
+          redactSecrets(`gsc-oauth: token exchange failed with HTTP ${error.status}`, secrets),
+        );
+      }
+      throw error;
+    }
+  }
+
+  // Mode B: Service Account RS256 JWT
+  const rawSaJson = config.serviceAccountJson ?? (config.keyPath ? readFileSync(config.keyPath, 'utf8') : '');
+  const sa = serviceAccountSchema.parse(JSON.parse(rawSaJson));
+  const secrets = [sa.private_key];
+  const nowSec = Math.floor(Date.now() / 1000);
+  const tokenUri = sa.token_uri ?? 'https://oauth2.googleapis.com/token';
+
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: 'https://www.googleapis.com/auth/webmasters.readonly',
+      aud: tokenUri,
+      iat: nowSec,
+      exp: nowSec + 3600,
+    }),
+  );
+  const unsigned = `${header}.${payload}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  const signature = base64UrlEncode(signer.sign(sa.private_key));
+  const assertion = `${unsigned}.${signature}`;
+
+  const client = new AnalyticsHttpClient({
+    source: 'gsc-sa-oauth',
+    fetchFn: options.fetchFn,
+    timeoutMs: options.timeoutMs,
+    maxRetries: 2,
+    secrets,
+  });
+
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion,
+  });
+
+  const tokenResponse = await client.requestJson(
+    tokenUri,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    },
+    oauthTokenResponseSchema,
+  );
+
+  return {
+    accessToken: tokenResponse.access_token,
+    secrets: [...secrets, tokenResponse.access_token],
+  };
+}
 
 const GSC_ROW_LIMIT = 25_000;
 const GSC_DAILY_ROW_CAP = 50_000;

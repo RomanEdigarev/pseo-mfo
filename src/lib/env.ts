@@ -186,28 +186,72 @@ export function getReleaseInfo(): { releaseSha: string; buildTime: string } {
   return { releaseSha, buildTime };
 }
 
+export type GscAuthConfig =
+  | {
+      mode: 'refresh_token';
+      siteUrl: string;
+      clientId: string;
+      clientSecret: string;
+      refreshToken: string;
+    }
+  | {
+      mode: 'service_account';
+      siteUrl: string;
+      serviceAccountJson?: string;
+      keyPath?: string;
+    }
+  | {
+      mode: 'access_token';
+      siteUrl: string;
+      accessToken: string;
+    };
+
 export type SeoAnalyticsConfig = {
-  gsc: { siteUrl: string; accessToken: string } | null;
+  gsc: GscAuthConfig | null;
   yandexWebmaster: { token: string; userId: string; hostId: string } | null;
   metrika: { token: string; counterId: number; offerClickGoalId: number } | null;
 };
 
 export function getSeoAnalyticsConfig(): SeoAnalyticsConfig {
   const gscSiteUrl = process.env.GSC_SITE_URL?.trim();
+  const gscClientId = process.env.GSC_CLIENT_ID?.trim();
+  const gscClientSecret = process.env.GSC_CLIENT_SECRET?.trim();
+  const gscRefreshToken = process.env.GSC_REFRESH_TOKEN?.trim();
+  const gscServiceAccountKeyPath = process.env.GSC_SERVICE_ACCOUNT_KEY_PATH?.trim();
+  const gscServiceAccountJsonEnv = process.env.GSC_SERVICE_ACCOUNT_JSON?.trim();
   const gscAccessToken = process.env.GSC_ACCESS_TOKEN?.trim();
 
-  const wmToken = process.env.YANDEX_WEBMASTER_TOKEN?.trim();
+  let gsc: GscAuthConfig | null = null;
+  if (gscSiteUrl) {
+    if (gscClientId && gscClientSecret && gscRefreshToken) {
+      gsc = {
+        mode: 'refresh_token',
+        siteUrl: gscSiteUrl,
+        clientId: gscClientId,
+        clientSecret: gscClientSecret,
+        refreshToken: gscRefreshToken,
+      };
+    } else if (gscServiceAccountJsonEnv) {
+      gsc = { mode: 'service_account', siteUrl: gscSiteUrl, serviceAccountJson: gscServiceAccountJsonEnv };
+    } else if (gscServiceAccountKeyPath) {
+      gsc = { mode: 'service_account', siteUrl: gscSiteUrl, keyPath: gscServiceAccountKeyPath };
+    } else if (gscAccessToken) {
+      gsc = { mode: 'access_token', siteUrl: gscSiteUrl, accessToken: gscAccessToken };
+    }
+  }
+
+  const wmToken = process.env.YANDEX_WEBMASTER_TOKEN?.trim() || process.env.YW_TOKEN?.trim();
   const wmUserId = process.env.YANDEX_WEBMASTER_USER_ID?.trim();
   const wmHostId = process.env.YANDEX_WEBMASTER_HOST_ID?.trim();
 
-  const metrikaToken = process.env.YANDEX_METRIKA_TOKEN?.trim();
+  const metrikaToken = process.env.YANDEX_METRIKA_TOKEN?.trim() || process.env.YW_TOKEN?.trim();
   const rawCounterId = process.env.YANDEX_METRIKA_COUNTER_ID?.trim() || process.env.NEXT_PUBLIC_METRIKA_ID?.trim();
   const parsedCounterId = metrikaCounterId.safeParse(rawCounterId);
   const rawGoalId = process.env.YANDEX_METRIKA_OFFER_CLICK_GOAL_ID?.trim();
   const parsedGoalId = metrikaCounterId.safeParse(rawGoalId);
 
   return {
-    gsc: gscSiteUrl && gscAccessToken ? { siteUrl: gscSiteUrl, accessToken: gscAccessToken } : null,
+    gsc,
     yandexWebmaster: wmToken && wmUserId && wmHostId ? { token: wmToken, userId: wmUserId, hostId: wmHostId } : null,
     metrika:
       metrikaToken && parsedCounterId.success && parsedGoalId.success

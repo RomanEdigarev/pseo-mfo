@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normalizeCanonicalPath } from './canonical-url';
-import type { AnalyticsHttpClient } from './http-client';
+import { AnalyticsHttpError, type AnalyticsHttpClient } from './http-client';
 import { mergeSearchDailyRows, type IndexSnapshotRow, type SearchDailyRow } from './types';
 
 const WEBMASTER_QUERY_LIMIT = 500;
@@ -20,7 +20,7 @@ const queryAnalyticsItemSchema = z.object({
   }),
   statistics: z.array(
     z.object({
-      field: z.enum(['IMPRESSIONS', 'CLICKS', 'CTR', 'POSITION']),
+      field: z.string().min(1),
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       value: z.number().nonnegative().optional(),
       points: z.array(indicatorStatSchema).optional(),
@@ -191,7 +191,16 @@ export async function fetchYandexIndexSamples(
     let offset = 0;
     while (true) {
       const url = `${baseUrl}/search-urls/${kind}/samples?offset=${offset}&limit=${WEBMASTER_SAMPLES_LIMIT}`;
-      const response = await client.requestJson(url, { method: 'GET', headers }, samplesResponseSchema);
+      let response: z.input<typeof samplesResponseSchema>;
+      try {
+        response = await client.requestJson(url, { method: 'GET', headers }, samplesResponseSchema);
+      } catch (error) {
+        // Fresh sites in Yandex Webmaster return 404 HOST_NOT_LOADED until samples are populated.
+        if (error instanceof AnalyticsHttpError && error.status === 404) {
+          break;
+        }
+        throw error;
+      }
 
       const samples = response.samples ?? [];
       for (const sample of samples) {
