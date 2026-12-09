@@ -27,7 +27,7 @@
 | **Статус** | **Код**    | **Фаза и окно**                    | **Содержание задачи**                                                                                                                                                                                                                   | **Часы (Агент / Человек)** | **Целевой эффект**                                                                                   |
 | `[x]`      | **SEO-01** | **P0** (09–13.12)                  | Хотфикс `calcSegment="comparison"` + `metrikaCounterId`, `targetAmountRub=150000` на `refinance`, `docs/` в `.dockerignore`, доведение IndexNow `202 → 200`, **EmptyOffersFallback** на 63 пустых витринах                              | 3–5 ч / 1–1,5 ч            | Закрывает HTTP 400 в сравнителе, снимает риск МПК на 35% сайта, подтверждает ключ IndexNow           |
 | `[x]`      | **SEO-02** | **P0** (11–15.12)                  | Удаление хеш-рейтинга `88–98%` (`offer-list-scores.ts`), компонент `Provenance`, замена `Product/AggregateOffer` на `CollectionPage/ItemList`, усиление `/about` и `/metodologiya`                                                      | 4–6 ч / 1 ч                | Устраняет главный YMYL-дефект и риск санкций за misleading structured data                           |
-| `[ ]`      | **SEO-03** | **P0** (13–15.12)                  | GitHub Actions CI (`npm ci && npm run verify` без прод-секретов), `scripts/release/preflight.ts --json`, `/api/health` с `releaseSha`, `docs/RELEASE.md` с rollback                                                                     | 2–4 ч / 0,5–1 ч            | Единая точка правды между `main` и VPS, 0 регрессий деплоя                                           |
+| `[x]`      | **SEO-03** | **P0** (13–15.12)                  | GitHub Actions CI (`npm ci && npm run verify` без прод-секретов), `scripts/release/preflight.ts --json`, `/api/health` с `releaseSha`, `docs/RELEASE.md` с rollback                                                                     | 2–4 ч / 0,5–1 ч            | Единая точка правды между `main` и VPS, 0 регрессий деплоя                                           |
 | `[ ]`      | **SEO-04** | **P1** (16–27.12)                  | Read-only SEO & Revenue Data Plane: GSC (`page` + `query` + кэш URL Inspection) + Вебмастер v4 (ежедневный снапшот из-за 14-дневного лимита!) + **Метрика Reporting API** (без Logs API) + локальная атрибуция `click_logs`/`postbacks` | 8–12 ч / 2–3 ч *(OAuth)*   | Базовая аналитика и `approved/paid revenue per organic session` без потери декабрьского окна Яндекса |
 | `[ ]`      | **SEO-05** | **P1** (24–31.12)                  | Единый URL Inventory по 180 URL (8 статусов, сбой API = строго `UNKNOWN`), аудит crawl-surface (`canonical`, `robots.txt`, `sitemap`, честный `lastmod` по `contentHash`) и событийная очередь IndexNow                                 | 6–9 ч / 1–1,5 ч            | Прозрачная диагностика индексации 180 URL и нулевые технические исключения                           |
 | `[ ]`      | **SEO-06** | **P2** (04–16.01)                  | Граф `query × URL` и детектор каннибализации, функциональный similarity-аудит поверх `pseo-uniqueness.ts` (без embeddings), реструктуризация `/zaimy` (70+ ссылок → 8 групп), `OpportunityScore`                                        | 7–11 ч / 1,5–2 ч           | Останавливает внутреннюю конкуренцию `/zaimy/`* и приоритизирует точки роста                         |
@@ -210,7 +210,7 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 
 ```
 
-### `[ ]` SEO-03 (P0): GitHub Actions CI, `preflight.ts`, `/api/health` и `docs/RELEASE.md`
+### `[x]` SEO-03 (P0): GitHub Actions CI, `preflight.ts`, `/api/health` и `docs/RELEASE.md`
 
 - **Окно:** 13–15.12.2026 | **Зависимости:** нет | **Оценка:** 2–4 ч агент / 0,5–1 ч человек.
 - **Промпт для Builder-сессии:**
@@ -622,3 +622,10 @@ ANALYZE -> PLAN (список файлов, миграций и рисков) ->
 - Создан `src/components/provenance-badge.tsx` и подключён на `/zaimy/[slug]`, `/scenarii/[slug]`, `/kalkulyator/[slug]` и четырёх страницах калькуляторов.
 - Проведён аудит Schema.org: удалена розничная связка `Product` + `AggregateOffer` со страниц займов; добавлены `Organization` + `WebSite` в `src/app/layout.tsx`, `BreadcrumbList`, `CollectionPage` + `ItemList` (`LoanOrCredit`) на `/zaimy/[slug]`, `Article` с датами из БД на `/scenarii/[slug]` и `FAQPage` только при наличии видимого FAQ.
 - Усилены разделы E-E-A-T на `/about` и `/metodologiya` без вымышленных экспертов. Прошли `npm run verify` (36 тест-файлов, 418 тестов) и независимый read-only diff-review (`APPROVE` для `d079217...0790920`). На VPS не деплоилось.
+
+### 2026-12-09 — SEO-03: GitHub Actions CI, `preflight.ts`, `/api/health` и `docs/RELEASE.md` (`272e803`)
+
+- Настроен CI в `.github/workflows/ci.yml` (`push`/`pull_request` в `main`, `workflow_dispatch`, Node 22, кэш npm, `npm ci`, `npm run verify` без прод-секретов, `npm run release:preflight -- --json`).
+- Создан `scripts/release/preflight.ts` (npm-скрипт `release:preflight`) с Zod-валидацией, сверкой `drizzle/*.sql` и `drizzle/meta/_journal.json`, проверкой безопасности `Dockerfile`/`.dockerignore` и опциональным `--deployed-url` (по умолчанию без сети).
+- Добавлена наблюдаемость deployed SHA: `ARG APP_RELEASE_SHA` / `APP_BUILD_TIME` в `Dockerfile`, read-only `GET /api/health` (`Cache-Control: no-store`, без утечки секретов и PII), `location = /api/health` с `proxy_cache off` в `nginx/site.conf` и документация `docs/RELEASE.md`.
+- Прошли `npm run verify` (38 тест-файлов, 425 тестов), `npm run release:preflight -- --json` и независимый diff-review (`APPROVE` для `de78010...272e803`). Направлен на публикацию в `origin/main` и релиз на VPS.

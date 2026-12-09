@@ -136,6 +136,11 @@
   - Добавлен `src/components/provenance-badge.tsx`, удалён `Product` + `AggregateOffer` со страниц займов, добавлены `Organization` + `WebSite`, `BreadcrumbList`, `CollectionPage` + `ItemList` (`LoanOrCredit`) и `Article` с датами из БД.
   - Усилены `/about` и `/metodologiya` (Google «Who, How, Why» без вымышленных экспертов). DoD: `npm run verify` (418 тестов) и независимый diff-review (`APPROVE`, `0790920`). На VPS не деплоилось.
 
+- [x] **SEO-03: GitHub Actions CI, `scripts/release/preflight.ts`, `/api/health` и `docs/RELEASE.md`**
+  - Настроен CI в `.github/workflows/ci.yml` (Node 22, `npm run verify` без прод-секретов, `release:preflight`).
+  - Создан `scripts/release/preflight.ts`, добавлен `GET /api/health` с `APP_RELEASE_SHA`/`APP_BUILD_TIME` (`Cache-Control: no-store`), `proxy_cache off` в `nginx/site.conf` и `docs/RELEASE.md`.
+  - DoD: `npm run verify` (425 тестов), `npm run release:preflight -- --json` и независимый diff-review (`APPROVE`, `272e803`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -473,3 +478,10 @@
 - Создан `src/components/provenance-badge.tsx` и добавлен на `/zaimy/[slug]`, `/scenarii/[slug]`, `/kalkulyator/[slug]` и калькуляторы.
 - В `schema-page.tsx`, `commercial-extras.tsx` и `layout.tsx` удалена связка `Product` + `AggregateOffer`, добавлены `Organization` + `WebSite`, `BreadcrumbList`, `CollectionPage` + `ItemList` (`LoanOrCredit`), `Article` с датами из БД и `FAQPage` только при видимом FAQ.
 - Обновлены `/about` и `/metodologiya`. Прошли `npm run verify` (36 тест-файлов, 418 тестов, firewall, typecheck, lint, build) и независимый diff-review (`APPROVE`, `d079217...0790920`). На VPS не деплоилось.
+
+### 2026-12-09 — SEO-03. GitHub Actions CI, `preflight.ts`, `/api/health` и `docs/RELEASE.md` (`272e803`)
+
+- Добавлен `.github/workflows/ci.yml` (`push`/`pull_request` в `main`, `workflow_dispatch`, Node 22, без секретов и SSH).
+- Реализован `scripts/release/preflight.ts` (`release:preflight` в `package.json`) с Zod-схемой, проверкой миграций Drizzle, `Dockerfile`/`.dockerignore` и опциональным `--deployed-url`.
+- В `Dockerfile` добавлены `APP_RELEASE_SHA` и `APP_BUILD_TIME`, создан `src/app/api/health/route.ts` (`Cache-Control: no-store`), в `nginx/site.conf` отключено кэширование `/api/health`, добавлена документация `docs/RELEASE.md`.
+- Прошли `npm run verify` (38 тест-файлов, 425 тестов), `npm run release:preflight -- --json` и независимый diff-review (`APPROVE`, `de78010...272e803`). Направлен на публикацию в `origin/main` и релиз на VPS.
