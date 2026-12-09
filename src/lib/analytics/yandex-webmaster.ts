@@ -6,6 +6,7 @@ import { mergeSearchDailyRows, type IndexSnapshotRow, type SearchDailyRow } from
 const WEBMASTER_QUERY_LIMIT = 500;
 const WEBMASTER_SAMPLES_LIMIT = 100;
 const RETENTION_WINDOW_WARNING_DAYS = 12;
+export const SITE_WIDE_CANONICAL_PATH = '__SITE_WIDE__';
 
 const indicatorStatSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -151,7 +152,7 @@ export async function fetchYandexQueryAnalytics(
         for (const metrics of daily) {
           rows.push({
             engine: 'yandex',
-            canonicalPath: textIndicator === 'URL' ? normalizeCanonicalPath(item.text_indicator.value) : '/',
+            canonicalPath: textIndicator === 'URL' ? normalizeCanonicalPath(item.text_indicator.value) : SITE_WIDE_CANONICAL_PATH,
             query: textIndicator === 'QUERY' ? item.text_indicator.value : null,
             device: 'ALL',
             ...metrics,

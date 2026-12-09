@@ -130,4 +130,129 @@ describe('affiliate-attribution (SEO-04)', () => {
       expect.objectContaining({ leadId: 'L-mismatch', reason: 'NETWORK_MISMATCH' }),
     ]);
   });
+
+  it('groups DB clicks without sessionId via 30m window heuristic (3 clicks in 90s = 1 session; +45m = 2nd session)', () => {
+    const report = buildAffiliateAttribution({
+      clicks: [
+        {
+          clickId: 'db-1',
+          offerId: 10,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          sessionId: undefined,
+          campaign: null,
+          status: 'approved',
+          payoutRub: 1800,
+          createdAt: '2026-12-08T10:00:00Z',
+        },
+        {
+          clickId: 'db-2',
+          offerId: 11,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          sessionId: undefined,
+          campaign: null,
+          status: 'clicked',
+          payoutRub: 0,
+          createdAt: '2026-12-08T10:00:45Z',
+        },
+        {
+          clickId: 'db-3',
+          offerId: 12,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          sessionId: undefined,
+          campaign: null,
+          status: 'clicked',
+          payoutRub: 0,
+          createdAt: '2026-12-08T10:01:30Z',
+        },
+        {
+          clickId: 'db-4',
+          offerId: 10,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          sessionId: undefined,
+          campaign: null,
+          status: 'clicked',
+          payoutRub: 0,
+          createdAt: '2026-12-08T10:47:00Z',
+        },
+      ],
+      postbacks: [],
+    });
+
+    expect(report.sessionGroupingMode).toBe('time_window_heuristic_30m');
+    expect(report.totals.outboundClicks).toBe(4);
+    expect(report.totals.uniqueOutboundSessions).toBe(2);
+  });
+
+  it('excludes paid campaign clicks from organic metrics and does not collapse paid visitors by campaign name', () => {
+    const report = buildAffiliateAttribution({
+      clicks: [
+        {
+          clickId: 'org-1',
+          offerId: 10,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          campaign: null,
+          status: 'approved',
+          payoutRub: 1000,
+          createdAt: '2026-12-08T10:00:00Z',
+        },
+        {
+          clickId: 'paid-1',
+          offerId: 10,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          campaign: 'opora-mfo-pilot',
+          status: 'approved',
+          payoutRub: 2000,
+          createdAt: '2026-12-08T11:00:00Z',
+        },
+        {
+          clickId: 'paid-2',
+          offerId: 11,
+          network: 'leadgid',
+          pageSlug: 'zaimy-na-30-dney',
+          campaign: 'opora-mfo-pilot',
+          status: 'clicked',
+          payoutRub: 0,
+          createdAt: '2026-12-08T13:30:00Z',
+        },
+      ],
+      postbacks: [
+        {
+          leadId: 'L-org',
+          goalId: 'G1',
+          network: 'leadgid',
+          clickId: 'org-1',
+          status: 'approved',
+          payoutRub: 1000,
+        },
+        {
+          leadId: 'L-paid',
+          goalId: 'G1',
+          network: 'leadgid',
+          clickId: 'paid-1',
+          status: 'approved',
+          payoutRub: 2000,
+        },
+      ],
+      metrikaSessions: [{ date: '2026-12-08', canonicalPath: '/zaimy/na-30-dney', visits: 10 }],
+      trafficScope: 'organic_only',
+    });
+
+    expect(report.trafficScope).toBe('organic_only');
+    expect(report.totals.outboundClicks).toBe(1);
+    expect(report.totals.uniqueOutboundSessions).toBe(1);
+    expect(report.totals.outboundRate).toBe(0.1);
+    expect(report.totals.approvedRevenueRub).toBe(1000);
+    expect(report.totals.approvedRevenuePerSession).toBe(100);
+
+    expect(report.paidCampaignSummary.outboundClicks).toBe(2);
+    expect(report.paidCampaignSummary.uniqueOutboundSessions).toBe(2);
+    expect(report.paidCampaignSummary.approvedRevenueRub).toBe(2000);
+    expect(report.paidCampaignSummary.byCampaign[0]?.key).toBe('opora-mfo-pilot');
+  });
 });

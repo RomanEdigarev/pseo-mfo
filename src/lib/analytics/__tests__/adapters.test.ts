@@ -7,7 +7,7 @@ import { normalizeCanonicalPath } from '../canonical-url';
 import { computeGscWindow, fetchGscSearchAnalytics, fetchGscUrlInspection } from '../gsc';
 import { AnalyticsAuthError, AnalyticsHttpClient, AnalyticsSchemaError } from '../http-client';
 import { fetchMetrikaDaily } from '../metrika-reporting';
-import { checkYandexRetentionGap, fetchYandexIndexSamples, fetchYandexQueryAnalytics } from '../yandex-webmaster';
+import { checkYandexRetentionGap, fetchYandexIndexSamples, fetchYandexQueryAnalytics, SITE_WIDE_CANONICAL_PATH } from '../yandex-webmaster';
 import { parseSyncArgs, runSeoSync } from '../../../../scripts/seo/sync';
 
 describe('canonical-url normalization', () => {
@@ -201,7 +201,8 @@ describe('SEO-04 adapters and seo:sync CLI', () => {
     });
     expect(warning).toContain('RETENTION_GAP_WARNING');
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.canonicalPath).toBe('/zaimy/na-30-dney');
+    expect(rows.find((r) => r.query === null)?.canonicalPath).toBe('/zaimy/na-30-dney');
+    expect(rows.find((r) => r.query !== null)?.canonicalPath).toBe(SITE_WIDE_CANONICAL_PATH);
 
     const samples = await fetchYandexIndexSamples(client, { token: 'tok', userId: '1', hostId: 'h1' });
     expect(samples.snapshots).toHaveLength(2);

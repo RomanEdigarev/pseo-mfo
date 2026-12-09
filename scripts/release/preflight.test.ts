@@ -32,12 +32,28 @@ describe('release preflight helpers', () => {
 
   it('detects out-of-sync drizzle migrations and sets readyForRelease to false', () => {
     const journal = JSON.stringify({
-      entries: [{ tag: '0000_initial_schema' }, { tag: '0001_mfo_scoring_terms' }],
+      entries: [
+        { idx: 0, tag: '0000_initial_schema' },
+        { idx: 1, tag: '0001_mfo_scoring_terms' },
+      ],
     });
 
-    const inSync = checkMigrationsSync(['0000_initial_schema.sql', '0001_mfo_scoring_terms.sql'], journal);
+    const inSync = checkMigrationsSync(
+      ['0000_initial_schema.sql', '0001_mfo_scoring_terms.sql'],
+      journal,
+      ['0000_snapshot.json', '0001_snapshot.json'],
+    );
     expect(inSync.journalInSync).toBe(true);
     expect(inSync.untrackedSql).toEqual([]);
+    expect(inSync.missingSnapshots).toEqual([]);
+
+    const missingSnapshot = checkMigrationsSync(
+      ['0000_initial_schema.sql', '0001_mfo_scoring_terms.sql'],
+      journal,
+      ['0000_snapshot.json'],
+    );
+    expect(missingSnapshot.journalInSync).toBe(false);
+    expect(missingSnapshot.missingSnapshots).toEqual(['0001_snapshot.json']);
 
     const outOfSync = checkMigrationsSync(
       ['0000_initial_schema.sql', '0001_mfo_scoring_terms.sql', '0002_untracked.sql'],
@@ -78,7 +94,13 @@ describe('release preflight helpers', () => {
       isDirty: false,
       dirtyFiles: [],
       divergenceFromMain: { ahead: 0, behind: 0, baseSha: 'b'.repeat(40), status: 'in_sync' },
-      migrations: { sqlFiles: ['0000_initial_schema.sql'], journalEntries: ['0000_initial_schema'], journalInSync: true, untrackedSql: [] },
+      migrations: {
+        sqlFiles: ['0000_initial_schema.sql'],
+        journalEntries: ['0000_initial_schema'],
+        journalInSync: true,
+        untrackedSql: [],
+        missingSnapshots: [],
+      },
       expectedDockerTag: 'opora-web:bbbbbbb',
       dockerfileSafetyCheck: safe,
       deployedSha: null,

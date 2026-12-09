@@ -460,6 +460,7 @@ export async function runSeoSync(
         clicks,
         postbacks,
         metrikaSessions: organicSessions,
+        trafficScope: 'organic_only',
       });
 
       if (!args.dryRun && dbAvailable) {

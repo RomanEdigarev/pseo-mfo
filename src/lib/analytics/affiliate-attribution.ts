@@ -1,5 +1,7 @@
 import { canonicalPathToCluster, pageSlugToCanonicalPath, type CanonicalCluster } from './canonical-url';
 
+const SESSION_WINDOW_MS = 30 * 60 * 1000;
+
 export type AttributionClickInput = {
   clickId: string;
   offerId: number;
@@ -33,6 +35,8 @@ export type MetrikaSessionInput = {
 };
 
 export type AttributionConfidence = 'none' | 'low' | 'medium' | 'high';
+export type TrafficScope = 'organic_only' | 'all';
+export type SessionGroupingMode = 'explicit_session_id' | 'time_window_heuristic_30m';
 
 export type AttributionBucket = {
   key: string;
@@ -60,12 +64,27 @@ export type UnmatchedPostback = AttributionPostbackInput & {
   reason: 'CLICK_NOT_FOUND' | 'NETWORK_MISMATCH';
 };
 
+export type PaidCampaignSummary = {
+  outboundClicks: number;
+  uniqueOutboundSessions: number;
+  approvedCount: number;
+  pendingCount: number;
+  rejectedCount: number;
+  approvedRevenueRub: number;
+  paidRevenueRub: number;
+  pendingRevenueRub: number;
+  byCampaign: AttributionBucket[];
+};
+
 export type AffiliateAttributionReport = {
+  trafficScope: TrafficScope;
+  sessionGroupingMode: SessionGroupingMode;
   totals: AttributionBucket;
   byUrl: AttributionBucket[];
   byCluster: Record<CanonicalCluster, AttributionBucket>;
   byOffer: AttributionBucket[];
   byNetwork: AttributionBucket[];
+  paidCampaignSummary: PaidCampaignSummary;
   unmatchedReconciliationQueue: UnmatchedPostback[];
 };
 
@@ -153,19 +172,74 @@ function finalizeBucket(bucket: MutableBucket): AttributionBucket {
   };
 }
 
+type EnrichedClick = AttributionClickInput & {
+  canonicalPath: string;
+  date: string;
+  createdAtMs: number;
+  sessionKey: string;
+  isPaidTraffic: boolean;
+};
+
+function assignSessionKeys(clicks: readonly AttributionClickInput[]): {
+  enriched: EnrichedClick[];
+  sessionGroupingMode: SessionGroupingMode;
+} {
+  const sorted = [...clicks]
+    .map((click) => {
+      const canonicalPath = click.canonicalPath ?? pageSlugToCanonicalPath(click.pageSlug);
+      const createdAt = toDate(click.createdAt);
+      return {
+        ...click,
+        canonicalPath,
+        date: createdAt.toISOString().slice(0, 10),
+        createdAtMs: createdAt.getTime(),
+        isPaidTraffic: Boolean(click.campaign?.trim()),
+      };
+    })
+    .sort((a, b) => a.createdAtMs - b.createdAtMs);
+
+  let usedTimeWindow = false;
+  const lastWindowByPath = new Map<string, { lastMs: number; windowIdx: number }>();
+
+  const enriched: EnrichedClick[] = sorted.map((click) => {
+    const explicitSession = click.sessionId?.trim();
+    if (explicitSession) {
+      return {
+        ...click,
+        sessionKey: `${click.date}|${click.canonicalPath}|sid:${explicitSession}`,
+      };
+    }
+
+    usedTimeWindow = true;
+    const scopeKey = `${click.isPaidTraffic ? `paid:${click.campaign?.trim()}` : 'organic'}|${click.canonicalPath}`;
+    const prev = lastWindowByPath.get(scopeKey);
+    const windowIdx = prev && click.createdAtMs - prev.lastMs <= SESSION_WINDOW_MS ? prev.windowIdx : (prev?.windowIdx ?? 0) + 1;
+    lastWindowByPath.set(scopeKey, { lastMs: click.createdAtMs, windowIdx });
+
+    return {
+      ...click,
+      sessionKey: `${scopeKey}|win:${windowIdx}`,
+    };
+  });
+
+  return {
+    enriched,
+    sessionGroupingMode: usedTimeWindow ? 'time_window_heuristic_30m' : 'explicit_session_id',
+  };
+}
+
 export function buildAffiliateAttribution(options: {
   clicks: readonly AttributionClickInput[];
   postbacks: readonly AttributionPostbackInput[];
   metrikaSessions?: readonly MetrikaSessionInput[];
+  trafficScope?: TrafficScope;
 }): AffiliateAttributionReport {
-  const clicksById = new Map<string, AttributionClickInput & { canonicalPath: string; date: string; sessionKey: string }>();
-  for (const click of options.clicks) {
-    const canonicalPath = click.canonicalPath ?? pageSlugToCanonicalPath(click.pageSlug);
-    const createdAt = toDate(click.createdAt);
-    const date = createdAt.toISOString().slice(0, 10);
-    const sessionToken = click.sessionId?.trim() || click.campaign?.trim() || click.clickId;
-    const sessionKey = `${date}|${canonicalPath}|${sessionToken}`;
-    clicksById.set(click.clickId, { ...click, canonicalPath, date, sessionKey });
+  const trafficScope = options.trafficScope ?? 'organic_only';
+  const { enriched, sessionGroupingMode } = assignSessionKeys(options.clicks);
+
+  const clicksById = new Map<string, EnrichedClick>();
+  for (const click of enriched) {
+    clicksById.set(click.clickId, click);
   }
 
   // Deduplicate postbacks by (network, leadId, goalId), keeping latest status.
@@ -206,6 +280,9 @@ export function buildAffiliateAttribution(options: {
     other: createMutableBucket('other'),
   };
 
+  const paidTotals = createMutableBucket('paid_total');
+  const byCampaignMap = new Map<string, MutableBucket>();
+
   const getOrCreate = (map: Map<string, MutableBucket>, key: string) => {
     let bucket = map.get(key);
     if (!bucket) {
@@ -223,7 +300,40 @@ export function buildAffiliateAttribution(options: {
     byClusterMap[cluster].metrikaVisits += session.visits;
   }
 
-  for (const click of clicksById.values()) {
+  for (const click of enriched) {
+    const pbs = conversionsByClick.get(click.clickId) ?? [];
+    const clickCreatedAt = toDate(click.createdAt);
+
+    if (click.isPaidTraffic) {
+      const campaignKey = click.campaign?.trim() || 'unknown';
+      const campaignBucket = getOrCreate(byCampaignMap, campaignKey);
+      for (const bucket of [paidTotals, campaignBucket]) {
+        bucket.outboundClicks += 1;
+        bucket.sessions.add(click.sessionKey);
+      }
+      for (const pb of pbs) {
+        const receivedAt = pb.receivedAt ? toDate(pb.receivedAt) : click.updatedAt ? toDate(click.updatedAt) : null;
+        const holdDays = receivedAt && receivedAt.getTime() >= clickCreatedAt.getTime()
+          ? (receivedAt.getTime() - clickCreatedAt.getTime()) / 86_400_000
+          : null;
+        for (const bucket of [paidTotals, campaignBucket]) {
+          if (pb.status === 'pending') {
+            bucket.pendingCount += 1;
+            bucket.pendingRevenueRub += pb.payoutRub;
+          } else if (pb.status === 'approved' || pb.status === 'paid') {
+            bucket.approvedCount += 1;
+            bucket.approvedRevenueRub += pb.payoutRub;
+            if (pb.status === 'paid' || pb.isPaid) bucket.paidRevenueRub += pb.payoutRub;
+            if (holdDays !== null) bucket.holdDays.push(holdDays);
+          } else if (pb.status === 'rejected') {
+            bucket.rejectedCount += 1;
+            if (holdDays !== null) bucket.holdDays.push(holdDays);
+          }
+        }
+      }
+      if (trafficScope === 'organic_only') continue;
+    }
+
     const cluster = canonicalPathToCluster(click.canonicalPath);
     const offerKey = click.offerSlug ? `${click.offerId}:${click.offerSlug}` : String(click.offerId);
     const buckets = [
@@ -238,9 +348,6 @@ export function buildAffiliateAttribution(options: {
       bucket.outboundClicks += 1;
       bucket.sessions.add(click.sessionKey);
     }
-
-    const pbs = conversionsByClick.get(click.clickId) ?? [];
-    const clickCreatedAt = toDate(click.createdAt);
 
     for (const pb of pbs) {
       const receivedAt = pb.receivedAt ? toDate(pb.receivedAt) : click.updatedAt ? toDate(click.updatedAt) : null;
@@ -267,7 +374,11 @@ export function buildAffiliateAttribution(options: {
     }
   }
 
+  const finalizedPaidTotals = finalizeBucket(paidTotals);
+
   return {
+    trafficScope,
+    sessionGroupingMode,
     totals: finalizeBucket(totals),
     byUrl: [...byUrlMap.values()].map(finalizeBucket).sort((a, b) => b.outboundClicks - a.outboundClicks),
     byCluster: {
@@ -280,6 +391,17 @@ export function buildAffiliateAttribution(options: {
     },
     byOffer: [...byOfferMap.values()].map(finalizeBucket).sort((a, b) => b.approvedRevenueRub - a.approvedRevenueRub),
     byNetwork: [...byNetworkMap.values()].map(finalizeBucket).sort((a, b) => b.outboundClicks - a.outboundClicks),
+    paidCampaignSummary: {
+      outboundClicks: finalizedPaidTotals.outboundClicks,
+      uniqueOutboundSessions: finalizedPaidTotals.uniqueOutboundSessions,
+      approvedCount: finalizedPaidTotals.approvedCount,
+      pendingCount: finalizedPaidTotals.pendingCount,
+      rejectedCount: finalizedPaidTotals.rejectedCount,
+      approvedRevenueRub: finalizedPaidTotals.approvedRevenueRub,
+      paidRevenueRub: finalizedPaidTotals.paidRevenueRub,
+      pendingRevenueRub: finalizedPaidTotals.pendingRevenueRub,
+      byCampaign: [...byCampaignMap.values()].map(finalizeBucket).sort((a, b) => b.outboundClicks - a.outboundClicks),
+    },
     unmatchedReconciliationQueue,
   };
 }

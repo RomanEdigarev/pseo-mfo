@@ -25,6 +25,7 @@ export const preflightReportSchema = z.object({
     journalEntries: z.array(z.string()),
     journalInSync: z.boolean(),
     untrackedSql: z.array(z.string()),
+    missingSnapshots: z.array(z.string()),
   }),
   expectedDockerTag: z.string().regex(/^opora-web:[0-9a-f]{7}$/i),
   dockerfileSafetyCheck: z.object({
@@ -42,7 +43,12 @@ export const preflightReportSchema = z.object({
 export type PreflightReport = z.infer<typeof preflightReportSchema>;
 
 const journalSchema = z.object({
-  entries: z.array(z.object({ tag: z.string().min(1) })),
+  entries: z.array(
+    z.object({
+      idx: z.number().int().nonnegative(),
+      tag: z.string().min(1),
+    }),
+  ),
 });
 
 const healthResponseSchema = z.object({
@@ -78,7 +84,11 @@ export function classifyDivergence(ahead: number, behind: number, detached: bool
   return 'diverged';
 }
 
-export function checkMigrationsSync(sqlFiles: readonly string[], journalRaw: string): PreflightReport['migrations'] {
+export function checkMigrationsSync(
+  sqlFiles: readonly string[],
+  journalRaw: string,
+  snapshotFiles?: readonly string[],
+): PreflightReport['migrations'] {
   const parsed = journalSchema.parse(JSON.parse(journalRaw));
   const journalEntries = parsed.entries.map((entry) => entry.tag);
   const journalSet = new Set(journalEntries);
@@ -88,11 +98,19 @@ export function checkMigrationsSync(sqlFiles: readonly string[], journalRaw: str
   const untrackedSql = sortedSql.filter((file) => !journalSet.has(file.replace(/\.sql$/i, '')));
   const missingSql = journalEntries.filter((tag) => !sqlStems.has(tag));
 
+  const snapshotSet = snapshotFiles ? new Set(snapshotFiles) : null;
+  const missingSnapshots = snapshotSet
+    ? parsed.entries
+        .map((entry) => `${String(entry.idx).padStart(4, '0')}_snapshot.json`)
+        .filter((expected) => !snapshotSet.has(expected))
+    : [];
+
   return {
     sqlFiles: sortedSql,
     journalEntries,
-    journalInSync: untrackedSql.length === 0 && missingSql.length === 0,
+    journalInSync: untrackedSql.length === 0 && missingSql.length === 0 && missingSnapshots.length === 0,
     untrackedSql,
+    missingSnapshots,
   };
 }
 
@@ -126,7 +144,8 @@ export function evaluatePreflight(input: Omit<PreflightReport, 'readyForRelease'
     blockers.push(`Working tree is dirty (${input.dirtyFiles.length} file(s))`);
   }
   if (!input.migrations.journalInSync) {
-    blockers.push(`Migrations journal out of sync: ${input.migrations.untrackedSql.join(', ') || 'missing SQL file'}`);
+    const details = [...input.migrations.untrackedSql, ...input.migrations.missingSnapshots];
+    blockers.push(`Migrations journal out of sync: ${details.join(', ') || 'missing SQL file'}`);
   }
   if (!input.dockerfileSafetyCheck.passed) {
     blockers.push(...input.dockerfileSafetyCheck.details);
@@ -243,9 +262,13 @@ export async function buildPreflightReport(options: {
   const sqlFiles = existsSync(drizzleDir)
     ? readdirSync(drizzleDir).filter((file) => file.endsWith('.sql'))
     : [];
-  const journalPath = path.join(drizzleDir, 'meta', '_journal.json');
+  const metaDir = path.join(drizzleDir, 'meta');
+  const journalPath = path.join(metaDir, '_journal.json');
   const journalRaw = existsSync(journalPath) ? readFileSync(journalPath, 'utf8') : '{"entries":[]}';
-  const migrations = checkMigrationsSync(sqlFiles, journalRaw);
+  const snapshotFiles = existsSync(metaDir)
+    ? readdirSync(metaDir).filter((file) => /^\d{4}_snapshot\.json$/.test(file))
+    : [];
+  const migrations = checkMigrationsSync(sqlFiles, journalRaw, snapshotFiles);
 
   const dockerfileContent = existsSync(path.join(cwd, 'Dockerfile'))
     ? readFileSync(path.join(cwd, 'Dockerfile'), 'utf8')

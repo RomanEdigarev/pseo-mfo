@@ -12,6 +12,7 @@ import {
   jsonb,
   uuid,
   index,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { OfferMetadata } from '../lib/offer-metadata';
@@ -225,7 +226,7 @@ export const seoSearchDaily = pgTable(
     position: real('position').default(0).notNull(),
   },
   (table) => [
-    uniqueIndex('seo_search_daily_natural_idx').on(table.date, table.engine, table.canonicalPath, table.query, table.device),
+    unique('seo_search_daily_natural_idx').on(table.date, table.engine, table.canonicalPath, table.query, table.device).nullsNotDistinct(),
     index('seo_search_daily_path_date_idx').on(table.canonicalPath, table.date),
   ]
 );
