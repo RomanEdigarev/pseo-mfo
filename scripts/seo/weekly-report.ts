@@ -4,13 +4,15 @@ import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
 import { gte } from 'drizzle-orm';
 import { seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
-import { type AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
+import { buildAffiliateAttribution, type AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
+import type { SearchDailyRow } from '@/lib/analytics/types';
 import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
-import { buildAffiliateAttribution } from '@/lib/analytics/affiliate-attribution';
 import { hasDatabaseUrl } from '@/lib/env';
+import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import type { ScoredOpportunity } from '@/lib/seo/opportunity-score';
 import type { IndexHealthStatus, InventoryWave } from '@/lib/seo/url-inventory';
 import type { GateDecision } from '@/lib/seo/wave-gate';
+import { DEFAULT_WAVE_GATE_CONFIG } from '@/lib/seo/wave-gate-config';
 
 export type ConfidenceLevel = 'none' | 'low' | 'medium' | 'high';
 
@@ -140,6 +142,20 @@ export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): st
     ? 'UNKNOWN'
     : report.emptyShowcases.staleVerifiedOffers.length;
 
+  const waveLines = (['existing_55', 'T5-18'] as const).map((wave) => {
+    const entry = report.indexation.byWave[wave];
+    const statuses = Object.entries(entry.byStatus)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(', ');
+    return `- **Wave ${wave}:** total=${entry.total}${statuses ? ` (${statuses})` : ''}`;
+  });
+
+  const clusterRevenueLines = report.affiliateRevenue.attribution
+    ? Object.entries(report.affiliateRevenue.attribution.byCluster).map(([cluster, bucket]) =>
+        `- **${cluster}:** epc=${bucket.epcRub} RUB, paid=${bucket.paidRevenueRub}, approved=${bucket.approvedRevenueRub}, pending=${bucket.pendingRevenueRub}, n=${bucket.sampleSize} (${bucket.confidence})`,
+      )
+    : [];
+
   const lines: string[] = [
     `# Weekly Executive SEO Report (${report.reportDate})`,
     '',
@@ -155,6 +171,7 @@ export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): st
     '## 2. Indexation (by status & wave)',
     `- **Total URLs:** ${report.indexation.totalUrls} (freshness: \`${report.indexation.sourceFreshness}\`)`,
     ...Object.entries(report.indexation.byStatus).map(([k, v]) => `- ${k}: ${v}`),
+    ...waveLines,
     '',
     '## 3. Empty Showcases & Offer Health',
     `- **Empty Showcase Pages:** ${report.emptyShowcases.emptyCount}`,
@@ -172,6 +189,7 @@ export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): st
     `- **Approved Revenue (RUB):** ${report.revenueSummary.approvedRevenueRub}`,
     `- **Pending Revenue (RUB, excluded from paid):** ${report.revenueSummary.pendingRevenueRub}`,
     `- **Sample Size / Confidence:** ${report.revenueSummary.sampleSize} / ${report.revenueSummary.confidence}`,
+    ...clusterRevenueLines,
     '',
     '## 7. Top-10 Opportunities',
     ...report.topOpportunities.slice(0, 10).map((o, i) => `${i + 1}. [${o.action}] ${o.canonicalPath} — score=${o.score} (${o.evidenceConfidence})`),
@@ -361,6 +379,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     yandexClicks: unknownMetric('all_published'),
     metrikaOrganicVisits: unknownMetric('all_published'),
   };
+  let cannibalizationAlerts: WeeklyReportInput['cannibalizationAlerts'] = [];
   let affiliateAttribution: AffiliateAttributionReport | null = null;
   let affiliateFreshness: string | 'UNKNOWN' = 'UNKNOWN';
 
@@ -375,44 +394,101 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
       const d14Str = d14.toISOString().slice(0, 10);
       const d7Str = d7.toISOString().slice(0, 10);
 
-      const searchRows = await db.select().from(seoSearchDaily).where(gte(seoSearchDaily.date, d14Str));
+      const dbSearchRows = await db.select().from(seoSearchDaily).where(gte(seoSearchDaily.date, d14Str));
+      const searchRows: SearchDailyRow[] = dbSearchRows.map((r) => ({
+        date: r.date,
+        engine: r.engine === 'google' ? 'google' : 'yandex',
+        canonicalPath: r.canonicalPath,
+        query: r.query,
+        device: r.device,
+        impressions: r.impressions,
+        clicks: r.clicks,
+        ctr: r.ctr,
+        position: r.position,
+      }));
+
+      const cannibal = analyzeQueryUrlGraph({ searchRows });
+      cannibalizationAlerts = cannibal.cannibalization.map((c) => ({
+        engine: c.engine,
+        normalizedQuery: c.normalizedQuery,
+        primaryUrl: c.primaryUrl.canonicalPath,
+        secondaryUrls: c.secondaryUrls.map((s) => s.canonicalPath),
+        totalImpressions: c.totalImpressions,
+      }));
+
       let gCurrI = 0; let gPrevI = 0; let gCurrC = 0; let gPrevC = 0;
       let yCurrI = 0; let yPrevI = 0; let yCurrC = 0; let yPrevC = 0;
-      let gRows = 0; let yRows = 0;
+      let gCurrRows = 0; let gPrevRows = 0; let yCurrRows = 0; let yPrevRows = 0;
+      let gMaxDate = ''; let yMaxDate = '';
 
       for (const r of searchRows) {
         if (r.query !== null) continue;
         const isCurr = r.date >= d7Str;
         if (r.engine === 'google') {
-          gRows += 1;
-          if (isCurr) { gCurrI += r.impressions; gCurrC += r.clicks; }
-          else { gPrevI += r.impressions; gPrevC += r.clicks; }
+          if (r.date > gMaxDate) gMaxDate = r.date;
+          if (isCurr) { gCurrRows += 1; gCurrI += r.impressions; gCurrC += r.clicks; }
+          else { gPrevRows += 1; gPrevI += r.impressions; gPrevC += r.clicks; }
         } else if (r.engine === 'yandex') {
-          yRows += 1;
-          if (isCurr) { yCurrI += r.impressions; yCurrC += r.clicks; }
-          else { yPrevI += r.impressions; yPrevC += r.clicks; }
+          if (r.date > yMaxDate) yMaxDate = r.date;
+          if (isCurr) { yCurrRows += 1; yCurrI += r.impressions; yCurrC += r.clicks; }
+          else { yPrevRows += 1; yPrevI += r.impressions; yPrevC += r.clicks; }
         }
       }
 
-      if (gRows > 0) {
-        acquisition.gscImpressions = { current: gCurrI, prevComparablePeriod: gPrevI, cohort: 'all_published', sampleSize: gRows, confidence: 'high', sourceFreshness: args.date };
-        acquisition.gscClicks = { current: gCurrC, prevComparablePeriod: gPrevC, cohort: 'all_published', sampleSize: gRows, confidence: 'high', sourceFreshness: args.date };
+      if (gCurrRows > 0 || gPrevRows > 0) {
+        acquisition.gscImpressions = {
+          current: gCurrRows > 0 ? gCurrI : 'UNKNOWN',
+          prevComparablePeriod: gPrevRows > 0 ? gPrevI : 'UNKNOWN',
+          cohort: 'all_published',
+          sampleSize: gCurrRows + gPrevRows,
+          confidence: gCurrRows > 0 && gPrevRows > 0 ? 'high' : 'low',
+          sourceFreshness: gMaxDate || 'UNKNOWN',
+        };
+        acquisition.gscClicks = {
+          current: gCurrRows > 0 ? gCurrC : 'UNKNOWN',
+          prevComparablePeriod: gPrevRows > 0 ? gPrevC : 'UNKNOWN',
+          cohort: 'all_published',
+          sampleSize: gCurrRows + gPrevRows,
+          confidence: gCurrRows > 0 && gPrevRows > 0 ? 'high' : 'low',
+          sourceFreshness: gMaxDate || 'UNKNOWN',
+        };
       }
-      if (yRows > 0) {
-        acquisition.yandexImpressions = { current: yCurrI, prevComparablePeriod: yPrevI, cohort: 'all_published', sampleSize: yRows, confidence: 'high', sourceFreshness: args.date };
-        acquisition.yandexClicks = { current: yCurrC, prevComparablePeriod: yPrevC, cohort: 'all_published', sampleSize: yRows, confidence: 'high', sourceFreshness: args.date };
+      if (yCurrRows > 0 || yPrevRows > 0) {
+        acquisition.yandexImpressions = {
+          current: yCurrRows > 0 ? yCurrI : 'UNKNOWN',
+          prevComparablePeriod: yPrevRows > 0 ? yPrevI : 'UNKNOWN',
+          cohort: 'all_published',
+          sampleSize: yCurrRows + yPrevRows,
+          confidence: yCurrRows > 0 && yPrevRows > 0 ? 'high' : 'low',
+          sourceFreshness: yMaxDate || 'UNKNOWN',
+        };
+        acquisition.yandexClicks = {
+          current: yCurrRows > 0 ? yCurrC : 'UNKNOWN',
+          prevComparablePeriod: yPrevRows > 0 ? yPrevC : 'UNKNOWN',
+          cohort: 'all_published',
+          sampleSize: yCurrRows + yPrevRows,
+          confidence: yCurrRows > 0 && yPrevRows > 0 ? 'high' : 'low',
+          sourceFreshness: yMaxDate || 'UNKNOWN',
+        };
       }
 
       const metrikaRows = await db.select().from(seoMetrikaDaily).where(gte(seoMetrikaDaily.date, d14Str));
-      let mCurr = 0; let mPrev = 0; let mRows = 0;
+      let mCurr = 0; let mPrev = 0; let mCurrRows = 0; let mPrevRows = 0; let mMaxDate = '';
       for (const m of metrikaRows) {
         if (m.trafficSource !== 'organic') continue;
-        mRows += 1;
-        if (m.date >= d7Str) mCurr += m.visits;
-        else mPrev += m.visits;
+        if (m.date > mMaxDate) mMaxDate = m.date;
+        if (m.date >= d7Str) { mCurrRows += 1; mCurr += m.visits; }
+        else { mPrevRows += 1; mPrev += m.visits; }
       }
-      if (mRows > 0) {
-        acquisition.metrikaOrganicVisits = { current: mCurr, prevComparablePeriod: mPrev, cohort: 'organic', sampleSize: mRows, confidence: 'high', sourceFreshness: args.date };
+      if (mCurrRows > 0 || mPrevRows > 0) {
+        acquisition.metrikaOrganicVisits = {
+          current: mCurrRows > 0 ? mCurr : 'UNKNOWN',
+          prevComparablePeriod: mPrevRows > 0 ? mPrev : 'UNKNOWN',
+          cohort: 'organic',
+          sampleSize: mCurrRows + mPrevRows,
+          confidence: mCurrRows > 0 && mPrevRows > 0 ? 'high' : 'low',
+          sourceFreshness: mMaxDate || 'UNKNOWN',
+        };
       }
 
       const affiliateData = await loadAffiliateDataFromDb(d14Str, args.date);
@@ -425,13 +501,51 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     }
   }
 
+  const decisionFlags: WeeklyReportInput['decisionFlags'] = [];
+  if (acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN') {
+    decisionFlags.push({
+      flag: 'HOLD',
+      scope: 'Wave_1',
+      reason: 'Awaiting live GSC/Yandex/Metrika sync baseline data',
+      metricRef: 'acquisition.gscImpressions',
+    });
+  }
+
+  if (typeof indexation.totalUrls === 'number' && indexation.totalUrls > 0) {
+    const lowQ = indexation.byStatus.LOW_QUALITY_SIGNAL ?? 0;
+    const techB = indexation.byStatus.TECHNICAL_BLOCK ?? 0;
+    const lowQRate = lowQ / indexation.totalUrls;
+    const techRate = techB / indexation.totalUrls;
+
+    if (lowQRate >= DEFAULT_WAVE_GATE_CONFIG.stopLowQualityRate) {
+      decisionFlags.push({ flag: 'STOP', scope: 'IndexQuality', reason: `LOW_QUALITY_SIGNAL rate ${(lowQRate * 100).toFixed(1)}% >= 15%`, metricRef: 'indexation.byStatus.LOW_QUALITY_SIGNAL' });
+    } else if (lowQRate >= DEFAULT_WAVE_GATE_CONFIG.maxLowQualityRate) {
+      decisionFlags.push({ flag: 'HOLD', scope: 'IndexQuality', reason: `LOW_QUALITY_SIGNAL rate ${(lowQRate * 100).toFixed(1)}% >= 5%`, metricRef: 'indexation.byStatus.LOW_QUALITY_SIGNAL' });
+    }
+
+    if (techRate >= DEFAULT_WAVE_GATE_CONFIG.stopTechnicalFailureRate) {
+      decisionFlags.push({ flag: 'STOP', scope: 'CrawlSurface', reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% >= 15%`, metricRef: 'indexation.byStatus.TECHNICAL_BLOCK' });
+    } else if (techRate >= DEFAULT_WAVE_GATE_CONFIG.maxTechnicalFailureRate) {
+      decisionFlags.push({ flag: 'HOLD', scope: 'CrawlSurface', reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% >= 5%`, metricRef: 'indexation.byStatus.TECHNICAL_BLOCK' });
+    }
+  }
+
+  if (decisionFlags.length === 0) {
+    decisionFlags.push({
+      flag: 'GO',
+      scope: 'Wave_1',
+      reason: 'Telemetry and indexation thresholds within operational bounds',
+      metricRef: 'indexation.byStatus',
+    });
+  }
+
   const report = buildWeeklyExecutiveReport({
     reportDate: args.date,
     acquisition,
     indexation,
     emptyShowcases,
     contentQuality,
-    cannibalizationAlerts: [],
+    cannibalizationAlerts,
     affiliateRevenue: {
       attribution: affiliateAttribution,
       sourceFreshness: affiliateFreshness,
@@ -439,16 +553,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     topOpportunities,
     aliceAiLastEntry,
     spendLedger,
-    decisionFlags: [
-      {
-        flag: acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN' ? 'HOLD' : 'GO',
-        scope: 'Wave_1',
-        reason: acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN'
-          ? 'Awaiting live GSC/Yandex/Metrika sync baseline data'
-          : 'Search telemetry present; evaluate Wave Gate before release',
-        metricRef: 'acquisition.gscImpressions',
-      },
-    ],
+    decisionFlags,
   });
 
   const outDir = path.resolve(rootDir, args.outDir);

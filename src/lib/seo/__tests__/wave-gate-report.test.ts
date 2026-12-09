@@ -161,7 +161,7 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     );
 
     expect(res1.manifest.accepted).toHaveLength(1);
-    expect(res1.rollbackArtifact.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
+    expect(res1.rollbackArtifact?.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
     expect(existsSync(manifestPath)).toBe(true);
     expect(existsSync(rollbackPath)).toBe(true);
 
@@ -175,7 +175,7 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
         applyDbPublish: async (slugs) => slugs.map((slug) => ({ slug, wasPublished: true })),
       },
     );
-    expect(res2.rollbackArtifact.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
+    expect(res2.rollbackArtifact?.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
   });
 
   it('outputs UNKNOWN for missing API sources and excludes pending from paidRevenue in Weekly Report', () => {

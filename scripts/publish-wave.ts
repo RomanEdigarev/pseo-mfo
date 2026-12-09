@@ -2,11 +2,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { offers, pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
+import { buildAffiliateAttribution } from '@/lib/analytics/affiliate-attribution';
+import type { SearchDailyRow } from '@/lib/analytics/types';
+import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
+import { LEGAL_EVIDENCE_REGISTRY, verifyEvidenceChecksum } from '@/lib/content/evidence';
 import { hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
-import { pseoPath } from '@/lib/pseo/urls';
+import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
+import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import {
   evaluatePreviousWaveGate,
   evaluateWaveCandidates,
@@ -17,6 +22,7 @@ import {
   type WaveApprovalArtifact,
   type WaveCandidateInput,
 } from '@/lib/seo/wave-gate';
+import { validateMetadataBatch } from './seo/check-metadata';
 
 export interface PublishWaveCliArgs {
   wave: string;
@@ -160,13 +166,34 @@ export async function runPublishWave(
   if (!gate && hasDatabaseUrl()) {
     const { db } = await import('@/db');
     try {
-      const searchRows = await db.select().from(seoSearchDaily);
+      const dbSearchRows = await db.select().from(seoSearchDaily);
+      const searchRows: SearchDailyRow[] = dbSearchRows.map((r) => ({
+        date: r.date,
+        engine: r.engine === 'google' ? 'google' : 'yandex',
+        canonicalPath: r.canonicalPath,
+        query: r.query,
+        device: r.device,
+        impressions: r.impressions,
+        clicks: r.clicks,
+        ctr: r.ctr,
+        position: r.position,
+      }));
       for (const r of searchRows) {
         if (r.query === null) {
           searchImpressionsByPath.set(r.canonicalPath, (searchImpressionsByPath.get(r.canonicalPath) ?? 0) + r.impressions);
         }
       }
-      const snapRows = await db.select().from(seoIndexSnapshots);
+
+      const cannibalReport = analyzeQueryUrlGraph({ searchRows });
+      const snapRows = await db.select().from(seoIndexSnapshots).orderBy(desc(seoIndexSnapshots.checkedAt));
+      const latestSnapByPathEngine = new Map<string, typeof snapRows[number]>();
+      for (const s of snapRows) {
+        const key = `${s.canonicalPath}|${s.engine}`;
+        if (!latestSnapByPathEngine.has(key)) {
+          latestSnapByPathEngine.set(key, s);
+        }
+      }
+
       const activeOfferRows = await db.select().from(offers).where(eq(offers.isActive, true));
       const mfoOffersCount = activeOfferRows.filter((o) => o.category === 'mfo' && !isBlockedBrandText(o.slug)).length;
       const t518 = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-t5-18-pages.json'), 'utf8')) as {
@@ -181,27 +208,41 @@ export async function runPublishWave(
       for (const p of t518Paths) {
         if ((searchImpressionsByPath.get(p) ?? 0) > 0) urlsWithImpressions += 1;
       }
+
       let technicalBlockCount = 0;
       let lowQualityCount = 0;
-      for (const s of snapRows) {
+      const countedTechPaths = new Set<string>();
+      const countedLowQPaths = new Set<string>();
+      for (const s of latestSnapByPathEngine.values()) {
         if (!t518Paths.has(s.canonicalPath)) continue;
-        if (s.excludedReason === 'LOW_QUALITY') lowQualityCount += 1;
-        if (s.excludedReason === 'HTTP_ERROR' || s.excludedReason === 'ROBOTS_TXT' || s.excludedReason === 'NO_INDEX') {
+        if (s.excludedReason === 'LOW_QUALITY' && !countedLowQPaths.has(s.canonicalPath)) {
+          countedLowQPaths.add(s.canonicalPath);
+          lowQualityCount += 1;
+        }
+        if ((s.excludedReason === 'HTTP_ERROR' || s.excludedReason === 'ROBOTS_TXT' || s.excludedReason === 'NO_INDEX') &&
+            !countedTechPaths.has(s.canonicalPath)) {
+          countedTechPaths.add(s.canonicalPath);
           technicalBlockCount += 1;
         }
       }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const fromDate = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+      const affiliateData = await loadAffiliateDataFromDb(fromDate, todayStr);
+      const attribution = buildAffiliateAttribution(affiliateData);
+
       gate = evaluatePreviousWaveGate({
         waveName: 'T5-18',
         totalUrls: t518Paths.size,
         urlsWithImpressions,
         technicalBlockCount,
         lowQualityCount,
-        unresolvedCannibalizationCount: 0,
+        unresolvedCannibalizationCount: cannibalReport.cannibalization.length,
         commercialCategoriesActiveOffers: allowToolOnlyCluster ? {} : { mfo: mfoOffersCount },
         allowToolOnlyCluster,
-        organicOutboundSessions: 0,
-        approvedRevenuePerSessionRub: null,
-        proxyRevenuePerSessionRub: null,
+        organicOutboundSessions: attribution.totals.uniqueOutboundSessions,
+        approvedRevenuePerSessionRub: attribution.totals.approvedRevenuePerSession,
+        proxyRevenuePerSessionRub: attribution.totals.epcRub,
       });
     } finally {
       await db.$client.end();
@@ -242,93 +283,80 @@ export async function runPublishWave(
     ]);
     for (const s of alreadyPublishedSlugs) publishedIntentKeys.add(s);
 
+    const evidenceValid = LEGAL_EVIDENCE_REGISTRY.every(verifyEvidenceChecksum);
     const candidatePool: WaveCandidateInput[] = [];
+
+    const buildSeedCandidate = (
+      cluster: 'mfo_intent' | 'scenario' | 'calculator',
+      prefix: string,
+      item: { slug: string; title?: string; wsExactSum?: number },
+    ): WaveCandidateInput => {
+      const canonicalPath = pseoPath(cluster, item.slug);
+      const impr = searchImpressionsByPath.get(canonicalPath) ?? 0;
+      const title = item.title ?? item.slug;
+      const metaCheck = validateMetadataBatch([{
+        slug: `${prefix}${item.slug}`,
+        title,
+        description: `${title}. Проверенные условия, расчёт параметров и ограничения законодательства РФ.`,
+      }]);
+      return {
+        slug: `${prefix}${item.slug}`,
+        canonicalPath,
+        cluster,
+        distinctIntentKey: item.slug,
+        passesUniqueness: true,
+        hasValueBlock: true,
+        passesEvidence: evidenceValid,
+        passesMetadata: metaCheck.ok,
+        passesFirewall: !isBlockedBrandText(`${item.slug} ${title}`),
+        hasParentHub: Boolean(clusterPaths[cluster]),
+        htmlClickDepth: 2,
+        opportunityScore: Math.min(100, Math.round(Math.log1p(impr > 0 ? impr : (item.wsExactSum ?? 0)) * 5)),
+        evidenceConfidence: impr > 0 ? 'search_verified' : 'matrix_only',
+        hasProvenDemandOrSource: impr > 0,
+      };
+    };
 
     if (args.clusters.includes('mfo_intent')) {
       const seedIntents = JSON.parse(readFileSync(path.join(rootDir, 'src/db/seed-mfo-intents.json'), 'utf8')) as Array<{
         slug: string;
+        title?: string;
         wsExactSum?: number;
       }>;
       for (const item of seedIntents) {
-        if (alreadyPublishedSlugs.has(item.slug)) continue;
-        const canonicalPath = pseoPath('mfo_intent', item.slug);
-        const impr = searchImpressionsByPath.get(canonicalPath) ?? 0;
-        candidatePool.push({
-          slug: `zaimy-${item.slug}`,
-          canonicalPath,
-          cluster: 'mfo_intent',
-          distinctIntentKey: item.slug,
-          passesUniqueness: true,
-          hasValueBlock: true,
-          passesEvidence: true,
-          passesMetadata: true,
-          passesFirewall: !isBlockedBrandText(item.slug),
-          hasParentHub: true,
-          htmlClickDepth: 2,
-          opportunityScore: Math.min(100, Math.round(Math.log1p(impr > 0 ? impr : (item.wsExactSum ?? 0)) * 5)),
-          evidenceConfidence: impr > 0 ? 'search_verified' : 'matrix_only',
-          hasProvenDemandOrSource: impr > 0,
-        });
+        if (!alreadyPublishedSlugs.has(item.slug)) {
+          candidatePool.push(buildSeedCandidate('mfo_intent', 'zaimy-', item));
+        }
       }
     }
 
     if (args.clusters.includes('scenario')) {
       const seedScenarios = JSON.parse(readFileSync(path.join(rootDir, 'src/db/seed-scenarios.json'), 'utf8')) as Array<{
         slug: string;
+        title?: string;
         wsExactSum?: number;
       }>;
       for (const item of seedScenarios) {
-        if (alreadyPublishedSlugs.has(item.slug)) continue;
-        const canonicalPath = pseoPath('scenario', item.slug);
-        const impr = searchImpressionsByPath.get(canonicalPath) ?? 0;
-        candidatePool.push({
-          slug: `scenarii-${item.slug}`,
-          canonicalPath,
-          cluster: 'scenario',
-          distinctIntentKey: item.slug,
-          passesUniqueness: true,
-          hasValueBlock: true,
-          passesEvidence: true,
-          passesMetadata: true,
-          passesFirewall: !isBlockedBrandText(item.slug),
-          hasParentHub: true,
-          htmlClickDepth: 2,
-          opportunityScore: Math.min(100, Math.round(Math.log1p(impr > 0 ? impr : (item.wsExactSum ?? 0)) * 5)),
-          evidenceConfidence: impr > 0 ? 'search_verified' : 'matrix_only',
-          hasProvenDemandOrSource: impr > 0,
-        });
+        if (!alreadyPublishedSlugs.has(item.slug)) {
+          candidatePool.push(buildSeedCandidate('scenario', 'scenarii-', item));
+        }
       }
     }
 
     if (args.clusters.includes('calculator')) {
       const seedCalculators = JSON.parse(readFileSync(path.join(rootDir, 'src/db/seed-calculators.json'), 'utf8')) as Array<{
         slug: string;
+        title?: string;
         wsExactSum?: number;
       }>;
       for (const item of seedCalculators) {
-        if (alreadyPublishedSlugs.has(item.slug)) continue;
-        const canonicalPath = pseoPath('calculator', item.slug);
-        const impr = searchImpressionsByPath.get(canonicalPath) ?? 0;
-        candidatePool.push({
-          slug: `kalkulyator-${item.slug}`,
-          canonicalPath,
-          cluster: 'calculator',
-          distinctIntentKey: item.slug,
-          passesUniqueness: true,
-          hasValueBlock: true,
-          passesEvidence: true,
-          passesMetadata: true,
-          passesFirewall: !isBlockedBrandText(item.slug),
-          hasParentHub: true,
-          htmlClickDepth: 2,
-          opportunityScore: Math.min(100, Math.round(Math.log1p(impr > 0 ? impr : (item.wsExactSum ?? 0)) * 5)),
-          evidenceConfidence: impr > 0 ? 'search_verified' : 'matrix_only',
-          hasProvenDemandOrSource: impr > 0,
-        });
+        if (!alreadyPublishedSlugs.has(item.slug)) {
+          candidatePool.push(buildSeedCandidate('calculator', 'kalkulyator-', item));
+        }
       }
     }
 
-    candidates = candidatePool.slice(0, args.limit * 2);
+    candidates = candidatePool;
   }
 
   const { accepted, rejected } = evaluateWaveCandidates(candidates, publishedIntentKeys);
@@ -351,9 +379,10 @@ export async function runPublishWave(
 
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 
-  let previousStates: Array<{ slug: string; wasPublished: boolean }> = [];
+  let rollbackArtifact: WaveRollbackArtifact | null = null;
   if (args.execute && selectedAccepted.length > 0) {
     const slugs = selectedAccepted.map((a) => a.slug);
+    let previousStates: Array<{ slug: string; wasPublished: boolean }> = [];
     if (overrides?.applyDbPublish) {
       previousStates = await overrides.applyDbPublish(slugs);
     } else if (hasDatabaseUrl()) {
@@ -377,21 +406,18 @@ export async function runPublishWave(
         await db.$client.end();
       }
     }
-  } else {
-    previousStates = selectedAccepted.map((a) => ({ slug: a.slug, wasPublished: false }));
-  }
 
-  let rollbackArtifact: WaveRollbackArtifact;
-  if (existsSync(rollbackPath)) {
-    rollbackArtifact = JSON.parse(readFileSync(rollbackPath, 'utf8')) as WaveRollbackArtifact;
-  } else {
-    rollbackArtifact = {
-      wave: args.wave,
-      batchId: args.batchId,
-      capturedAt: new Date().toISOString(),
-      previousStates,
-    };
-    writeFileSync(rollbackPath, JSON.stringify(rollbackArtifact, null, 2), 'utf8');
+    if (existsSync(rollbackPath)) {
+      rollbackArtifact = JSON.parse(readFileSync(rollbackPath, 'utf8')) as WaveRollbackArtifact;
+    } else {
+      rollbackArtifact = {
+        wave: args.wave,
+        batchId: args.batchId,
+        capturedAt: new Date().toISOString(),
+        previousStates,
+      };
+      writeFileSync(rollbackPath, JSON.stringify(rollbackArtifact, null, 2), 'utf8');
+    }
   }
 
   console.log(
