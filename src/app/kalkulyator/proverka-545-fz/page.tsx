@@ -1,7 +1,8 @@
 import { connection } from 'next/server';
 import Link from 'next/link';
-import { SchemaPage } from '@/components/pseo/schema-page';
-import { calculatorPaths, canonicalMetadata } from '@/lib/pseo/urls';
+import { ProvenanceBadge } from '@/components/provenance-badge';
+import { SchemaBreadcrumbs, SchemaPage } from '@/components/pseo/schema-page';
+import { calculatorPaths, canonicalMetadata, clusterPaths } from '@/lib/pseo/urls';
 import { EligibilityCheck } from './eligibility-check';
 
 const meta = {
@@ -20,10 +21,16 @@ export default async function EligibilityPage() {
   return (
     <main id="main" className="page-container py-7 sm:py-10">
       <SchemaPage {...meta} />
+      <SchemaBreadcrumbs items={[
+        { name: 'Главная', path: '/' },
+        { name: 'Инструменты', path: clusterPaths.calculator },
+        { name: 'Проверка условий онлайн-займа по 545-ФЗ', path: calculatorPaths.mfo_eligibility },
+      ]} />
       <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">Проверка условий онлайн-займа по 545-ФЗ</h1>
       <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">Проверьте ограничения по полной стоимости займа, биометрии, самозапрету и базе ЦБ. Ответы обрабатываются в браузере.</p>
       <EligibilityCheck today={today} />
       <p className="mt-5 text-sm text-slate-700"><a className="underline" href="https://www.cbr.ru/press/event/?id=32884">Банк России об ограничении дорогих займов</a> · <Link className="underline" href="/metodologiya">Методология</Link></p>
+      <ProvenanceBadge verifiedAt="2026-12-07" className="mt-4 max-w-3xl" />
     </main>
   );
 }

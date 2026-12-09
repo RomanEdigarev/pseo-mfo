@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { targetsNonResidents } from '@/lib/mfo/intent';
-import { CommercialChips, LoanProductSchema } from './commercial-extras';
+import { CommercialChips, LoanCollectionSchema } from './commercial-extras';
+import { ProvenanceBadge } from '@/components/provenance-badge';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
-import type { CostExample, PublishedPage } from '@/lib/pseo/page-record';
+import type { CostExample, PageCluster, PublishedPage } from '@/lib/pseo/page-record';
+import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
 import { LoanIntentTools, PageTool } from './page-tool';
-import { SchemaPage } from './schema-page';
+import { SchemaArticle, SchemaBreadcrumbs, SchemaPage } from './schema-page';
 
 const rub = new Intl.NumberFormat('ru-RU', {
   style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -126,6 +128,28 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
   const showMfoCost = content.kind === 'mfo_intent' && filterRulesJson.categories.includes('mfo');
   const catalog = loanIntent && showMfoCost
     ? await loadMfoCatalog(targetsNonResidents(filterRulesJson, page.slug)) : undefined;
+  const clusterMap: Record<PublishedPage['contentJson']['kind'], { cluster: PageCluster; label: string }> = {
+    mfo_intent: { cluster: 'mfo_intent', label: 'Займы' },
+    bfl: { cluster: 'bfl_city', label: 'Банкротство' },
+    scenario: { cluster: 'scenario', label: 'Инструкции' },
+    calculator: { cluster: 'calculator', label: 'Инструменты' },
+  };
+  const { cluster, label: clusterLabel } = clusterMap[content.kind];
+  const currentPath = routeSlug ? pseoPath(cluster, routeSlug) : undefined;
+  const breadcrumbs = currentPath
+    ? [
+        { name: 'Главная', path: '/' },
+        { name: clusterLabel, path: clusterPaths[cluster] },
+        { name: h1, path: currentPath },
+      ]
+    : [];
+  const latestOfferVerifiedAt = catalog
+    ?.map((offer) => offer.termsVerifiedAt)
+    .filter((date): date is string => Boolean(date))
+    .sort()
+    .at(-1) ?? null;
+  const provenanceDate = loanIntent ? (latestOfferVerifiedAt ?? page.updatedAt ?? null) : (page.updatedAt ?? null);
+  const showProvenance = loanIntent || guide;
   const quickHeading = { ru: 'Главное за 15 секунд', uz: '15 soniyada asosiy ma’lumot', tg: 'Маълумоти асосӣ дар 15 сония', ky: '15 секундда негизги маалымат' }[locale];
   const sectionNames = {
     ru: ['Главное', 'Рекомендации', 'Частые вопросы'],
@@ -137,7 +161,18 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
   return (
     <main id="main" data-loan-intent={loanIntent || undefined} className={`page-container ${loanIntent ? 'pb-7 pt-3 sm:pb-10 md:pt-10' : 'py-7 sm:py-10'}`}>
       <SchemaPage title={title} description={description} faq={content.faq} locale={locale} />
-      {loanIntent && <LoanProductSchema page={page} catalog={catalog} />}
+      <SchemaBreadcrumbs items={breadcrumbs} />
+      {content.kind === 'scenario' && currentPath && (
+        <SchemaArticle
+          headline={h1}
+          description={description}
+          path={currentPath}
+          locale={locale}
+          datePublished={page.createdAt}
+          dateModified={page.updatedAt}
+        />
+      )}
+      {loanIntent && <LoanCollectionSchema page={page} catalog={catalog} routeSlug={routeSlug} />}
       <header>
         <h1 lang={locale} className={`font-semibold tracking-tight ${loanIntent ? 'text-xl leading-tight md:text-5xl' : 'text-3xl sm:text-5xl'}`}>{h1}</h1>
         {!scoring && !guide && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
@@ -147,6 +182,7 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
       {loanIntent ? <LoanIntentTools page={page} catalog={catalog}
         afterOffers={routeSlug && <CommercialChips current={routeSlug} />} />
         : guide ? tool : <PageTool page={page} />}
+      {showProvenance && <ProvenanceBadge verifiedAt={provenanceDate} className="mt-4 max-w-3xl" />}
       <div className="mt-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(10rem,1fr)] lg:gap-10" lang={locale}>
         {(loanIntent || guide) && (
           <nav aria-label={sectionNames[0]} className="sticky top-0 z-20 self-start rounded-lg border border-slate-200 bg-white px-2 lg:col-start-2 lg:row-start-1 lg:p-3">

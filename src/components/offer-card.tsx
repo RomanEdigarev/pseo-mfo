@@ -3,7 +3,7 @@ import { Check, LoaderCircle } from 'lucide-react';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { complaintsReport, getCbrComplaintIndicator } from '@/lib/mfo/cbr-complaints';
+import { getOfferMatchFacts } from '@/lib/mfo/offer-match-facts';
 import type { PublicOffer } from '@/lib/offer-publication';
 import { partnerGoHref } from '@/lib/partner-tracking';
 
@@ -17,7 +17,6 @@ const categoryLabels = {
 } satisfies Record<PublicOffer['category'], string>;
 
 const rub = new Intl.NumberFormat('ru-RU');
-const complaintNumber = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 5 });
 const complaintColors = { green: 'bg-green-600', amber: 'bg-amber-500', red: 'bg-red-600' };
 
 type OfferCardOffer = PublicOffer & Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'ageMin' | 'ageMax' | 'payoutMethods' | 'firstLoanPromotion'>>;
@@ -54,7 +53,7 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
   return facts;
 }
 
-export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, application, updating, showTermsMatch, listScore, adMarkingInFooter, children }: {
+export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, application, updating, showTermsMatch, adMarkingInFooter, children }: {
   offer: OfferCardOffer;
   pageSlug: string;
   calcSegment: string;
@@ -65,7 +64,6 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   repaymentEstimate?: ReactNode;
   updating?: boolean;
   showTermsMatch?: boolean;
-  listScore?: number;
   adMarkingInFooter?: boolean;
   application?: { label?: string; onActivate: () => void };
   children?: ReactNode;
@@ -88,11 +86,11 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   const rate = offer.rateText.replace(/^ставка\s+/i, '');
   const heading = <h4 className={`min-w-0 text-xl font-bold text-slate-900 ${compactOnMobile ? 'max-md:text-lg max-md:leading-tight' : ''}`}>{offer.title}</h4>;
   const showFooterMarking = adMarkingInFooter && offer.category === 'mfo';
-  const registryDate = offer.cbrRegistryNumber && offer.termsVerifiedAt
-    ? offer.termsVerifiedAt.split('-').reverse().join('.') : null;
+  const matchFacts = getOfferMatchFacts(offer);
   const profile = offer.approvalProfile;
-  const complaints = offer.category === 'mfo' ? getCbrComplaintIndicator(offer.inn) : null;
-  const hasSupplement = Boolean(registryDate || profile);
+  const complaints = matchFacts.cbrComplaintsBadge;
+  const hasCbrInfo = Boolean(offer.cbrRegistryNumber);
+  const hasSupplement = Boolean(hasCbrInfo || profile);
   const adMarking = <>Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}</>;
   const loanPricing = <>
     <p>{`Полная стоимость кредита (займа) ${psk}`.replace(/(\S)\s+(годовых)$/u, '$1\u00A0$2')}</p>
@@ -110,14 +108,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
         <div className={`grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${compactOnMobile ? 'max-md:gap-2' : ''} ${repaymentEstimate ? 'max-md:gap-y-1' : ''}`}>
           <div className="min-w-0 sm:col-start-1 sm:row-start-1">
             <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${compactOnMobile ? 'max-md:gap-x-2 max-md:gap-y-1' : ''}`}>
-              {listScore === undefined ? heading : (
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {heading}
-                  <span data-offer-list-score={listScore} title="Условный балл в подборке" className="shrink-0 whitespace-nowrap rounded bg-teal-50 px-1 text-xs font-semibold leading-4 text-teal-950">
-                    Рейтинг {listScore}%
-                  </span>
-                </div>
-              )}
+              {heading}
               {badges.length > 0 && (
                 <ul className="flex min-w-0 flex-wrap gap-1.5">
                   {badges.slice(0, 2).map((badge) => (
@@ -210,21 +201,20 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
                   {profile ? (
                     <details>
                       <summary className="cursor-pointer font-medium text-teal-900">
-                        Кому одобряют / Почему отказ{registryDate && <span className="ml-1 inline-block bg-teal-50 px-1 font-normal text-teal-950">Реестр ЦБ · Проверено {registryDate}</span>}
+                        Кому одобряют / Почему отказ{hasCbrInfo && <span className="ml-1 inline-block bg-teal-50 px-1 font-normal text-teal-950">{matchFacts.cbrVerifiedLabel}</span>}
                       </summary>
                       <p className="mt-1">Кому подходит: {profile.bestFor.join('; ')}.</p>
                       <p className="mt-1">Причины отказа: {profile.rejectReasons.join('; ')}.</p>
-                      {registryDate && <p className="mt-1">Реестр ЦБ № {offer.cbrRegistryNumber} · Проверено {registryDate}</p>}
+                      {hasCbrInfo && <p className="mt-1">Реестр ЦБ № {offer.cbrRegistryNumber} · {matchFacts.cbrVerifiedLabel}</p>}
                     </details>
-                  ) : <p title={`Запись № ${offer.cbrRegistryNumber}`}>Реестр ЦБ · Проверено {registryDate}</p>}
+                  ) : <p title={`Запись № ${offer.cbrRegistryNumber}`}>{matchFacts.cbrVerifiedLabel}</p>}
                 </div>
               )}
             </>
           )}
-          {complaints && <a href={complaintsReport.url} className="flex min-h-6 items-center gap-1.5 px-2 py-1 text-[11px] leading-tight text-slate-700 underline decoration-slate-400 underline-offset-2">
+          {complaints && <a href={complaints.url} className="flex min-h-6 items-center gap-1.5 px-2 py-1 text-[11px] leading-tight text-slate-700 underline decoration-slate-400 underline-offset-2">
             <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${complaintColors[complaints.tone]}`} />
-            {complaints.value === null ? `Вне таблиц жалоб ЦБ за ${complaintsReport.year} год` :
-              `${complaintNumber.format(complaints.value)} жалоб на 100 тыс. договоров · ЦБ, ${complaintsReport.year}`}
+            {complaints.label}
           </a>}
         </footer>
       )}

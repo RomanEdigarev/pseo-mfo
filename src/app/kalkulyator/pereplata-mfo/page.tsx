@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
-import { SchemaPage } from '@/components/pseo/schema-page';
+import { ProvenanceBadge } from '@/components/provenance-badge';
+import { SchemaBreadcrumbs, SchemaPage } from '@/components/pseo/schema-page';
 import { getMetrikaCounterId } from '@/lib/env';
-import { calculatorPaths, canonicalMetadata } from '@/lib/pseo/urls';
+import { calculatorPaths, canonicalMetadata, clusterPaths } from '@/lib/pseo/urls';
 import { MfoCalculator } from './mfo-calculator';
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 
@@ -24,6 +25,11 @@ export default async function MfoCalculatorPage() {
   return (
     <main id="main" className="page-container py-7 sm:py-10">
       <SchemaPage {...metadata} />
+      <SchemaBreadcrumbs items={[
+        { name: 'Главная', path: '/' },
+        { name: 'Инструменты', path: clusterPaths.calculator },
+        { name: 'Калькулятор переплаты по микрозайму', path: calculatorPaths.mfo_cap },
+      ]} />
       <Link href="/#tools" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-teal-800 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" /> Все инструменты
       </Link>
@@ -40,6 +46,7 @@ export default async function MfoCalculatorPage() {
         <MfoCalculator metrikaCounterId={getMetrikaCounterId()} />
       </div>
       <OverdueSimulator contractDate={new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)} />
+      <ProvenanceBadge verifiedAt="2026-12-07" className="mt-6 max-w-3xl" />
     </main>
   );
 }

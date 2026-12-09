@@ -1,9 +1,99 @@
+import { getSiteOrigin } from '@/lib/env';
+
 type FaqItem = { question: string; answer: string };
+export type BreadcrumbItem = { name: string; path: string };
 
 export function JsonLd({ data }: { data: object }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
 }
 
+export function SchemaSiteRoot() {
+  const origin = getSiteOrigin();
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Organization',
+            '@id': `${origin}/#organization`,
+            name: 'Опора',
+            url: origin,
+          },
+          {
+            '@type': 'WebSite',
+            '@id': `${origin}/#website`,
+            name: 'Опора',
+            url: origin,
+            inLanguage: 'ru',
+            publisher: { '@id': `${origin}/#organization` },
+          },
+        ],
+      }}
+    />
+  );
+}
+
+export function SchemaBreadcrumbs({ items }: { items: readonly BreadcrumbItem[] }) {
+  if (items.length === 0) return null;
+  const origin = getSiteOrigin();
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: items.map((item, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: item.name,
+          item: item.path.startsWith('http') ? item.path : `${origin}${item.path}`,
+        })),
+      }}
+    />
+  );
+}
+
+export function SchemaArticle({
+  headline,
+  description,
+  path,
+  locale = 'ru',
+  datePublished,
+  dateModified,
+}: {
+  headline: string;
+  description: string;
+  path: string;
+  locale?: string;
+  datePublished?: string;
+  dateModified?: string;
+}) {
+  const origin = getSiteOrigin();
+  const url = path.startsWith('http') ? path : `${origin}${path}`;
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline,
+        description,
+        inLanguage: locale,
+        mainEntityOfPage: url,
+        ...(datePublished && { datePublished }),
+        ...(dateModified && { dateModified }),
+        publisher: {
+          '@type': 'Organization',
+          '@id': `${origin}/#organization`,
+          name: 'Опора',
+          url: origin,
+        },
+      }}
+    />
+  );
+}
+
+// Google отключил FAQ rich results в 2026 году, но схема FAQPage безопасна
+// для структурирования контента и поддерживается Яндексом.
 export function SchemaPage({ title, description, faq, locale = 'ru' }: {
   title: string;
   description: string;

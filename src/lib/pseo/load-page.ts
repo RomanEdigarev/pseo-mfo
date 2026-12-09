@@ -29,6 +29,8 @@ async function selectPublishedRows(cluster: PageCluster, slug?: string) {
     h1: pages.h1,
     contentJson: pages.contentJson,
     filterRulesJson: pages.filterRulesJson,
+    createdAt: pages.createdAt,
+    updatedAt: pages.updatedAt,
     city: {
       cityName: geoEntities.cityName,
       regionName: geoEntities.regionName,

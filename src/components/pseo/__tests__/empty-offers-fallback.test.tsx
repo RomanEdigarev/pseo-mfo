@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LoanCardComparison } from '@/components/tools/loan-card-comparison';
 import { IntentOffers } from '@/components/pseo/intent-offers';
-import { LoanProductSchema, priceRange } from '@/components/pseo/commercial-extras';
+import { LoanCollectionSchema, visibleIntentOffers } from '@/components/pseo/commercial-extras';
 import { EmptyOffersFallback, type EmptyOffersLocale } from '@/components/pseo/empty-offers-fallback';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { getIntentPreview, type MfoIntentPreset } from '@/lib/mfo/intent';
@@ -123,12 +123,13 @@ describe('EmptyOffersFallback', () => {
     expect(html).not.toContain('Подходящих проверенных предложений сейчас нет.');
   });
 
-  it('не рисует пустой AggregateOffer, если видимых предложений нет', async () => {
+  it('не рисует пустой ItemList или AggregateOffer, если видимых предложений нет', async () => {
     const published = page();
-    expect(priceRange(published, [residentMfo])).toBeNull();
-    expect(priceRange(published, [nonResidentMfo])?.offerCount).toBe(1);
-    const html = renderToStaticMarkup(<>{await LoanProductSchema({ page: published, catalog: [residentMfo] })}</>);
+    expect(visibleIntentOffers(published, [residentMfo])).toEqual([]);
+    expect(visibleIntentOffers(published, [nonResidentMfo])).toHaveLength(1);
+    const html = renderToStaticMarkup(<>{await LoanCollectionSchema({ page: published, catalog: [residentMfo] })}</>);
     expect(html).not.toContain('AggregateOffer');
+    expect(html).not.toContain('ItemList');
     expect(html).not.toContain('noindex');
   });
 });

@@ -1,0 +1,177 @@
+import { createElement, Fragment } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { ProvenanceBadge } from '@/components/provenance-badge';
+import { LoanCollectionSchema } from '@/components/pseo/commercial-extras';
+import { PseoPage } from '@/components/pseo/pseo-page';
+import { SchemaArticle, SchemaBreadcrumbs, SchemaPage, SchemaSiteRoot } from '@/components/pseo/schema-page';
+import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { PublishedPage } from '@/lib/pseo/page-record';
+
+function extractJsonLdScripts(html: string): Array<Record<string, unknown>> {
+  const matches = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  return matches.map(([, raw = '{}']) => JSON.parse(raw.replace(/\\u003c/g, '<')) as Record<string, unknown>);
+}
+
+const mfoOffer: PublicMfoOffer = {
+  id: 25,
+  slug: 'verified-mfo',
+  category: 'mfo',
+  title: 'Проверенный Займ',
+  legalEntity: 'ООО МКК «Проверенный Займ»',
+  inn: '1215150103',
+  erid: 'erid-25',
+  minAmountRub: 3000,
+  maxAmountRub: 30000,
+  minTermDays: 7,
+  maxTermDays: 30,
+  dailyRatePct: 0.8,
+  rateText: 'до 0,8% в день',
+  pskText: 'ПСК 0–292% годовых',
+  officialTermsUrl: 'https://example-mfo.ru/terms',
+  firstLoanPromotion: undefined,
+  isZeroPercentFirstLoan: false,
+  acceptsBadCredit: true,
+  isRoundTheClock: true,
+  noPhoneCalls: false,
+  ageMin: 18,
+  ageMax: 70,
+  approvalRatePct: 80,
+  payoutMethods: ['card_mir', 'sbp'],
+  hasSbp: true,
+  epcRub: 120,
+  priorityWeight: 100,
+  isActive: true,
+  cbrRegistryNumber: '2103045002222',
+  termsVerifiedAt: '2026-12-07',
+};
+
+const mfoPage: PublishedPage = {
+  slug: 'na-30-dney',
+  title: 'Займы на 30 дней — сравнение условий',
+  description: 'Подбор займов на 30 дней с полной стоимостью кредита.',
+  h1: 'Займы на 30 дней',
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-07T10:00:00.000Z',
+  filterRulesJson: {
+    categories: ['mfo'],
+    targetAmountRub: 15000,
+    targetTermDays: 30,
+    defaultCalculator: 'mfo_scoring',
+  },
+  contentJson: {
+    kind: 'mfo_intent',
+    introLead: 'Краткий ориентир по займам на 30 дней.',
+    selectionCriteria: ['Проверяйте ПСК и срок возврата'],
+    borrowingPitfalls: ['Просрочка увеличивает начисления'],
+    costExample: {
+      amountRub: 15000,
+      termDays: 30,
+      zeroPercentReturnRub: 15000,
+      standardRateReturnRub: 18600,
+      legalMaxCapTotalRub: 30000,
+    },
+    faq: [
+      { question: 'Какой максимальный процент в день?', answer: 'До 0,8% в день по 353-ФЗ.' },
+    ],
+  },
+  city: null,
+};
+
+const scenarioPage: PublishedPage = {
+  slug: 'kak-otkazatsya-ot-dopuslug',
+  title: 'Как отказаться от допуслуг МФО',
+  description: 'Порядок отказа от платных допуслуг по 353-ФЗ.',
+  h1: 'Отказ от допуслуг МФО',
+  createdAt: '2026-12-02T09:00:00.000Z',
+  updatedAt: '2026-12-07T12:00:00.000Z',
+  filterRulesJson: {
+    categories: ['mfo'],
+    defaultCalculator: 'mfo_cap',
+  },
+  contentJson: {
+    kind: 'scenario',
+    introLead: 'Отказ от допуслуг возможен в период охлаждения.',
+    steps: ['Проверьте дату согласия', 'Направьте заявление кредитору'],
+    cautions: ['Сохраните подтверждение отправки'],
+    relatedCalculator: 'pereplata-mfo',
+    faq: [
+      { question: 'Сколько дней даётся на отказ?', answer: '30 календарных дней со дня согласия.' },
+    ],
+  },
+  city: null,
+};
+
+describe('Schema.org JSON-LD validation (SEO-02)', () => {
+  it('исключает Product, AggregateOffer, AggregateRating и Review на /zaimy/* и строит CollectionPage/ItemList', async () => {
+    const collectionEl = await LoanCollectionSchema({ page: mfoPage, catalog: [mfoOffer], routeSlug: 'na-30-dney' });
+    const html = renderToStaticMarkup(
+      createElement(
+        Fragment,
+        null,
+        createElement(SchemaPage, { title: mfoPage.title, description: mfoPage.description, faq: mfoPage.contentJson.faq }),
+        createElement(SchemaBreadcrumbs, { items: [{ name: 'Главная', path: '/' }, { name: 'Займы', path: '/zaimy' }] }),
+        collectionEl,
+      ),
+    );
+
+    expect(html).not.toContain('AggregateOffer');
+    expect(html).not.toContain('AggregateRating');
+    expect(html).not.toContain('"Review"');
+    expect(html).not.toContain('"@type":"Product"');
+
+    const schemas = extractJsonLdScripts(html);
+    expect(schemas.map((s) => s['@type'])).toEqual(['FAQPage', 'BreadcrumbList', 'CollectionPage']);
+
+    const collection = schemas[2];
+    expect(collection).toBeDefined();
+    const itemList = collection?.mainEntity as { '@type': string; numberOfItems: number; itemListElement: Array<{ item: Record<string, unknown> }> };
+    expect(itemList['@type']).toBe('ItemList');
+    expect(itemList.numberOfItems).toBe(1);
+    expect(itemList.itemListElement[0]?.item['@type']).toBe('LoanOrCredit');
+  });
+
+  it('обеспечивает 100% совпадение видимого FAQ и FAQPage JSON-LD', async () => {
+    const html = renderToStaticMarkup(await PseoPage({ page: scenarioPage, routeSlug: 'kak-otkazatsya-ot-dopuslug' }));
+    const schemas = extractJsonLdScripts(html);
+    const faqSchema = schemas.find((s) => s['@type'] === 'FAQPage');
+    expect(faqSchema).toBeDefined();
+
+    const mainEntity = faqSchema?.mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
+    expect(mainEntity).toHaveLength(scenarioPage.contentJson.faq.length);
+    for (const [index, faq] of scenarioPage.contentJson.faq.entries()) {
+      expect(mainEntity[index]?.name).toBe(faq.question);
+      expect(mainEntity[index]?.acceptedAnswer.text).toBe(faq.answer);
+      expect(html).toContain(faq.question);
+      expect(html).toContain(faq.answer);
+    }
+
+    const articleSchema = schemas.find((s) => s['@type'] === 'Article');
+    expect(articleSchema?.datePublished).toBe('2026-12-02T09:00:00.000Z');
+    expect(articleSchema?.dateModified).toBe('2026-12-07T12:00:00.000Z');
+  });
+
+  it('рендерит Organization и WebSite в корне и честную дату в ProvenanceBadge без подстановки текущей даты', () => {
+    const rootHtml = renderToStaticMarkup(createElement(SchemaSiteRoot));
+    const [rootSchema] = extractJsonLdScripts(rootHtml);
+    expect(rootSchema).toBeDefined();
+    const graph = rootSchema?.['@graph'] as Array<{ '@type': string }>;
+    expect(graph.map((node) => node['@type'])).toEqual(['Organization', 'WebSite']);
+
+    const articleNoDatesHtml = renderToStaticMarkup(
+      createElement(SchemaArticle, { headline: 'Заголовок', description: 'Описание', path: '/scenarii/test' }),
+    );
+    const [articleNoDates] = extractJsonLdScripts(articleNoDatesHtml);
+    expect(articleNoDates).toBeDefined();
+    expect(articleNoDates?.datePublished).toBeUndefined();
+    expect(articleNoDates?.dateModified).toBeUndefined();
+
+    const provenanceWithDate = renderToStaticMarkup(createElement(ProvenanceBadge, { verifiedAt: '2026-12-07' }));
+    expect(provenanceWithDate).toContain('Свежие данные от 07.12.2026');
+    expect(provenanceWithDate).toContain('/metodologiya');
+
+    const provenanceWithoutDate = renderToStaticMarkup(createElement(ProvenanceBadge, { verifiedAt: null }));
+    expect(provenanceWithoutDate).toContain('Дата сверки не указана');
+    expect(provenanceWithoutDate).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
+  });
+});

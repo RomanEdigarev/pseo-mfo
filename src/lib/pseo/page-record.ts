@@ -50,6 +50,8 @@ const pageContent = z.discriminatedUnion('kind', [
   GuidePageSchema.omit(editorialMetadata).extend({ kind: z.literal('calculator') }),
 ]);
 
+const isoDateTime = z.union([z.string(), z.date()]).transform((val) => (val instanceof Date ? val.toISOString() : val));
+
 const publishedPage = z.object({
   slug: trackingSlug,
   title: text,
@@ -57,6 +59,8 @@ const publishedPage = z.object({
   h1: text,
   contentJson: pageContent,
   filterRulesJson: pageFilterRulesSchema,
+  createdAt: isoDateTime.optional(),
+  updatedAt: isoDateTime.optional(),
   city: z.object({
     cityName: text,
     regionName: text,

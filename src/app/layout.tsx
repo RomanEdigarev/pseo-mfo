@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Scale } from 'lucide-react';
 import { MetrikaCounter } from '@/components/metrika-counter';
+import { SchemaSiteRoot } from '@/components/pseo/schema-page';
 import { getMetrikaCounterId } from '@/lib/env';
 import { clusterPaths, sitePaths } from '@/lib/pseo/urls';
 import './globals.css';
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="ru">
       <body>
+        <SchemaSiteRoot />
         {metrikaCounterId !== null && <MetrikaCounter counterId={metrikaCounterId} />}
         <a href="#main" className="skip-link">Перейти к содержимому</a>
         <header className="site-header border-b border-slate-200">

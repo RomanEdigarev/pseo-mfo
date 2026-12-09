@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
-import { SchemaPage } from '@/components/pseo/schema-page';
-import { calculatorPaths, canonicalMetadata } from '@/lib/pseo/urls';
+import { ProvenanceBadge } from '@/components/provenance-badge';
+import { SchemaBreadcrumbs, SchemaPage } from '@/components/pseo/schema-page';
+import { calculatorPaths, canonicalMetadata, clusterPaths } from '@/lib/pseo/urls';
 import { MfoScoringTool } from './mfo-scoring-tool';
 
 const metadata = {
@@ -21,6 +22,11 @@ export default async function MfoScoringPage() {
   return (
     <main id="main" className="page-container py-7 sm:py-10">
       <SchemaPage {...metadata} />
+      <SchemaBreadcrumbs items={[
+        { name: 'Главная', path: '/' },
+        { name: 'Инструменты', path: clusterPaths.calculator },
+        { name: 'Подбор микрозайма', path: calculatorPaths.mfo_scoring },
+      ]} />
       <Link href="/#tools" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-teal-800 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" /> Все инструменты
       </Link>
@@ -35,6 +41,7 @@ export default async function MfoScoringPage() {
         </p>
       </header>
       <MfoScoringTool />
+      <ProvenanceBadge verifiedAt="2026-12-07" className="mt-6 max-w-3xl" />
     </main>
   );
 }

@@ -8,7 +8,6 @@ import { OfferCard } from '@/components/offer-card';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import type { MfoOfferRepayment } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getOfferListScores } from '@/lib/mfo/offer-list-scores';
 import { partnerGoHref } from '@/lib/partner-tracking';
 
 const clickedKey = 'opora_clicked_offers';
@@ -51,7 +50,6 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
   const firstItem = useRef<HTMLLIElement>(null);
   const firstOfferId = items[0]?.offer.id;
   const List = ordered ? 'ol' : 'ul';
-  const listScores = loanIntent ? getOfferListScores(pageSlug, items.map(({ offer }) => offer.id)) : undefined;
 
   useEffect(() => {
     if (!loanIntent) return;
@@ -123,7 +121,6 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
               offer={offer} pageSlug={pageSlug} calcSegment={calcSegment} position={position} zeroPercentApplied={zeroPercentApplied}
               metrikaCounterId={metrikaCounterId} compactOnMobile={loanIntent && !ordered}
               showTermsMatch={showTermsMatch}
-              listScore={listScores?.[index]}
               adMarkingInFooter={loanIntent}
               updating={updating}
               repaymentEstimate={repayment !== undefined && <MfoRepaymentEstimate estimate={repayment} zeroPercent={zeroPercentApplied}
@@ -141,7 +138,7 @@ export function MfoOfferList({ items, pageSlug, calcSegment, metrikaCounterId, o
         ))}
       </List>
       {loanIntent && items.length > 0 && (
-        <p className="mt-2 text-xs text-slate-600">Рейтинг — условный балл. Решение по заявке принимает МФО</p>
+        <p className="mt-2 text-xs text-slate-600">Порядок предложений зависит от параметров подбора и партнёрских условий. Решение по заявке принимает МФО.</p>
       )}
       {nextOffer?.repayment && (
         <aside data-mobile-offer-sticky data-offer-follow-up={activated || undefined} aria-label="Предложение МФО" className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-[0_-4px_16px_rgb(15_23_42_/_0.08)] ${activated ? '' : 'md:hidden'}`}>

@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { estimateMfoOfferRepayment } from '@/lib/finance/mfo-offer-repayment';
+import { getSiteOrigin } from '@/lib/env';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getIntentPreview, getMfoIntentPreset, isPresetZeroPercentEligible, maxIntentOffers, targetsNonResidents } from '@/lib/mfo/intent';
+import { getIntentPreview, getMfoIntentPreset, maxIntentOffers, targetsNonResidents } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { listPublishedPages } from '@/lib/pseo/load-page';
 import type { PublishedPage } from '@/lib/pseo/page-record';
@@ -41,35 +41,65 @@ export async function CommercialChips({ current }: { current: string }) {
   );
 }
 
-export function priceRange(page: PublishedPage, catalog: PublicMfoOffer[]) {
-  if (page.contentJson.kind !== 'mfo_intent' || !page.filterRulesJson.categories.includes('mfo')) return null;
+export function visibleIntentOffers(page: PublishedPage, catalog: PublicMfoOffer[]): PublicMfoOffer[] {
+  if (page.contentJson.kind !== 'mfo_intent' || !page.filterRulesJson.categories.includes('mfo')) return [];
   const preset = getMfoIntentPreset(page.filterRulesJson, page.contentJson.costExample);
-  const prices = getIntentPreview(catalog, preset, undefined, page.slug).slice(0, maxIntentOffers)
-    .map((offer) => isPresetZeroPercentEligible(offer, preset)
-      ? 0 : estimateMfoOfferRepayment(offer, preset).overpaymentRub);
-  if (prices.length === 0) return null;
-  return { lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: prices.length };
+  return getIntentPreview(catalog, preset, undefined, page.slug).slice(0, maxIntentOffers);
 }
 
-export async function LoanProductSchema({ page, catalog }: { page: PublishedPage; catalog?: PublicMfoOffer[] | null }) {
+export async function LoanCollectionSchema({
+  page,
+  catalog,
+  routeSlug,
+}: {
+  page: PublishedPage;
+  catalog?: PublicMfoOffer[] | null;
+  routeSlug?: string;
+}) {
   if (!page.filterRulesJson.categories.includes('mfo')) return null;
-  const { termDays, amountRub } = getMfoIntentPreset(page.filterRulesJson);
   const available = catalog === undefined
-    ? await loadMfoCatalog(targetsNonResidents(page.filterRulesJson, page.slug)) : catalog;
-  const range = priceRange(page, available ?? []);
-  // Пустая витрина не получает AggregateOffer: в разметку попадают только видимые предложения.
-  if (!range) return null;
-  return <JsonLd data={{
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: page.h1,
-    description: page.description,
-    category: 'Потребительский микрозаём',
-    offers: {
-      '@type': 'AggregateOffer',
-      description: `Переплата без просрочки за ${termDays} дн. по займу на ${amountRub} ₽. Нулевая переплата действует при соблюдении условий акции.`,
-      priceCurrency: 'RUB',
-      ...range,
-    },
-  }} />;
+    ? await loadMfoCatalog(targetsNonResidents(page.filterRulesJson, page.slug))
+    : catalog;
+  const offers = visibleIntentOffers(page, available ?? []);
+  // Пустая витрина не получает ItemList: в разметку попадают только видимые активные предложения.
+  if (offers.length === 0) return null;
+
+  const origin = getSiteOrigin();
+  const pageUrl = routeSlug ? `${origin}${pseoPath('mfo_intent', routeSlug)}` : undefined;
+
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: page.h1,
+        description: page.description,
+        ...(pageUrl && { url: pageUrl }),
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: offers.length,
+          itemListElement: offers.map((offer, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'LoanOrCredit',
+              name: offer.title,
+              url: offer.officialTermsUrl,
+              currency: 'RUB',
+              amount: {
+                '@type': 'MonetaryAmount',
+                currency: 'RUB',
+                minValue: offer.minAmountRub,
+                maxValue: offer.maxAmountRub,
+              },
+              provider: {
+                '@type': 'Organization',
+                name: offer.legalEntity,
+              },
+            },
+          })),
+        },
+      }}
+    />
+  );
 }
