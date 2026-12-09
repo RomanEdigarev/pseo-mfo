@@ -23,6 +23,7 @@
     "prebuild": "npm run check:firewall",
     "postbuild": "node scripts/prepare-standalone.mjs",
     "pseo:release:t5-18": "tsx scripts/release-t5-18.ts",
+    "pseo:publish": "tsx scripts/publish-wave.ts",
     "offers:fix-refinance-presets": "tsx scripts/fix-refinance-presets.ts",
     "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts",
     "seo:sync": "tsx scripts/seo/sync.ts",
@@ -31,6 +32,7 @@
     "seo:opportunities": "tsx scripts/seo/build-opportunities.ts",
     "seo:check-freshness": "tsx scripts/seo/check-freshness.ts",
     "seo:check-metadata": "tsx scripts/seo/check-metadata.ts",
+    "seo:report": "tsx scripts/seo/weekly-report.ts",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {
