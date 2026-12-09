@@ -235,10 +235,16 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
     for (const offer of offersInput) {
       if (!offer.officialTermsUrl) continue;
       try {
-        const res = await fetch(offer.officialTermsUrl, {
+        let res = await fetch(offer.officialTermsUrl, {
           method: 'HEAD',
           signal: AbortSignal.timeout(8_000),
         });
+        if (res.status === 405) {
+          res = await fetch(offer.officialTermsUrl, {
+            method: 'GET',
+            signal: AbortSignal.timeout(8_000),
+          });
+        }
         urlCheckResults.set(offer.slug, res.status);
       } catch (err) {
         const msg = err instanceof Error ? err.name : '';

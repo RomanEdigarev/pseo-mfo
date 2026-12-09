@@ -98,8 +98,8 @@ export function validateMetadataBatch(
       if (!VALID_CIS_LOCALES.has(item.locale)) {
         errors.push(`${item.slug}: invalid locale "${item.locale}"`);
       }
-      if (item.locale !== 'ru' && item.translationOf && !allSlugs.has(item.translationOf)) {
-        errors.push(`${item.slug}: translationOf "${item.translationOf}" does not reference an existing root slug`);
+      if (item.locale !== 'ru' && (!item.translationOf || !allSlugs.has(item.translationOf))) {
+        errors.push(`${item.slug}: translationOf "${item.translationOf ?? ''}" must reference an existing root slug`);
       }
     }
   }
