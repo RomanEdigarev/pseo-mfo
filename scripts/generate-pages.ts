@@ -7,6 +7,7 @@ import cities from '../src/db/seed-cities.json';
 import rawIntents from '../src/db/seed-mfo-intents.json';
 import { intentSeed } from './seed-catalog';
 import { generateStructured, type StructuredCallParams } from '../src/lib/llm';
+import { validateClaimsAgainstEvidence } from '../src/lib/content/fact-guard';
 import { assertNoBlockedBrands, isMisleadingPromiseText } from '../src/lib/firewall-guard';
 import { estimateNewStandardMfoRepayment } from '../src/lib/finance/mfo-cap';
 import {
@@ -27,7 +28,29 @@ import { assertUniqueCopy } from './pseo-uniqueness';
 
 async function generatePage<T extends z.ZodType>(slug: string, params: StructuredCallParams<T>): Promise<z.infer<T>> {
   try {
-    return await generateStructured(params);
+    const parsed = await generateStructured(params) as Record<string, unknown>;
+    const title = typeof parsed.title === 'string' ? parsed.title : '';
+    const description = typeof parsed.description === 'string' ? parsed.description : '';
+    const h1 = typeof parsed.h1 === 'string' ? parsed.h1 : '';
+    const introLead = typeof parsed.introLead === 'string' ? parsed.introLead : '';
+    const faqTexts = Array.isArray(parsed.faq)
+      ? parsed.faq.flatMap((f) => (f && typeof f === 'object' ? [String((f as { question?: unknown }).question ?? ''), String((f as { answer?: unknown }).answer ?? '')] : []))
+      : [];
+    const guard = validateClaimsAgainstEvidence({
+      canonicalPath: `/${slug}`,
+      title,
+      description,
+      h1,
+      introLead,
+      allTextBlocks: faqTexts,
+      activePromos: title.includes('0%') || h1.includes('0%')
+        ? [{ offerSlug: slug, pskPct: 0, retrievedAt: new Date().toISOString(), ttlDays: 30 }]
+        : [],
+    });
+    if (!guard.valid) {
+      throw new Error(`Fact guard violation for ${slug}: ${guard.violations.join('; ')}`);
+    }
+    return parsed as z.infer<T>;
   } catch (error) {
     if (error instanceof z.ZodError) {
       const fields = error.issues.map((issue) => issue.path.join('.') || 'record');

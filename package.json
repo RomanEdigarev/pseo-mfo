@@ -18,7 +18,7 @@
     "pseo:generate": "tsx scripts/generate-pages.ts",
     "pseo:check-dup": "tsx scripts/check-uniqueness.ts",
     "pseo:import": "tsx scripts/import-pages.ts",
-    "verify": "npm run check:firewall && npm run typecheck && npm run lint && npm run test && npm run build",
+    "verify": "npm run check:firewall && npm run seo:check-metadata && npm run typecheck && npm run lint && npm run test && npm run build",
     "db:seed": "tsx scripts/seed.ts",
     "prebuild": "npm run check:firewall",
     "postbuild": "node scripts/prepare-standalone.mjs",
@@ -29,6 +29,8 @@
     "seo:audit-index": "tsx scripts/seo/audit-index.ts",
     "seo:submit-indexnow": "tsx scripts/seo/submit-indexnow.ts",
     "seo:opportunities": "tsx scripts/seo/build-opportunities.ts",
+    "seo:check-freshness": "tsx scripts/seo/check-freshness.ts",
+    "seo:check-metadata": "tsx scripts/seo/check-metadata.ts",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {

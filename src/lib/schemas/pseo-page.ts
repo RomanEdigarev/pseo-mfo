@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { serializeEvidenceContext } from '../content/evidence';
 import { MFO_LEGAL_LIMITS } from '../finance/mfo-cap';
 
 export const pseoLocale = z.enum(['ru', 'uz', 'tg', 'ky']);
@@ -77,7 +78,7 @@ export function buildGuidePrompt(seed: { cluster: 'scenario' | 'calculator'; tit
       'Верни JSON: title (30–75 символов), description (95–175), h1 (15–85), introLead (110–420), steps (3–5 строк 25–260), cautions (2–4 строки 25–220), faq (4–6 пар question 15–140 и answer 50–420).',
       'Держи длины ближе к середине диапазонов. Вопросы и ответы должны относиться только к этому запросу, без общих вопросов об одобрении, документах и паспорте.',
     ].join('\n'),
-    user: JSON.stringify({ seed, facts }),
+    user: JSON.stringify({ seed, facts, immutableEvidence: serializeEvidenceContext() }),
   };
 }
 
@@ -115,6 +116,7 @@ export function buildCityBflPrompt(city: {
         task: `Сгенерируй уникальную SEO-страницу о банкротстве физических лиц ${city.cityPrepositional}`,
         focus,
         facts: city,
+        immutableEvidence: serializeEvidenceContext(),
       },
       null,
       2
@@ -162,6 +164,7 @@ export function buildMfoIntentPrompt(intent: {
       {
         task: `Сгенерируй полезную SEO-страницу под интент: ${intent.h1}`,
         facts: intent,
+        immutableEvidence: serializeEvidenceContext(),
       },
       null,
       2

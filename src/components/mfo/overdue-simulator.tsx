@@ -55,7 +55,7 @@ export function OverdueSimulator({ contractDate, amountRub = 15_000, termDays = 
       <div className="grid grid-cols-5 gap-1 text-center text-xs text-slate-600" aria-hidden="true">
         {labels.map((label, index) => <span className={index === step ? 'font-bold text-teal-900' : ''} key={label}>{label}</span>)}
       </div>
-      {delay > 0 && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Для стандартного договора с такой суммой действует пауза перед перечислением денег — минимум {delay} {delay === 4 ? 'часа' : 'часов'}. Закон предусматривает исключения. <a className="underline" href="https://www.cbr.ru/faq/information_security/cooling-off_period/">Правила Банка России</a></p>}
+      {delay > 0 && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">По 9-ФЗ от 13.02.2025 для стандартного договора от 50 000 до 200 000 ₽ включительно действует пауза 4 часа, свыше 200 000 ₽ — 48 часов (сейчас: минимум {delay} {delay === 4 ? 'часа' : 'часов'}). Закон предусматривает исключения. <a className="underline" href="https://www.cbr.ru/faq/information_security/cooling-off_period/">Правила Банка России</a></p>}
       <div aria-live="polite" className="mt-4 rounded-xl bg-teal-50 p-4 text-slate-800">
         {!result ? <p>Введите сумму от 1 до 1 000 000 ₽ и срок от 1 до 365 дней.</p> : <>
           <p>Всего к возврату по договору <strong className="text-xl">{money.format(result.totalRub)}</strong></p>
