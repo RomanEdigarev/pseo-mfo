@@ -190,3 +190,80 @@ export const leadgidConversions = pgTable(
     index('leadgid_conversions_click_idx').on(table.clickId),
   ]
 );
+
+export const seoSyncRuns = pgTable(
+  'seo_sync_runs',
+  {
+    id: serial('id').primaryKey(),
+    runId: text('run_id').notNull(),
+    source: text('source').notNull(),
+    status: text('status').notNull(),
+    watermarkDate: date('watermark_date'),
+    rowsUpserted: integer('rows_upserted').default(0).notNull(),
+    errorCode: text('error_code'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('seo_sync_runs_run_id_idx').on(table.runId),
+    index('seo_sync_runs_source_started_idx').on(table.source, table.startedAt),
+  ]
+);
+
+export const seoSearchDaily = pgTable(
+  'seo_search_daily',
+  {
+    id: serial('id').primaryKey(),
+    date: date('date').notNull(),
+    engine: text('engine').notNull(),
+    canonicalPath: text('canonical_path').notNull(),
+    query: text('query'),
+    device: text('device').default('ALL').notNull(),
+    impressions: integer('impressions').default(0).notNull(),
+    clicks: integer('clicks').default(0).notNull(),
+    ctr: real('ctr').default(0).notNull(),
+    position: real('position').default(0).notNull(),
+  },
+  (table) => [
+    uniqueIndex('seo_search_daily_natural_idx').on(table.date, table.engine, table.canonicalPath, table.query, table.device),
+    index('seo_search_daily_path_date_idx').on(table.canonicalPath, table.date),
+  ]
+);
+
+export const seoIndexSnapshots = pgTable(
+  'seo_index_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+    engine: text('engine').notNull(),
+    canonicalPath: text('canonical_path').notNull(),
+    verdict: text('verdict').notNull(),
+    excludedReason: text('excluded_reason'),
+    canonicalDeclared: text('canonical_declared'),
+    canonicalSelected: text('canonical_selected'),
+    lastCrawlAt: timestamp('last_crawl_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('seo_index_snapshots_natural_idx').on(table.checkedAt, table.engine, table.canonicalPath),
+    index('seo_index_snapshots_path_idx').on(table.canonicalPath, table.checkedAt),
+  ]
+);
+
+export const seoMetrikaDaily = pgTable(
+  'seo_metrika_daily',
+  {
+    id: serial('id').primaryKey(),
+    date: date('date').notNull(),
+    canonicalPath: text('canonical_path').notNull(),
+    trafficSource: text('traffic_source').notNull(),
+    device: text('device').default('all').notNull(),
+    visits: integer('visits').default(0).notNull(),
+    users: integer('users').default(0).notNull(),
+    offerClickReaches: integer('offer_click_reaches').default(0).notNull(),
+    bounceRate: real('bounce_rate').default(0).notNull(),
+  },
+  (table) => [
+    uniqueIndex('seo_metrika_daily_natural_idx').on(table.date, table.canonicalPath, table.trafficSource, table.device),
+    index('seo_metrika_daily_path_date_idx').on(table.canonicalPath, table.date),
+  ]
+);

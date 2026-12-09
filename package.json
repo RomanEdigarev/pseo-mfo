@@ -25,6 +25,7 @@
     "pseo:release:t5-18": "tsx scripts/release-t5-18.ts",
     "offers:fix-refinance-presets": "tsx scripts/fix-refinance-presets.ts",
     "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts",
+    "seo:sync": "tsx scripts/seo/sync.ts",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {

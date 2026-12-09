@@ -1,0 +1,49 @@
+{
+  "pageTotals": {
+    "rows": [
+      {
+        "keys": ["2026-12-06", "https://www.opora-dolg.ru/zaimy/na-30-dney/?ysclid=12345#top"],
+        "clicks": 18,
+        "impressions": 420,
+        "ctr": 0.0429,
+        "position": 6.4
+      },
+      {
+        "keys": ["2026-12-06", "https://opora-dolg.ru/kalkulyator/proverka-545-fz/"],
+        "clicks": 12,
+        "impressions": 260,
+        "ctr": 0.0462,
+        "position": 5.1
+      }
+    ]
+  },
+  "queries": {
+    "rows": [
+      {
+        "keys": ["2026-12-06", "займ на 30 дней", "https://opora-dolg.ru/zaimy/na-30-dney", "MOBILE"],
+        "clicks": 11,
+        "impressions": 290,
+        "ctr": 0.0379,
+        "position": 6.2
+      },
+      {
+        "keys": ["2026-12-06", "проверка 545 фз", "https://opora-dolg.ru/kalkulyator/proverka-545-fz", "DESKTOP"],
+        "clicks": 9,
+        "impressions": 180,
+        "ctr": 0.05,
+        "position": 4.8
+      }
+    ]
+  },
+  "inspection": {
+    "inspectionResult": {
+      "indexStatusResult": {
+        "verdict": "PASS",
+        "coverageState": "Submitted and indexed",
+        "googleCanonical": "https://opora-dolg.ru/zaimy/na-30-dney",
+        "userCanonical": "https://opora-dolg.ru/zaimy/na-30-dney",
+        "lastCrawlTime": "2026-12-06T11:20:00Z"
+      }
+    }
+  }
+}

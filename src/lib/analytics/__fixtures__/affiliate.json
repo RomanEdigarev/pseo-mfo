@@ -1,0 +1,79 @@
+{
+  "clicks": [
+    {
+      "clickId": "11111111-1111-4111-8111-111111111111",
+      "offerId": 10,
+      "offerSlug": "dobrozaim",
+      "network": "leadgid",
+      "pageSlug": "zaimy-na-30-dney",
+      "sessionId": "sess-001",
+      "status": "approved",
+      "payoutRub": 1850,
+      "createdAt": "2026-12-01T10:00:00Z",
+      "updatedAt": "2026-12-05T12:00:00Z"
+    },
+    {
+      "clickId": "22222222-2222-4222-8222-222222222222",
+      "offerId": 11,
+      "offerSlug": "ekapusta",
+      "network": "leadgid",
+      "pageSlug": "zaimy-na-30-dney",
+      "sessionId": "sess-001",
+      "status": "pending",
+      "payoutRub": 0,
+      "createdAt": "2026-12-01T10:02:00Z",
+      "updatedAt": "2026-12-01T10:02:00Z"
+    },
+    {
+      "clickId": "33333333-3333-4333-8333-333333333333",
+      "offerId": 12,
+      "offerSlug": "zaimer",
+      "network": "rafinad",
+      "pageSlug": "zaimy-na-30-dney",
+      "sessionId": "sess-001",
+      "status": "rejected",
+      "payoutRub": 0,
+      "createdAt": "2026-12-01T10:04:00Z",
+      "updatedAt": "2026-12-03T09:00:00Z"
+    }
+  ],
+  "postbacks": [
+    {
+      "leadId": "9001",
+      "goalId": "12478",
+      "network": "leadgid",
+      "clickId": "11111111-1111-4111-8111-111111111111",
+      "status": "approved",
+      "payoutRub": 1850,
+      "isPaid": true,
+      "receivedAt": "2026-12-05T12:00:00Z"
+    },
+    {
+      "leadId": "9002",
+      "goalId": "12479",
+      "network": "leadgid",
+      "clickId": "22222222-2222-4222-8222-222222222222",
+      "status": "pending",
+      "payoutRub": 1500,
+      "receivedAt": "2026-12-02T08:00:00Z"
+    },
+    {
+      "leadId": "9003",
+      "goalId": "5001",
+      "network": "rafinad",
+      "clickId": "33333333-3333-4333-8333-333333333333",
+      "status": "rejected",
+      "payoutRub": 0,
+      "receivedAt": "2026-12-03T09:00:00Z"
+    },
+    {
+      "leadId": "9999",
+      "goalId": "12478",
+      "network": "leadgid",
+      "clickId": "99999999-9999-4999-8999-999999999999",
+      "status": "approved",
+      "payoutRub": 2000,
+      "receivedAt": "2026-12-06T12:00:00Z"
+    }
+  ]
+}

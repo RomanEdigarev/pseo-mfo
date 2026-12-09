@@ -1,0 +1,54 @@
+{
+  "urlAnalytics": {
+    "text_indicator_to_statistics": [
+      {
+        "text_indicator": { "type": "URL", "value": "https://opora-dolg.ru/zaimy/na-30-dney/?utm_source=ya" },
+        "statistics": [
+          { "field": "IMPRESSIONS", "date": "2026-12-06", "value": 310 },
+          { "field": "CLICKS", "date": "2026-12-06", "value": 19 },
+          { "field": "CTR", "date": "2026-12-06", "value": 0.0613 },
+          { "field": "POSITION", "date": "2026-12-06", "value": 5.8 }
+        ]
+      }
+    ]
+  },
+  "queryAnalytics": {
+    "text_indicator_to_statistics": [
+      {
+        "text_indicator": { "type": "QUERY", "value": "займ на 30 дней без отказа" },
+        "statistics": [
+          { "field": "IMPRESSIONS", "date": "2026-12-06", "value": 190 },
+          { "field": "CLICKS", "date": "2026-12-06", "value": 14 },
+          { "field": "CTR", "date": "2026-12-06", "value": 0.0737 },
+          { "field": "POSITION", "date": "2026-12-06", "value": 5.3 }
+        ]
+      }
+    ]
+  },
+  "inSearchSamples": {
+    "count": 1,
+    "samples": [
+      {
+        "url": "https://opora-dolg.ru/zaimy/na-30-dney",
+        "last_access": "2026-12-06T10:00:00Z",
+        "title": "Займы на 30 дней"
+      }
+    ]
+  },
+  "eventsSamples": {
+    "count": 1,
+    "samples": [
+      {
+        "url": "https://opora-dolg.ru/zaimy/pod-0-procentov",
+        "event": "INCLUDED",
+        "event_date": "2026-12-06T09:30:00Z"
+      }
+    ]
+  },
+  "diagnostics": { "problems": {} },
+  "sitemaps": {
+    "sitemaps": [
+      { "sitemap_id": "sm-1", "sitemap_url": "https://opora-dolg.ru/sitemap.xml", "urls_count": 180 }
+    ]
+  }
+}

@@ -186,6 +186,36 @@ export function getReleaseInfo(): { releaseSha: string; buildTime: string } {
   return { releaseSha, buildTime };
 }
 
+export type SeoAnalyticsConfig = {
+  gsc: { siteUrl: string; accessToken: string } | null;
+  yandexWebmaster: { token: string; userId: string; hostId: string } | null;
+  metrika: { token: string; counterId: number; offerClickGoalId: number } | null;
+};
+
+export function getSeoAnalyticsConfig(): SeoAnalyticsConfig {
+  const gscSiteUrl = process.env.GSC_SITE_URL?.trim();
+  const gscAccessToken = process.env.GSC_ACCESS_TOKEN?.trim();
+
+  const wmToken = process.env.YANDEX_WEBMASTER_TOKEN?.trim();
+  const wmUserId = process.env.YANDEX_WEBMASTER_USER_ID?.trim();
+  const wmHostId = process.env.YANDEX_WEBMASTER_HOST_ID?.trim();
+
+  const metrikaToken = process.env.YANDEX_METRIKA_TOKEN?.trim();
+  const rawCounterId = process.env.YANDEX_METRIKA_COUNTER_ID?.trim() || process.env.NEXT_PUBLIC_METRIKA_ID?.trim();
+  const parsedCounterId = metrikaCounterId.safeParse(rawCounterId);
+  const rawGoalId = process.env.YANDEX_METRIKA_OFFER_CLICK_GOAL_ID?.trim();
+  const parsedGoalId = metrikaCounterId.safeParse(rawGoalId);
+
+  return {
+    gsc: gscSiteUrl && gscAccessToken ? { siteUrl: gscSiteUrl, accessToken: gscAccessToken } : null,
+    yandexWebmaster: wmToken && wmUserId && wmHostId ? { token: wmToken, userId: wmUserId, hostId: wmHostId } : null,
+    metrika:
+      metrikaToken && parsedCounterId.success && parsedGoalId.success
+        ? { token: metrikaToken, counterId: parsedCounterId.data, offerClickGoalId: parsedGoalId.data }
+        : null,
+  };
+}
+
 export function getEnv(): AppEnv {
   // Empty values in .env.example behave like missing optional settings.
   const values = Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key, value === '' ? undefined : value]));

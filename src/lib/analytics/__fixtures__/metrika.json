@@ -1,0 +1,39 @@
+{
+  "organic": {
+    "data": [
+      {
+        "dimensions": [
+          { "name": "2026-12-06" },
+          { "name": "https://opora-dolg.ru/zaimy/na-30-dney?ysclid=abc" },
+          { "id": "organic", "name": "Search engine traffic" },
+          { "id": "mobile", "name": "Mobile" }
+        ],
+        "metrics": [42, 38, 21.4, 2.3, 94.5, 19]
+      }
+    ],
+    "total_rows": 1
+  },
+  "summary": {
+    "data": [
+      {
+        "dimensions": [
+          { "name": "2026-12-06" },
+          { "name": "https://opora-dolg.ru/zaimy/na-30-dney" },
+          { "id": "organic", "name": "Search engine traffic" },
+          { "id": "mobile", "name": "Mobile" }
+        ],
+        "metrics": [42, 38, 21.4, 2.3, 94.5, 19]
+      },
+      {
+        "dimensions": [
+          { "name": "2026-12-06" },
+          { "name": "https://opora-dolg.ru/kalkulyator/proverka-545-fz" },
+          { "id": "direct", "name": "Direct traffic" },
+          { "id": "desktop", "name": "PC" }
+        ],
+        "metrics": [15, 14, 13.3, 3.1, 142.0, 2]
+      }
+    ],
+    "total_rows": 2
+  }
+}
