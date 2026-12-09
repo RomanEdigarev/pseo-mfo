@@ -149,6 +149,10 @@
   - Реализованы `url-inventory.ts` (8 статусов, 14 кодов Вебмастера, `UNKNOWN` при сбое API), `content-hash.ts` + честный `lastmod` в `sitemap.ts`, `crawl-audit.ts`, `indexnow-queue.ts`, миграция `drizzle/0007_seo_indexnow_events.sql`, `scripts/seo/audit-index.ts` и `scripts/seo/submit-indexnow.ts`.
   - DoD: `npm run verify` (455 тестов), `npm run seo:audit-index` (193 URL) и независимый diff-review (`APPROVE`, `074dd7b`).
 
+- [x] **SEO-06: Антиканнибализация, функциональная уникальность, пересборка `/zaimy` и `OpportunityScore`**
+  - Реализованы `cannibalization.ts` (граф `query × URL`, 6 категорий), `value-audit.ts` (поверх `pseo-uniqueness.ts`, без embeddings и авто-правок), реструктуризация `/zaimy` в 8 групп (`<= 25` ссылок в секции, без дублей), `link-graph-audit.ts` (`0` сирот), `opportunity-config.ts`, `opportunity-score.ts` и `scripts/seo/build-opportunities.ts`.
+  - DoD: `npm run verify` (460 тестов), `npm run seo:opportunities -- --fixtures` и независимый diff-review (`APPROVE`, `536307a`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -512,3 +516,10 @@
 - Добавлен `src/lib/seo/content-hash.ts` и интегрирован честный `lastmod` в `src/lib/pseo/sitemap.ts` (с учётом `seo_indexnow_events` и активных офферов).
 - Добавлены `src/lib/seo/crawl-audit.ts`, `src/lib/seo/indexnow-queue.ts`, миграция `drizzle/0007_seo_indexnow_events.sql` и CLI `scripts/seo/audit-index.ts` / `scripts/seo/submit-indexnow.ts` (`--dry-run` по умолчанию, `--execute` только с `HUMAN_APPROVAL=true`).
 - Прошли `npm run verify` (44 тест-файла, 455 тестов), `npm run seo:audit-index` и независимый diff-review (`APPROVE`, `4d20c0d...074dd7b`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-06. Антиканнибализация, функциональная уникальность, `/zaimy` (8 групп) и `OpportunityScore` (`536307a`)
+
+- Реализованы `src/lib/seo/cannibalization.ts` (6 категорий, порог `>= 15%`), `src/lib/seo/value-audit.ts` (поверх `pseo-uniqueness.ts`), `src/lib/seo/link-graph-audit.ts` (`0` сирот среди 180 pSEO URL).
+- Пересобран каталог `/zaimy` (`src/lib/mfo/intent-directory.ts`, `src/app/zaimy/page.tsx`) на 8 семантических групп без дублирования URL (`<= 25` ссылок в группе) и с подблоком `uz`/`tg`/`ky`.
+- Добавлены `opportunity-config.ts`, детерминированный `opportunity-score.ts` (без LLM) и CLI `scripts/seo/build-opportunities.ts` (`npm run seo:opportunities`).
+- Прошли `npm run verify` (46 тест-файлов, 460 тестов), `npm run seo:opportunities -- --fixtures` и независимый diff-review (`APPROVE`, `470b5b8...536307a`). Направлен на публикацию в `origin/main` и релиз на VPS.
