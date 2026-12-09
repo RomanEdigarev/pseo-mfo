@@ -145,6 +145,10 @@
   - Реализованы `canonical-url.ts`, `http-client.ts`, 4 read-only адаптера (`gsc.ts`, `yandex-webmaster.ts`, `metrika-reporting.ts`, `affiliate-attribution.ts`) с фикстурами, миграция `drizzle/0006_seo_warehouse.sql` и CLI `scripts/seo/sync.ts` (`npm run seo:sync`).
   - DoD: `npm run verify` (435 тестов), `--dry-run --fixtures` и независимый diff-review (`APPROVE`, `a756414`).
 
+- [x] **SEO-05: URL Inventory, Crawl-Surface QA и событийная очередь IndexNow**
+  - Реализованы `url-inventory.ts` (8 статусов, 14 кодов Вебмастера, `UNKNOWN` при сбое API), `content-hash.ts` + честный `lastmod` в `sitemap.ts`, `crawl-audit.ts`, `indexnow-queue.ts`, миграция `drizzle/0007_seo_indexnow_events.sql`, `scripts/seo/audit-index.ts` и `scripts/seo/submit-indexnow.ts`.
+  - DoD: `npm run verify` (455 тестов), `npm run seo:audit-index` (193 URL) и независимый diff-review (`APPROVE`, `074dd7b`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -501,3 +505,10 @@
 - Исправлены `0006_snapshot.json`, проверка снапшотов в `preflight.ts`, `SITE_WIDE_CANONICAL_PATH = '__SITE_WIDE__'` и `affiliate-attribution.ts` (`trafficScope: 'organic_only'`, 30-минутное окно сессий).
 - Добавлена нативная авторизация GSC OAuth (`resolveGscAccessToken`) и `npm run verify` (40 файлов, 438 тестов).
 - Релиз `3ea9483` выкачен на VPS, `/api/health` → `200`, IndexNow → `200 OK`, первый боевой `seo:sync` (`246` / `59` строк) идемпотентен, настроен ежедневный cron (`20 4 * * *`).
+
+### 2026-12-09 — SEO-05. URL Inventory, Crawl-Surface QA и событийная очередь IndexNow (`074dd7b`)
+
+- Реализован `src/lib/seo/url-inventory.ts` (14 кодов Вебмастера, 8 статусов `indexHealthStatus`, `UNKNOWN` при сбое API, блокировка `HEALTHY` при `3xx/4xx/5xx`, `robots` mismatch или выпадении из sitemap).
+- Добавлен `src/lib/seo/content-hash.ts` и интегрирован честный `lastmod` в `src/lib/pseo/sitemap.ts` (с учётом `seo_indexnow_events` и активных офферов).
+- Добавлены `src/lib/seo/crawl-audit.ts`, `src/lib/seo/indexnow-queue.ts`, миграция `drizzle/0007_seo_indexnow_events.sql` и CLI `scripts/seo/audit-index.ts` / `scripts/seo/submit-indexnow.ts` (`--dry-run` по умолчанию, `--execute` только с `HUMAN_APPROVAL=true`).
+- Прошли `npm run verify` (44 тест-файла, 455 тестов), `npm run seo:audit-index` и независимый diff-review (`APPROVE`, `4d20c0d...074dd7b`). Направлен на публикацию в `origin/main` и релиз на VPS.
