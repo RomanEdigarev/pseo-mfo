@@ -176,6 +176,30 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
       },
     );
     expect(res2.rollbackArtifact?.previousStates).toEqual([{ slug: 'zaimy-new-wave', wasPublished: false }]);
+
+    // HOLD gate must block --execute even with valid approval file
+    const holdGate = evaluatePreviousWaveGate({
+      waveName: 'T5-18',
+      totalUrls: 100,
+      urlsWithImpressions: 50,
+      technicalBlockCount: 0,
+      lowQualityCount: 0,
+      unresolvedCannibalizationCount: 0,
+      commercialCategoriesActiveOffers: { mfo: 2 },
+      organicOutboundSessions: 40,
+      approvedRevenuePerSessionRub: 25,
+      proxyRevenuePerSessionRub: null,
+    });
+    await expect(
+      runPublishWave(
+        ['--wave', 'Wave_Test', '--batch-id', '2026-12-09', '--execute', '--approval-file', approvalPath],
+        { candidates: [candidate], publishedIntentKeys: new Set(), previousGate: holdGate },
+      ),
+    ).rejects.toThrow(/Wave Gate is HOLD/);
+
+    // Dry-run on real seed files excludes existing_55 baseline slugs (e.g. pod-0-procentov)
+    const dryRes = await runPublishWave(['--wave', 'Wave_1', '--dry-run', '--limit', '5']);
+    expect(dryRes.manifest.rejected.some((r) => r.slug === 'zaimy-pod-0-procentov')).toBe(false);
   });
 
   it('outputs UNKNOWN for missing API sources and excludes pending from paidRevenue in Weekly Report', () => {

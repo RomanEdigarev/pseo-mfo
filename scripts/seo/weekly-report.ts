@@ -511,7 +511,14 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     });
   }
 
-  if (typeof indexation.totalUrls === 'number' && indexation.totalUrls > 0) {
+  if (indexation.totalUrls === 'UNKNOWN') {
+    decisionFlags.push({
+      flag: 'HOLD',
+      scope: 'Indexation',
+      reason: 'Indexation audit data unavailable (indexation.totalUrls=UNKNOWN)',
+      metricRef: 'indexation.totalUrls',
+    });
+  } else if (typeof indexation.totalUrls === 'number' && indexation.totalUrls > 0) {
     const lowQ = indexation.byStatus.LOW_QUALITY_SIGNAL ?? 0;
     const techB = indexation.byStatus.TECHNICAL_BLOCK ?? 0;
     const lowQRate = lowQ / indexation.totalUrls;
