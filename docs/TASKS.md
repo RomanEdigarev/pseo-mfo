@@ -131,6 +131,11 @@
   - Внедрён `EmptyOffersFallback` (4 контекста, включая `ru`/`uz`/`tg`/`ky`), отделён сбой каталога от пустой витрины, добавлены `scripts/fix-refinance-presets.ts` и `scripts/seo/verify-indexnow.ts`.
   - DoD: `npm run verify` (413 тестов) и независимый diff-review (`APPROVE`, `4e1ce8f`). На VPS не деплоилось.
 
+- [x] **SEO-02: Удаление синтетического рейтинга 88–98%, Provenance, Schema.org и E-E-A-T `/about` и `/metodologiya`**
+  - Удалены `offer-list-scores.ts` и «Рейтинг 87–98%» / «условный балл» (`0` совпадений `getOfferListScores` в `src/`), внедрён `src/lib/mfo/offer-match-facts.ts`.
+  - Добавлен `src/components/provenance-badge.tsx`, удалён `Product` + `AggregateOffer` со страниц займов, добавлены `Organization` + `WebSite`, `BreadcrumbList`, `CollectionPage` + `ItemList` (`LoanOrCredit`) и `Article` с датами из БД.
+  - Усилены `/about` и `/metodologiya` (Google «Who, How, Why» без вымышленных экспертов). DoD: `npm run verify` (418 тестов) и независимый diff-review (`APPROVE`, `0790920`). На VPS не деплоилось.
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -461,3 +466,10 @@
 - Внедрён `src/components/pseo/empty-offers-fallback.tsx` для `offers.length === 0` (4 контекста, включая `ru`/`uz`/`tg`/`ky` для `non_resident`), без `AggregateOffer` при отсутствии офферов и с разграничением сбоя каталога (`null`) и пустой витрины (`[]`).
 - Добавлены `scripts/fix-refinance-presets.ts` (`--dry-run` по умолчанию, `--execute` с `HUMAN_APPROVAL=true`) и `scripts/seo/verify-indexnow.ts` (`--check-key` и `--probe-url --execute` с `HUMAN_APPROVAL=true`).
 - Прошёл `npm run verify` (firewall, typecheck, lint, 413 тестов в 34 файлах, production build) и независимый read-only diff-review (`APPROVE`, `695270d...4e1ce8f`). Деплой на VPS, обновление боевой БД и `--probe-url` в IndexNow остаются за владельцем.
+
+### 2026-12-09 — SEO-02. Удаление синтетического рейтинга 88–98%, Provenance, Schema.org и E-E-A-T (`0790920`)
+
+- Удалены `offer-list-scores.ts`, его тест и отображение «Рейтинг 87–98%» / «условный балл» из `OfferCard` и `MfoOfferList` (0 совпадений `getOfferListScores` в `src/`). Внедрён детерминированный `src/lib/mfo/offer-match-facts.ts` без подстановки текущей даты.
+- Создан `src/components/provenance-badge.tsx` и добавлен на `/zaimy/[slug]`, `/scenarii/[slug]`, `/kalkulyator/[slug]` и калькуляторы.
+- В `schema-page.tsx`, `commercial-extras.tsx` и `layout.tsx` удалена связка `Product` + `AggregateOffer`, добавлены `Organization` + `WebSite`, `BreadcrumbList`, `CollectionPage` + `ItemList` (`LoanOrCredit`), `Article` с датами из БД и `FAQPage` только при видимом FAQ.
+- Обновлены `/about` и `/metodologiya`. Прошли `npm run verify` (36 тест-файлов, 418 тестов, firewall, typecheck, lint, build) и независимый diff-review (`APPROVE`, `d079217...0790920`). На VPS не деплоилось.
