@@ -126,6 +126,11 @@
   - [x] Пакет выпущен 08.12.2026 по разовому решению владельца без ожидания порога индексации. IndexNow принял запрос на 125 URL с HTTP 202. Проверка ключа у IndexNow ещё выполнялась на момент ответа.
   - [ ] Владелец определяет перераспределение бюджета. [T5-18 в дорожной карте](ROADMAP_600.md#t5-18).
 
+- [x] **SEO-01: Хотфикс прода, `EmptyOffersFallback` на 63 пустых витринах и верификация IndexNow**
+  - Проверены `calcSegment="comparison"`, `metrikaCounterId` в сравнителе, `targetAmountRub=150000` для `refinance` и исключение `docs/` и `tmp/` в `.dockerignore`.
+  - Внедрён `EmptyOffersFallback` (4 контекста, включая `ru`/`uz`/`tg`/`ky`), отделён сбой каталога от пустой витрины, добавлены `scripts/fix-refinance-presets.ts` и `scripts/seo/verify-indexnow.ts`.
+  - DoD: `npm run verify` (413 тестов) и независимый diff-review (`APPROVE`, `4e1ce8f`). На VPS не деплоилось.
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -449,3 +454,10 @@
 - `npm run verify` прошёл: firewall, типы, lint, 391 тест и production build. Перед выкладкой снята копия PostgreSQL `app-db-20261208T211543Z-1520012.dump`. На VPS запущен образ `opora-web:t5-16-bank-20261209`. Кэш Nginx очищен.
 - Опубликован «Займ под залог авто/ПТС», ООО «МКК «АС АУРУС», ИНН 3811469159, 50 000–500 000 ₽, ПСК 60–292% годовых. Карточка есть на `/zaimy/refinansirovanie-mikrozaymov`. Переход сравнителя по существующему МФО и по новому офферу вернул HTTP 302 с ERID и UUID. Подписанные тестовые события получили HTTP 200 и удалены из базы. Постбэк цели `10269` в кабинете Leadgid нужно включить вручную.
 - Кредитные карты на `/zaimy/kreditnye-karty-bez-procentov` не появились: доступ к `6440` и `1967` в статусе `pending`. На сравнителе при 30 000 ₽ видны три займа и пустой блок карт. Горизонтальной прокрутки нет на 360 px у страницы карт и рефинансирования и на 393×852 у сравнителя. T5-16 не закрыта.
+
+### 2026-12-09 — SEO-01. Хотфикс прода, EmptyOffersFallback и верификация IndexNow (`4e1ce8f`)
+
+- Проверены `calcSegment="comparison"`, передача `metrikaCounterId` в `LoanCardComparison`, пресет `targetAmountRub=150000` для `refinance` и исключение `docs/` и `tmp/` в `.dockerignore`.
+- Внедрён `src/components/pseo/empty-offers-fallback.tsx` для `offers.length === 0` (4 контекста, включая `ru`/`uz`/`tg`/`ky` для `non_resident`), без `AggregateOffer` при отсутствии офферов и с разграничением сбоя каталога (`null`) и пустой витрины (`[]`).
+- Добавлены `scripts/fix-refinance-presets.ts` (`--dry-run` по умолчанию, `--execute` с `HUMAN_APPROVAL=true`) и `scripts/seo/verify-indexnow.ts` (`--check-key` и `--probe-url --execute` с `HUMAN_APPROVAL=true`).
+- Прошёл `npm run verify` (firewall, typecheck, lint, 413 тестов в 34 файлах, production build) и независимый read-only diff-review (`APPROVE`, `695270d...4e1ce8f`). Деплой на VPS, обновление боевой БД и `--probe-url` в IndexNow остаются за владельцем.
