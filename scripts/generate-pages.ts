@@ -7,7 +7,8 @@ import cities from '../src/db/seed-cities.json';
 import rawIntents from '../src/db/seed-mfo-intents.json';
 import { intentSeed } from './seed-catalog';
 import { generateStructured, type StructuredCallParams } from '../src/lib/llm';
-import { validateClaimsAgainstEvidence } from '../src/lib/content/fact-guard';
+import { LEGAL_EVIDENCE_REGISTRY } from '../src/lib/content/evidence';
+import { validateClaimsAgainstEvidence, type FactGuardOfferPromo } from '../src/lib/content/fact-guard';
 import { assertNoBlockedBrands, isMisleadingPromiseText } from '../src/lib/firewall-guard';
 import { estimateNewStandardMfoRepayment } from '../src/lib/finance/mfo-cap';
 import {
@@ -67,41 +68,29 @@ function collectAllTextBlocks(parsed: Record<string, unknown>): string[] {
   return blocks;
 }
 
-async function generatePage<T extends z.ZodType>(slug: string, params: StructuredCallParams<T>): Promise<z.infer<T>> {
+async function generatePage<T extends z.ZodType>(
+  slug: string,
+  params: StructuredCallParams<T>,
+  guardContext?: { activePromos?: readonly FactGuardOfferPromo[]; expectedH1?: string },
+): Promise<z.infer<T>> {
   try {
     const parsed = await generateStructured(params) as Record<string, unknown>;
     const title = typeof parsed.title === 'string' ? parsed.title : '';
     const description = typeof parsed.description === 'string' ? parsed.description : '';
-    const h1 = typeof parsed.h1 === 'string' ? parsed.h1 : '';
+    const h1 = guardContext?.expectedH1 ?? (typeof parsed.h1 === 'string' ? parsed.h1 : '');
     const introLead = typeof parsed.introLead === 'string' ? parsed.introLead : '';
-    const isMockMode = getEnv().LLM_MOCK_MODE === 'true';
 
-    if (!isMockMode) {
-      const guard = validateClaimsAgainstEvidence({
-        canonicalPath: `/${slug}`,
-        title,
-        description,
-        h1,
-        introLead,
-        allTextBlocks: collectAllTextBlocks(parsed),
-        activePromos: [],
-      });
-      if (!guard.valid) {
-        throw new Error(`Fact guard violation for ${slug}: ${guard.violations.join('; ')}`);
-      }
-    } else {
-      const mockGuard = validateClaimsAgainstEvidence({
-        canonicalPath: `/${slug}`,
-        title: title.replace(/0\s*%/g, ''),
-        description,
-        h1: h1.replace(/0\s*%/g, ''),
-        introLead,
-        allTextBlocks: collectAllTextBlocks(parsed),
-        activePromos: [],
-      });
-      if (!mockGuard.valid) {
-        throw new Error(`Fact guard violation for ${slug}: ${mockGuard.violations.join('; ')}`);
-      }
+    const guard = validateClaimsAgainstEvidence({
+      canonicalPath: `/${slug}`,
+      title,
+      description,
+      h1,
+      introLead,
+      allTextBlocks: collectAllTextBlocks(parsed),
+      activePromos: guardContext?.activePromos ?? [],
+    });
+    if (!guard.valid) {
+      throw new Error(`Fact guard violation for ${slug}: ${guard.violations.join('; ')}`);
     }
     return parsed as z.infer<T>;
   } catch (error) {
@@ -113,7 +102,10 @@ async function generatePage<T extends z.ZodType>(slug: string, params: Structure
   }
 }
 
-type CallOptions = Pick<StructuredCallParams<z.ZodType>, 'maxCompletionTokens' | 'onUsage'> & { feedback?: string };
+type CallOptions = Pick<StructuredCallParams<z.ZodType>, 'maxCompletionTokens' | 'onUsage'> & {
+  feedback?: string;
+  activePromos?: readonly FactGuardOfferPromo[];
+};
 
 const cityFocus = [
   'проверка возможности внесудебной подачи по материалам исполнительного производства',
@@ -259,13 +251,23 @@ async function generateIntent(intent: Pick<IntentSeed, 'slug' | 'h1' | 'intentGr
     ],
   };
 
+  const seedZeroPromos: readonly FactGuardOfferPromo[] =
+    getEnv().LLM_MOCK_MODE === 'true' && (filterRules.zeroPercentOnly || intent.slug === 'pod-0-procentov' || intent.h1.includes('0%'))
+      ? [{
+          offerSlug: 'mock-zero-promo',
+          pskPct: 0,
+          retrievedAt: LEGAL_EVIDENCE_REGISTRY[0]?.retrievedAt ?? '2026-12-09T00:00:00.000Z',
+          ttlDays: 3650,
+        }]
+      : (options.activePromos ?? []);
+
   const generated = await generatePage(slug, {
     system,
     user: options.feedback ? `${user}\n\n${options.feedback}` : user,
     schema: MfoIntentPageSchema,
     mockData,
     ...options,
-  });
+  }, { activePromos: seedZeroPromos, expectedH1: intent.h1 });
 
   return {
     slug,

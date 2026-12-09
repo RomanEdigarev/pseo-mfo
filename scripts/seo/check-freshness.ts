@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
@@ -234,22 +234,43 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
   if (args.checkUrls) {
     for (const offer of offersInput) {
       if (!offer.officialTermsUrl) continue;
-      try {
-        let res = await fetch(offer.officialTermsUrl, {
-          method: 'HEAD',
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (res.status === 405) {
-          res = await fetch(offer.officialTermsUrl, {
-            method: 'GET',
+      let status: number | 'timeout' | 'error' = 'error';
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          let res = await fetch(offer.officialTermsUrl, {
+            method: 'HEAD',
+            redirect: 'manual',
             signal: AbortSignal.timeout(8_000),
           });
+          if (res.status === 405) {
+            res = await fetch(offer.officialTermsUrl, {
+              method: 'GET',
+              redirect: 'manual',
+              signal: AbortSignal.timeout(8_000),
+            });
+          }
+          status = res.status;
+          if (status !== 429 && status < 500) break;
+        } catch (err) {
+          const msg = err instanceof Error ? err.name : '';
+          status = msg === 'TimeoutError' ? 'timeout' : 'error';
         }
-        urlCheckResults.set(offer.slug, res.status);
-      } catch (err) {
-        const msg = err instanceof Error ? err.name : '';
-        urlCheckResults.set(offer.slug, msg === 'TimeoutError' ? 'timeout' : 'error');
+        await new Promise((r) => setTimeout(r, 200 + Math.floor(Math.random() * 150)));
       }
+      urlCheckResults.set(offer.slug, status);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+
+  const outPath = path.resolve(process.cwd(), args.out);
+  const jsonOutPath = /\.md$/i.test(outPath) ? outPath.replace(/\.md$/i, '.json') : `${outPath}.json`;
+  let previousStateHash: string | null = null;
+  if (existsSync(jsonOutPath)) {
+    try {
+      const prev = JSON.parse(readFileSync(jsonOutPath, 'utf8')) as { stateHash?: unknown };
+      if (typeof prev.stateHash === 'string') previousStateHash = prev.stateHash;
+    } catch {
+      // Ignore malformed previous report
     }
   }
 
@@ -257,6 +278,7 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
     offers: offersInput,
     urlCheckResults,
     trafficComparisons,
+    previousStateHash,
   });
 
   const md = [
@@ -264,6 +286,7 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
     '',
     `- **Mode:** ${args.dryRun ? 'dry-run' : 'live'}`,
     `- **Items in Refresh Queue:** ${result.items.length}`,
+    `- **Diff Count:** ${result.diffCount}`,
     `- **Requires Human Approval:** ${result.requiresHumanApproval}`,
     `- **State Hash:** \`${result.stateHash}\``,
     '',
@@ -273,10 +296,9 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
     '',
   ].join('\n');
 
-  const outPath = path.resolve(process.cwd(), args.out);
   mkdirSync(path.dirname(outPath), { recursive: true });
   writeFileSync(outPath, md, 'utf8');
-  writeFileSync(outPath.replace(/\.md$/i, '.json'), JSON.stringify(result, null, 2), 'utf8');
+  writeFileSync(jsonOutPath, JSON.stringify(result, null, 2), 'utf8');
 
   console.log(`Freshness check complete: ${result.items.length} items queued. Report written to ${args.out}`);
   return result;
