@@ -141,6 +141,10 @@
   - Создан `scripts/release/preflight.ts`, добавлен `GET /api/health` с `APP_RELEASE_SHA`/`APP_BUILD_TIME` (`Cache-Control: no-store`), `proxy_cache off` в `nginx/site.conf` и `docs/RELEASE.md`.
   - DoD: `npm run verify` (425 тестов), `npm run release:preflight -- --json` и независимый diff-review (`APPROVE`, `272e803`).
 
+- [x] **SEO-04: Read-only SEO & Revenue Data Plane (GSC + Вебмастер v4 + Метрика Reporting + Атрибуция)**
+  - Реализованы `canonical-url.ts`, `http-client.ts`, 4 read-only адаптера (`gsc.ts`, `yandex-webmaster.ts`, `metrika-reporting.ts`, `affiliate-attribution.ts`) с фикстурами, миграция `drizzle/0006_seo_warehouse.sql` и CLI `scripts/seo/sync.ts` (`npm run seo:sync`).
+  - DoD: `npm run verify` (435 тестов), `--dry-run --fixtures` и независимый diff-review (`APPROVE`, `a756414`).
+
 ---
 ## Журнал выполненных задач
 *(Заполняется ИИ-агентом после каждого закрытого пункта)*
@@ -485,3 +489,9 @@
 - Реализован `scripts/release/preflight.ts` (`release:preflight` в `package.json`) с Zod-схемой, проверкой миграций Drizzle, `Dockerfile`/`.dockerignore` и опциональным `--deployed-url`.
 - В `Dockerfile` добавлены `APP_RELEASE_SHA` и `APP_BUILD_TIME`, создан `src/app/api/health/route.ts` (`Cache-Control: no-store`), в `nginx/site.conf` отключено кэширование `/api/health`, добавлена документация `docs/RELEASE.md`.
 - Прошли `npm run verify` (38 тест-файлов, 425 тестов), `npm run release:preflight -- --json` и независимый diff-review (`APPROVE`, `de78010...272e803`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-09 — SEO-04. Read-only SEO & Revenue Data Plane и миграция `0006` (`a756414`)
+
+- Добавлены `canonical-url.ts`, `http-client.ts` (retry+jitter на 429/408/5xx, немедленный abort на 401/403, маскировка секретов, Zod), `gsc.ts`, `yandex-webmaster.ts` (`RETENTION_GAP_WARNING`), `metrika-reporting.ts`, `affiliate-attribution.ts` (дедупликация мультикликов, late postback, `pending` отдельно от `paid`, `unmatchedReconciliationQueue`).
+- Добавлены `drizzle/0006_seo_warehouse.sql`, `warehouse-store.ts` и CLI `scripts/seo/sync.ts` (`npm run seo:sync`).
+- Прошли `npm run verify` (40 тест-файлов, 435 тестов), `--dry-run --fixtures` и независимый diff-review (`APPROVE`, `62e4dde...a756414`). Направлен на публикацию в `origin/main` и релиз на VPS.
