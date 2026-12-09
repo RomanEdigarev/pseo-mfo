@@ -14,6 +14,7 @@ export interface RobotsTxtAudit {
   ok: boolean;
   hasCleanParam: boolean;
   allowsRoot: boolean;
+  allowsDatasets: boolean;
   disallowsApi: boolean;
   hasSitemapDirective: boolean;
   blocksAll: boolean;
@@ -79,6 +80,7 @@ export function auditRobotsTxt(
 
   const hasCleanParam = lines.some((line) => /^Clean-param:\s*ysclid&utm&etext$/i.test(line));
   const allowsRoot = lines.some((line) => /^Allow:\s*\/$/i.test(line));
+  const allowsDatasets = lines.some((line) => /^Allow:\s*\/api\/datasets\/$/i.test(line));
   const disallowsApi = lines.some((line) => /^Disallow:\s*\/api\/$/i.test(line));
   const expectedSitemap = `Sitemap: ${new URL('/sitemap.xml', expectedOrigin).href}`;
   const hasSitemapDirective = lines.some((line) => line === expectedSitemap);
@@ -87,6 +89,7 @@ export function auditRobotsTxt(
   const issues: string[] = [];
   if (!hasCleanParam) issues.push('Missing Clean-param: ysclid&utm&etext');
   if (!allowsRoot) issues.push('Missing Allow: /');
+  if (!allowsDatasets) issues.push('Missing Allow: /api/datasets/');
   if (!disallowsApi) issues.push('Missing Disallow: /api/');
   if (!hasSitemapDirective) issues.push(`Missing ${expectedSitemap}`);
   if (blocksAll) issues.push('Contains global Disallow: /');
@@ -95,6 +98,7 @@ export function auditRobotsTxt(
     ok: issues.length === 0,
     hasCleanParam,
     allowsRoot,
+    allowsDatasets,
     disallowsApi,
     hasSitemapDirective,
     blocksAll,

@@ -8,12 +8,6 @@ const title = 'Займы онлайн по сумме, сроку и спосо
 const description = 'Подборки микрозаймов по сумме и сроку, с переводом по СБП, акцией 0%, картами с грейс-периодом, рефинансированием и для нерезидентов СНГ.';
 const path = clusterPaths.mfo_intent;
 
-const LOCALE_LABELS: Record<'uz' | 'tg' | 'ky', string> = {
-  uz: 'O‘zbekcha (UZ)',
-  tg: 'Тоҷикӣ (TG)',
-  ky: 'Кыргызча (KY)',
-};
-
 export async function generateMetadata() {
   await connection();
   return { title: `${title} — Опора`, description, ...canonicalMetadata(path) };
@@ -70,7 +64,7 @@ export default async function LoanDirectoryPage() {
                             title={label}
                             className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-teal-800 hover:border-teal-700"
                           >
-                            {LOCALE_LABELS[locale]}
+                            {`${label} · ${locale.toUpperCase()}`}
                           </Link>
                         ))}
                       </div>

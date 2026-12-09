@@ -1,10 +1,15 @@
 import { desc, eq } from 'drizzle-orm';
 import { offers, seoIndexnowEvents } from '@/db/schema';
 import { getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
-import { isBlockedBrandText } from '@/lib/firewall-guard';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { PublicOffer } from '@/lib/offer-publication';
 import { computePseoPageContentHash, resolveHonestLastmod } from '@/lib/seo/content-hash';
-import { matchPageActiveOffers, toContentHashOffers } from '@/lib/seo/url-inventory';
+import {
+  extractCostExample,
+  loadPublicOfferCatalogs,
+  matchPageActiveOffers,
+  toContentHashOffers,
+} from '@/lib/seo/url-inventory';
 import { listPublishedPages } from './load-page';
 import { calculatorPaths, clusterPaths, pseoPath, sitePaths } from './urls';
 
@@ -39,53 +44,24 @@ function toValidDate(raw?: string): Date | undefined {
 
 interface SitemapLastmodContext {
   catalog: PublicMfoOffer[];
+  partnerOffers: PublicOffer[];
   offerUpdatedAtById: Map<number, Date>;
   lastIndexNowByPath: Map<string, { contentHash: string; lastmod: string }>;
 }
 
 async function loadSitemapLastmodContext(): Promise<SitemapLastmodContext> {
   if (!hasDatabaseUrl()) {
-    return { catalog: [], offerUpdatedAtById: new Map(), lastIndexNowByPath: new Map() };
+    return { catalog: [], partnerOffers: [], offerUpdatedAtById: new Map(), lastIndexNowByPath: new Map() };
   }
 
   const { db } = await import('@/db');
-  const activeOffersRows = await db.select().from(offers).where(eq(offers.isActive, true));
+  const [{ mfoCatalog: catalog, partnerOffers }, activeOffersDates] = await Promise.all([
+    loadPublicOfferCatalogs(),
+    db.select({ id: offers.id, updatedAt: offers.updatedAt }).from(offers).where(eq(offers.isActive, true)),
+  ]);
   const offerUpdatedAtById = new Map<number, Date>();
-  const catalog: PublicMfoOffer[] = [];
-
-  for (const o of activeOffersRows) {
-    if (isBlockedBrandText(o.slug) || o.category !== 'mfo') continue;
+  for (const o of activeOffersDates) {
     offerUpdatedAtById.set(o.id, o.updatedAt);
-    catalog.push({
-      id: o.id,
-      slug: o.slug,
-      isActive: o.isActive,
-      category: 'mfo',
-      title: o.title,
-      legalEntity: o.legalEntity,
-      inn: o.inn,
-      erid: o.erid,
-      rateText: o.rateText,
-      pskText: o.pskText,
-      officialTermsUrl: '',
-      minAmountRub: o.minAmountRub,
-      maxAmountRub: o.maxAmountRub,
-      minTermDays: o.minTermDays,
-      maxTermDays: o.maxTermDays,
-      dailyRatePct: Number(o.dailyRatePct),
-      isZeroPercentFirstLoan: o.isZeroPercentFirstLoan,
-      acceptsBadCredit: o.acceptsBadCredit,
-      isRoundTheClock: o.isRoundTheClock,
-      noPhoneCalls: o.noPhoneCalls,
-      ageMin: o.ageMin,
-      ageMax: o.ageMax,
-      approvalRatePct: o.approvalRatePct,
-      payoutMethods: o.payoutMethods,
-      hasSbp: o.payoutMethods.includes('sbp'),
-      epcRub: Number(o.epcRub),
-      priorityWeight: o.priorityWeight,
-      intentTags: o.intentTags,
-    });
   }
 
   const lastIndexNowByPath = new Map<string, { contentHash: string; lastmod: string }>();
@@ -107,7 +83,7 @@ async function loadSitemapLastmodContext(): Promise<SitemapLastmodContext> {
     // Table may not exist yet before migration 0007 is applied
   }
 
-  return { catalog, offerUpdatedAtById, lastIndexNowByPath };
+  return { catalog, partnerOffers, offerUpdatedAtById, lastIndexNowByPath };
 }
 
 export async function getSitemapEntries(cluster: SitemapCluster): Promise<SitemapEntry[]> {
@@ -132,7 +108,10 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
   }
   for (const { slug, page } of published) {
     const path = pseoPath(cluster, slug);
-    const matchedOffers = matchPageActiveOffers(cluster, slug, page.filterRulesJson, context.catalog);
+    const matchedOffers = matchPageActiveOffers(cluster, slug, page.filterRulesJson, context.catalog, {
+      partnerOffers: context.partnerOffers,
+      costExample: extractCostExample(page.contentJson),
+    });
     const contentHash = computePseoPageContentHash({
       canonicalPath: path,
       title: page.title,

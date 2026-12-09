@@ -6,6 +6,7 @@ describe('eligibility zero-PII URL state', () => {
   it('restores whitelisted parameters and strips potential PII parameters', () => {
     const parsed = parseEligibilitySearchParams({
       regime: '2027_apr',
+      pskPct: '180',
       activeExpensiveLoans: '1',
       daysSinceClose: '2',
       hasEbs: 'yes',
@@ -18,6 +19,7 @@ describe('eligibility zero-PII URL state', () => {
 
     expect(parsed).toEqual({
       regime: '2027_apr',
+      pskPct: 180,
       activeExpensiveLoans: 1,
       daysSinceClose: 2,
       hasEbs: 'yes',
@@ -27,6 +29,7 @@ describe('eligibility zero-PII URL state', () => {
 
     const shareUrl = buildEligibilityShareUrl('https://opora-dolg.ru', parsed);
     expect(shareUrl).toContain('regime=2027_apr');
+    expect(shareUrl).toContain('pskPct=180');
     expect(shareUrl).toContain('activeExpensiveLoans=1');
     expect(shareUrl).not.toContain('phone');
     expect(shareUrl).not.toContain('7999');
@@ -37,6 +40,7 @@ describe('eligibility zero-PII URL state', () => {
   it('ignores out-of-range values and keeps canonical clean without query string', () => {
     const parsed = parseEligibilitySearchParams({
       regime: 'invalid',
+      pskPct: '500',
       activeExpensiveLoans: '99',
       daysSinceClose: '-5',
       hasEbs: 'maybe',

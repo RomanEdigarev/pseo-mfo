@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
@@ -214,10 +215,12 @@ export function parseWeeklyReportArgs(argv: readonly string[]): {
   date: string;
   outDir: string;
   spendFile: string | null;
+  refreshInputs: boolean;
 } {
   let date = new Date().toISOString().slice(0, 10);
   let outDir = 'reports/weekly';
   let spendFile: string | null = null;
+  let refreshInputs = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -236,11 +239,13 @@ export function parseWeeklyReportArgs(argv: readonly string[]): {
       if (!val || val.startsWith('--')) throw new Error('--spend-file requires a path');
       spendFile = val;
       i += 1;
+    } else if (arg === '--refresh-inputs') {
+      refreshInputs = true;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { date, outDir, spendFile };
+  return { date, outDir, spendFile, refreshInputs };
 }
 
 function unknownMetric<T>(cohort: string): MetricEnvelope<T> {
@@ -258,6 +263,26 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
   loadEnvConfig(process.cwd());
   const args = parseWeeklyReportArgs(argv);
   const rootDir = process.cwd();
+
+  if (args.refreshInputs) {
+    const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+    for (const script of [
+      'scripts/seo/audit-index.ts',
+      'scripts/seo/check-freshness.ts',
+      'scripts/seo/build-opportunities.ts',
+    ]) {
+      execFileSync(npxBin, ['tsx', script], { cwd: rootDir, stdio: 'inherit' });
+    }
+  }
+
+  const staleArtifacts: string[] = [];
+  const staleCutoffMs = Date.now() - 24 * 3_600_000;
+  for (const rel of ['tmp/index-audit.json', 'tmp/freshness-report.json', 'tmp/opportunity-queue.json']) {
+    const abs = path.resolve(rootDir, rel);
+    if (existsSync(abs) && statSync(abs).mtimeMs < staleCutoffMs) {
+      staleArtifacts.push(rel);
+    }
+  }
 
   const aliceAiLastEntry = parseLastAliceAiEntry(path.join(rootDir, 'docs/ALICE_AI_LOG.md'));
   let spendLedger: WeeklyReportInput['spendLedger'] = { totalSpendRub: 'UNKNOWN', period: 'N/A' };
@@ -541,6 +566,15 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     } else if (techRate >= DEFAULT_WAVE_GATE_CONFIG.maxTechnicalFailureRate) {
       decisionFlags.push({ flag: 'HOLD', scope: 'CrawlSurface', reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% >= 5%`, metricRef: 'indexation.byStatus.TECHNICAL_BLOCK' });
     }
+  }
+
+  for (const staleRel of staleArtifacts) {
+    decisionFlags.push({
+      flag: 'HOLD',
+      scope: 'InputFreshness',
+      reason: `STALE_INPUT_ARTIFACT: ${staleRel} is older than 24h (run with --refresh-inputs)`,
+      metricRef: staleRel,
+    });
   }
 
   if (decisionFlags.length === 0) {

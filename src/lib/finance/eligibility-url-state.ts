@@ -8,6 +8,7 @@ const yesNoSchema = z.enum(['yes', 'no']);
 
 export const eligibilityQuerySchema = z.object({
   regime: eligibilityRegimeSchema.optional(),
+  pskPct: z.coerce.number().min(0).max(365).optional(),
   activeExpensiveLoans: z.coerce.number().int().min(0).max(5).optional(),
   daysSinceClose: z.coerce.number().int().min(0).max(30).optional(),
   hasEbs: yesNoSchema.optional(),
@@ -28,6 +29,12 @@ export function parseEligibilitySearchParams(
 
   const regime = eligibilityRegimeSchema.safeParse(firstValue(raw.regime));
   if (regime.success) result.regime = regime.data;
+
+  const pskRaw = firstValue(raw.pskPct);
+  if (pskRaw !== undefined && /^\d+(?:\.\d+)?$/.test(pskRaw)) {
+    const psk = z.coerce.number().min(0).max(365).safeParse(pskRaw);
+    if (psk.success) result.pskPct = psk.data;
+  }
 
   const activeRaw = firstValue(raw.activeExpensiveLoans);
   if (activeRaw !== undefined && /^\d+$/.test(activeRaw)) {
@@ -58,8 +65,9 @@ export function buildEligibilityShareUrl(origin: string, state: EligibilityUrlSt
   const parsed = eligibilityQuerySchema.safeParse(state);
   if (!parsed.success) return url.href;
 
-  const { regime, activeExpensiveLoans, daysSinceClose, hasEbs, hasSelfBan, fincertRisk } = parsed.data;
+  const { regime, pskPct, activeExpensiveLoans, daysSinceClose, hasEbs, hasSelfBan, fincertRisk } = parsed.data;
   if (regime !== undefined) url.searchParams.set('regime', regime);
+  if (pskPct !== undefined) url.searchParams.set('pskPct', String(pskPct));
   if (activeExpensiveLoans !== undefined) url.searchParams.set('activeExpensiveLoans', String(activeExpensiveLoans));
   if (daysSinceClose !== undefined) url.searchParams.set('daysSinceClose', String(daysSinceClose));
   if (hasEbs !== undefined) url.searchParams.set('hasEbs', hasEbs);

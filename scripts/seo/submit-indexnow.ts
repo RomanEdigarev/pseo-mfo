@@ -1,10 +1,9 @@
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
 import { desc, eq } from 'drizzle-orm';
-import { offers, pages, seoIndexnowEvents } from '@/db/schema';
+import { pages, seoIndexnowEvents } from '@/db/schema';
 import { getIndexNowKey, getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
-import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
 import { pseoSlug } from '@/lib/pseo/page-record';
 import { computePseoPageContentHash, computeStaticPageContentHash } from '@/lib/seo/content-hash';
@@ -15,7 +14,13 @@ import {
   type IndexNowPageState,
   type LastSuccessfulIndexNowEvent,
 } from '@/lib/seo/indexnow-queue';
-import { getStaticInventoryPaths, matchPageActiveOffers, toContentHashOffers } from '@/lib/seo/url-inventory';
+import {
+  extractCostExample,
+  getStaticInventoryPaths,
+  loadPublicOfferCatalogs,
+  matchPageActiveOffers,
+  toContentHashOffers,
+} from '@/lib/seo/url-inventory';
 
 export function parseSubmitIndexNowArgs(argv: readonly string[]): { execute: boolean } {
   let execute = false;
@@ -55,39 +60,7 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
   if (hasDatabaseUrl()) {
     const { db } = await import('@/db');
     try {
-      const activeOffersRows = await db.select().from(offers).where(eq(offers.isActive, true));
-      const catalog: PublicMfoOffer[] = activeOffersRows
-        .filter((o) => !isBlockedBrandText(o.slug) && o.category === 'mfo')
-        .map((o) => ({
-          id: o.id,
-          slug: o.slug,
-          isActive: o.isActive,
-          category: 'mfo',
-          title: o.title,
-          legalEntity: o.legalEntity,
-          inn: o.inn,
-          erid: o.erid,
-          rateText: o.rateText,
-          pskText: o.pskText,
-          officialTermsUrl: '',
-          minAmountRub: o.minAmountRub,
-          maxAmountRub: o.maxAmountRub,
-          minTermDays: o.minTermDays,
-          maxTermDays: o.maxTermDays,
-          dailyRatePct: Number(o.dailyRatePct),
-          isZeroPercentFirstLoan: o.isZeroPercentFirstLoan,
-          acceptsBadCredit: o.acceptsBadCredit,
-          isRoundTheClock: o.isRoundTheClock,
-          noPhoneCalls: o.noPhoneCalls,
-          ageMin: o.ageMin,
-          ageMax: o.ageMax,
-          approvalRatePct: o.approvalRatePct,
-          payoutMethods: o.payoutMethods,
-          hasSbp: o.payoutMethods.includes('sbp'),
-          epcRub: Number(o.epcRub),
-          priorityWeight: o.priorityWeight,
-          intentTags: o.intentTags,
-        }));
+      const { mfoCatalog: catalog, partnerOffers } = await loadPublicOfferCatalogs();
 
       const dbPages = await db.select().from(pages).orderBy(desc(pages.isPublished), pages.id);
       const seenDbPaths = new Set<string>();
@@ -102,7 +75,10 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
         if (seenDbPaths.has(canonicalPath)) continue;
         seenDbPaths.add(canonicalPath);
 
-        const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog);
+        const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog, {
+          partnerOffers,
+          costExample: extractCostExample(row.contentJson),
+        });
 
         currentPagesMap.set(canonicalPath, {
           canonicalPath,

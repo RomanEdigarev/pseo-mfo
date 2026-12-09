@@ -4,10 +4,11 @@ import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { GET as getRobotsTxt } from '@/app/robots.txt/route';
-import { offers, pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
+import { pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
 import { getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { PublicOffer } from '@/lib/offer-publication';
 import { pseoSlug, type PageCluster, type PageFilters } from '@/lib/pseo/page-record';
 import { getAllSitemapPaths } from '@/lib/pseo/sitemap';
 import {
@@ -21,7 +22,9 @@ import {
 import { buildCrawlAuditReport, formatCrawlAuditMarkdown } from '@/lib/seo/crawl-audit';
 import {
   buildUrlInventory,
+  extractCostExample,
   getStaticInventoryPaths,
+  loadPublicOfferCatalogs,
   loadWavePathSets,
   matchPageActiveOffers,
   parseYandexExcludedReason,
@@ -53,7 +56,7 @@ export function parseAuditArgs(argv: readonly string[]): { out: string; fixtures
   return { out, fixtures };
 }
 
-function loadLocalPreviewPages(rootDir: string): Array<{
+export function loadLocalPreviewPages(rootDir: string): Array<{
   canonicalPath: string;
   cluster: PageCluster;
   slug: string;
@@ -153,6 +156,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
 
   let sitemapPaths: string[] = [];
   let catalog: PublicMfoOffer[] = [];
+  let partnerOffers: PublicOffer[] = [];
   const yandexLatest = new Map<string, { verdict: string; excludedReason: string | null; canonicalDeclared: string | null; lastCrawlAt: Date | null }>();
   const googleLatest = new Map<string, { verdict: string; excludedReason: string | null; canonicalDeclared: string | null; canonicalSelected: string | null; lastCrawlAt: Date | null }>();
   const search28d = new Map<string, { impressions: number; clicks: number }>();
@@ -163,41 +167,9 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
     try {
       sitemapPaths = await getAllSitemapPaths();
 
-      const activeOffersRows = await db.select().from(offers).where(eq(offers.isActive, true));
-      catalog = activeOffersRows
-        .filter((o) => !isBlockedBrandText(o.slug) && o.category === 'mfo')
-        .map((o) => ({
-          id: o.id,
-          slug: o.slug,
-          isActive: o.isActive,
-          category: 'mfo' as const,
-          title: o.title,
-          badge: o.badge,
-          legalEntity: o.legalEntity,
-          inn: o.inn,
-          erid: o.erid,
-          rateText: o.rateText,
-          pskText: o.pskText,
-          officialTermsUrl: '',
-          minAmountRub: o.minAmountRub,
-          maxAmountRub: o.maxAmountRub,
-          minTermDays: o.minTermDays,
-          maxTermDays: o.maxTermDays,
-          dailyRatePct: Number(o.dailyRatePct),
-          isZeroPercentFirstLoan: o.isZeroPercentFirstLoan,
-          acceptsBadCredit: o.acceptsBadCredit,
-          isRoundTheClock: o.isRoundTheClock,
-          noPhoneCalls: o.noPhoneCalls,
-          ageMin: o.ageMin,
-          ageMax: o.ageMax,
-          approvalRatePct: o.approvalRatePct,
-          payoutMethods: o.payoutMethods,
-          features: o.features,
-          hasSbp: o.payoutMethods.includes('sbp'),
-          epcRub: Number(o.epcRub),
-          priorityWeight: o.priorityWeight,
-          intentTags: o.intentTags,
-        }));
+      const loadedCatalogs = await loadPublicOfferCatalogs();
+      catalog = loadedCatalogs.mfoCatalog;
+      partnerOffers = loadedCatalogs.partnerOffers;
 
       const snapshots = await db
         .select()
@@ -238,7 +210,10 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
         if (!pseoSlug.safeParse(routeSlug).success || isBlockedBrandText(routeSlug)) continue;
         const canonicalPath = pseoPath(row.cluster, routeSlug);
         if (inputMap.has(canonicalPath)) continue;
-        const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog);
+        const matchedOffers = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalog, {
+          partnerOffers,
+          costExample: extractCostExample(row.contentJson),
+        });
         const y = yandexLatest.get(canonicalPath);
         const g = googleLatest.get(canonicalPath);
         const s = search28d.get(canonicalPath);
@@ -258,7 +233,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
             activeOffers: toContentHashOffers(matchedOffers),
           }),
           activeOffersCount: matchedOffers.length,
-          hasEmptyShowcase: row.cluster === 'mfo_intent' && matchedOffers.length === 0,
+          hasEmptyShowcase: (row.cluster === 'mfo_intent' || row.cluster === 'bfl_city') && matchedOffers.length === 0,
           inSitemap: sitemapSet.has(canonicalPath),
           declaredCanonical: new URL(canonicalPath, origin).href,
           httpStatus: null,
@@ -289,7 +264,10 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
     sitemapPaths = [...localSitemapSet].sort();
 
     for (const row of localPages) {
-      const matchedOffers = matchPageActiveOffers(row.cluster, row.slug, row.filterRulesJson, catalog);
+      const matchedOffers = matchPageActiveOffers(row.cluster, row.slug, row.filterRulesJson, catalog, {
+        partnerOffers,
+        costExample: extractCostExample(row.contentJson),
+      });
       inputMap.set(row.canonicalPath, {
         canonicalPath: row.canonicalPath,
         cluster: row.cluster,
@@ -305,7 +283,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
           activeOffers: toContentHashOffers(matchedOffers),
         }),
         activeOffersCount: matchedOffers.length,
-        hasEmptyShowcase: row.cluster === 'mfo_intent' && matchedOffers.length === 0,
+        hasEmptyShowcase: (row.cluster === 'mfo_intent' || row.cluster === 'bfl_city') && matchedOffers.length === 0,
         inSitemap: localSitemapSet.has(row.canonicalPath),
         declaredCanonical: new URL(row.canonicalPath, origin).href,
         httpStatus: null,

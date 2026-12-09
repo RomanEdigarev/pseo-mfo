@@ -1,4 +1,5 @@
 import type { SearchDailyRow, SearchEngine } from '@/lib/analytics/types';
+import { SITE_WIDE_CANONICAL_PATH } from '@/lib/analytics/yandex-webmaster';
 
 export type OpportunityCategory =
   | 'CANNIBALIZATION'
@@ -139,6 +140,7 @@ export function analyzeQueryUrlGraph(input: {
   const pageTotalImpressions = new Map<string, number>();
 
   for (const row of input.searchRows) {
+    if (row.canonicalPath === SITE_WIDE_CANONICAL_PATH) continue;
     if (row.query === null) {
       pageTotalImpressions.set(
         row.canonicalPath,

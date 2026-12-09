@@ -8,6 +8,7 @@ export function GET(): Response {
   return new Response([
     'User-agent: *',
     'Allow: /',
+    'Allow: /api/datasets/',
     'Disallow: /api/',
     'Clean-param: ysclid&utm&etext',
     '',

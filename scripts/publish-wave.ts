@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { offers, pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
+import { pages, seoIndexSnapshots, seoSearchDaily } from '@/db/schema';
 import { buildAffiliateAttribution } from '@/lib/analytics/affiliate-attribution';
 import type { SearchDailyRow } from '@/lib/analytics/types';
 import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
@@ -13,6 +13,7 @@ import { hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
 import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
+import { loadPublicOfferCatalogs } from '@/lib/seo/url-inventory';
 import {
   evaluatePreviousWaveGate,
   evaluateWaveCandidates,
@@ -219,8 +220,38 @@ export async function runPublishWave(
           }
         }
 
-        const activeOfferRows = await db.select().from(offers).where(eq(offers.isActive, true));
-        const mfoOffersCount = activeOfferRows.filter((o) => o.category === 'mfo' && !isBlockedBrandText(o.slug)).length;
+        const { mfoCatalog, partnerOffers } = await loadPublicOfferCatalogs();
+        const commercialCategoriesActiveOffers: Record<string, number> = {};
+        if (!allowToolOnlyCluster) {
+          const seedIntentCategories = new Set<string>();
+          if (args.clusters.includes('mfo_intent')) {
+            const seedIntentsRaw = JSON.parse(
+              readFileSync(path.join(rootDir, 'src/db/seed-mfo-intents.json'), 'utf8'),
+            ) as Array<{ slug: string; filterRules?: { categories?: string[] } }>;
+            for (const item of seedIntentsRaw) {
+              if (dbPublishedSlugs.has(item.slug)) continue;
+              for (const cat of item.filterRules?.categories ?? ['mfo']) {
+                if (cat === 'mfo' || cat === 'credit_card' || cat === 'refinance') {
+                  seedIntentCategories.add(cat);
+                }
+              }
+            }
+          }
+          if (seedIntentCategories.size === 0) seedIntentCategories.add('mfo');
+          if (seedIntentCategories.has('mfo')) {
+            commercialCategoriesActiveOffers.mfo = mfoCatalog.length;
+          }
+          if (seedIntentCategories.has('credit_card')) {
+            commercialCategoriesActiveOffers.credit_card = partnerOffers.filter(
+              (o) => o.category === 'credit_card',
+            ).length;
+          }
+          if (seedIntentCategories.has('refinance')) {
+            commercialCategoriesActiveOffers.refinance = partnerOffers.filter(
+              (o) => o.category === 'refinance',
+            ).length;
+          }
+        }
         const t518 = JSON.parse(readFileSync(path.join(rootDir, 'src/db/generated-t5-18-pages.json'), 'utf8')) as {
           intents: Array<{ slug: string }>;
           guides: Array<{ slug: string; cluster: 'scenario' | 'calculator' }>;
@@ -263,7 +294,7 @@ export async function runPublishWave(
           technicalBlockCount,
           lowQualityCount,
           unresolvedCannibalizationCount: cannibalReport.cannibalization.length,
-          commercialCategoriesActiveOffers: allowToolOnlyCluster ? {} : { mfo: mfoOffersCount },
+          commercialCategoriesActiveOffers,
           allowToolOnlyCluster,
           organicOutboundSessions: attribution.totals.uniqueOutboundSessions,
           approvedRevenuePerSessionRub: attribution.totals.approvedRevenuePerSession,

@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
+import { eq } from 'drizzle-orm';
+import { seoIndexSnapshots } from '@/db/schema';
 import {
   buildAffiliateAttribution,
   type AffiliateAttributionReport,
@@ -22,7 +24,8 @@ import {
   upsertSearchDailyRows,
 } from '@/lib/analytics/warehouse-store';
 import { fetchYandexIndexSamples, fetchYandexQueryAnalytics } from '@/lib/analytics/yandex-webmaster';
-import { getSeoAnalyticsConfig, hasDatabaseUrl, type SeoAnalyticsConfig } from '@/lib/env';
+import { getSeoAnalyticsConfig, getSiteOrigin, hasDatabaseUrl, type SeoAnalyticsConfig } from '@/lib/env';
+import { getAllSitemapPaths } from '@/lib/pseo/sitemap';
 
 const ALL_SOURCES: readonly SyncSourceName[] = ['gsc', 'yandex', 'metrika', 'affiliate'];
 
@@ -259,7 +262,34 @@ export async function runSeoSync(
           accessToken,
           ...window,
         });
-        const inspectionUrls = [...new Set(rows.filter((r) => r.query === null).map((r) => `https://opora-dolg.ru${r.canonicalPath}`))];
+        const basePaths = new Set(rows.filter((r) => r.query === null).map((r) => r.canonicalPath));
+        if (dbAvailable && !args.fixtures) {
+          const { db } = await import('@/db');
+          const [sitemapPaths, googleSnaps] = await Promise.all([
+            getAllSitemapPaths(),
+            db
+              .select({
+                canonicalPath: seoIndexSnapshots.canonicalPath,
+                checkedAt: seoIndexSnapshots.checkedAt,
+              })
+              .from(seoIndexSnapshots)
+              .where(eq(seoIndexSnapshots.engine, 'google')),
+          ]);
+          const latestCheckedByPath = new Map<string, number>();
+          for (const snap of googleSnaps) {
+            const ts = snap.checkedAt.getTime();
+            const prev = latestCheckedByPath.get(snap.canonicalPath) ?? 0;
+            if (ts > prev) latestCheckedByPath.set(snap.canonicalPath, ts);
+          }
+          const sevenDaysAgoMs = Date.now() - 7 * 86_400_000;
+          const staleOrMissing = sitemapPaths
+            .filter((p) => !basePaths.has(p) && (latestCheckedByPath.get(p) ?? 0) < sevenDaysAgoMs)
+            .sort((a, b) => (latestCheckedByPath.get(a) ?? 0) - (latestCheckedByPath.get(b) ?? 0))
+            .slice(0, 40);
+          for (const p of staleOrMissing) basePaths.add(p);
+        }
+        const siteOrigin = getSiteOrigin();
+        const inspectionUrls = [...basePaths].map((p) => `${siteOrigin}${p}`);
         const snapshots = await fetchGscUrlInspection(client, inspectionUrls, {
           siteUrl: effectiveConfig.gsc.siteUrl,
           accessToken,

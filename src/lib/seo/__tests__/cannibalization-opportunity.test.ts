@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SITE_WIDE_CANONICAL_PATH } from '@/lib/analytics/yandex-webmaster';
 import { analyzeQueryUrlGraph } from '../cannibalization';
 import { rankOpportunities, scoreOpportunity } from '../opportunity-score';
 import { runFunctionalValueAudit } from '../value-audit';
@@ -120,5 +121,49 @@ describe('cannibalization, value-audit, and OpportunityScore', () => {
     expect(audit.pages.find((p) => p.canonicalPath === '/zaimy/b')?.recommendation).toBe('MERGE_CANDIDATE');
     expect(audit.pages.find((p) => p.canonicalPath === '/zaimy/empty-no-util')?.recommendation).toBe('NOINDEX_CANDIDATE');
     expect(audit.pages.every((p) => p.declaredValueProposition.length > 0)).toBe(true);
+  });
+
+  it('ignores __SITE_WIDE__ rows in analyzeQueryUrlGraph', () => {
+    const report = analyzeQueryUrlGraph({
+      searchRows: [
+        {
+          date: '2026-12-01',
+          engine: 'yandex',
+          canonicalPath: SITE_WIDE_CANONICAL_PATH,
+          query: 'займ без отказа',
+          device: 'ALL',
+          impressions: 500,
+          clicks: 10,
+          ctr: 0.02,
+          position: 7,
+        },
+        {
+          date: '2026-12-01',
+          engine: 'yandex',
+          canonicalPath: SITE_WIDE_CANONICAL_PATH,
+          query: 'банкротство физлиц',
+          device: 'ALL',
+          impressions: 400,
+          clicks: 8,
+          ctr: 0.02,
+          position: 9,
+        },
+        {
+          date: '2026-12-01',
+          engine: 'yandex',
+          canonicalPath: SITE_WIDE_CANONICAL_PATH,
+          query: 'кредитные карты',
+          device: 'ALL',
+          impressions: 300,
+          clicks: 6,
+          ctr: 0.02,
+          position: 10,
+        },
+      ],
+    });
+
+    expect(report.graphs.yandex).toHaveLength(0);
+    expect(report.multiIntent).toHaveLength(0);
+    expect(report.strikingDistance).toHaveLength(0);
   });
 });

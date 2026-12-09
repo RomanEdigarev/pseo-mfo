@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeCanonicalPath } from '@/lib/analytics/canonical-url';
+import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { getIntentPreview, getMfoIntentPreset } from '@/lib/mfo/intent';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
+import type { PublicOffer } from '@/lib/offer-publication';
 import {
   calculatorPaths,
   clusterPaths,
@@ -11,7 +14,7 @@ import {
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
-import type { PageCluster, PageFilters } from '@/lib/pseo/page-record';
+import type { CostExample, PageCluster, PageFilters } from '@/lib/pseo/page-record';
 import { computePageContentHash, type ContentHashOfferInput } from './content-hash';
 
 export const YANDEX_EXCLUDED_REASONS = [
@@ -319,30 +322,84 @@ export function resolveWave(
   return 'other';
 }
 
+export async function loadPublicOfferCatalogs(): Promise<{
+  mfoCatalog: PublicMfoOffer[];
+  partnerOffers: PublicOffer[];
+}> {
+  const [mfoCatalog, partnerOffers] = await Promise.all([
+    loadMfoCatalog(true),
+    loadPartnerOffers(['credit_card', 'refinance', 'bfl']),
+  ]);
+  return {
+    mfoCatalog: mfoCatalog ?? [],
+    partnerOffers: partnerOffers ?? [],
+  };
+}
+
+export function extractCostExample(contentJson: unknown): CostExample | undefined {
+  if (
+    contentJson &&
+    typeof contentJson === 'object' &&
+    'kind' in contentJson &&
+    contentJson.kind === 'mfo_intent' &&
+    'costExample' in contentJson
+  ) {
+    return (contentJson as { costExample?: CostExample }).costExample;
+  }
+  return undefined;
+}
+
 export function matchPageActiveOffers(
   cluster: PageCluster,
   slug: string,
   rules: PageFilters,
   catalog: PublicMfoOffer[],
-): PublicMfoOffer[] {
+  options?: {
+    partnerOffers?: PublicOffer[];
+    costExample?: CostExample;
+  },
+): PublicOffer[] {
+  if (cluster === 'bfl_city') {
+    const partners = options?.partnerOffers ?? [];
+    const cats = rules.categories.filter((c) => c !== 'mfo');
+    if (cats.length > 0) {
+      return partners.filter((o) => (cats as readonly string[]).includes(o.category));
+    }
+    return partners.filter((o) => o.category === 'bfl');
+  }
   if (cluster !== 'mfo_intent') return [];
-  const preset = getMfoIntentPreset(rules);
+  const preset = getMfoIntentPreset(rules, options?.costExample);
+  const alternatives = rules.categories.filter(
+    (category): category is 'credit_card' | 'refinance' =>
+      category === 'credit_card' || category === 'refinance',
+  );
+  if (!rules.categories.includes('mfo') && alternatives.length > 0) {
+    const partners = options?.partnerOffers ?? [];
+    return partners
+      .filter(
+        (offer) =>
+          (alternatives as readonly string[]).includes(offer.category) &&
+          preset.amountRub >= offer.minAmountRub &&
+          preset.amountRub <= offer.maxAmountRub,
+      )
+      .slice(0, 6);
+  }
   return getIntentPreview(catalog, preset, undefined, slug);
 }
 
-export function toContentHashOffers(matched: readonly PublicMfoOffer[]): ContentHashOfferInput[] {
+export function toContentHashOffers(matched: readonly PublicOffer[]): ContentHashOfferInput[] {
   return matched.map((offer) => ({
     id: offer.id,
-    slug: offer.slug,
+    slug: 'slug' in offer && typeof offer.slug === 'string' ? offer.slug : String(offer.id),
     title: offer.title,
-    dailyRatePct: offer.dailyRatePct,
+    dailyRatePct: 'dailyRatePct' in offer ? Number(offer.dailyRatePct) : 0,
     minAmountRub: offer.minAmountRub,
     maxAmountRub: offer.maxAmountRub,
-    minTermDays: offer.minTermDays,
-    maxTermDays: offer.maxTermDays,
+    minTermDays: 'minTermDays' in offer && typeof offer.minTermDays === 'number' ? offer.minTermDays : 0,
+    maxTermDays: 'maxTermDays' in offer && typeof offer.maxTermDays === 'number' ? offer.maxTermDays : 0,
     rateText: offer.rateText,
     pskText: offer.pskText,
-    isZeroPercentFirstLoan: offer.isZeroPercentFirstLoan,
+    isZeroPercentFirstLoan: 'isZeroPercentFirstLoan' in offer ? Boolean(offer.isZeroPercentFirstLoan) : false,
     erid: offer.erid,
   }));
 }

@@ -113,6 +113,11 @@ describe('crawl-surface audit', () => {
     const robotsAudit = auditRobotsTxt(robotsBody);
     expect(robotsAudit.ok).toBe(true);
     expect(robotsAudit.hasCleanParam).toBe(true);
+    expect(robotsAudit.allowsDatasets).toBe(true);
+
+    const missingDatasetsAudit = auditRobotsTxt('User-agent: *\nAllow: /\nDisallow: /api/\nClean-param: ysclid&utm&etext\nSitemap: https://opora-dolg.ru/sitemap.xml\n');
+    expect(missingDatasetsAudit.ok).toBe(false);
+    expect(missingDatasetsAudit.allowsDatasets).toBe(false);
 
     const queryAudit = auditQueryParamCanonicalization(paths);
     expect(queryAudit.ok).toBe(true);

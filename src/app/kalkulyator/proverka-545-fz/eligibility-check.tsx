@@ -53,7 +53,9 @@ export function EligibilityCheck({ today, initialState }: { today: string; initi
   const [active, setActive] = useState(
     initialState?.activeExpensiveLoans !== undefined ? String(initialState.activeExpensiveLoans) : '',
   );
-  const [psk, setPsk] = useState('');
+  const [psk, setPsk] = useState(
+    initialState?.pskPct !== undefined ? String(initialState.pskPct) : '',
+  );
   const [settlement, setSettlement] = useState(
     initialState?.daysSinceClose !== undefined ? 'date' : 'unknown',
   );
@@ -153,8 +155,12 @@ export function EligibilityCheck({ today, initialState }: { today: string; initi
               const activeNum = active !== '' && Number.isInteger(Number(active)) && Number(active) >= 0 && Number(active) <= 5
                 ? Number(active)
                 : undefined;
+              const pskNum = psk !== '' && Number.isFinite(Number(psk)) && Number(psk) >= 0 && Number(psk) <= 365
+                ? Number(psk)
+                : undefined;
               const shareUrl = buildEligibilityShareUrl(window.location.origin, {
                 regime: periodValueToRegime(period),
+                pskPct: pskNum,
                 activeExpensiveLoans: activeNum,
                 daysSinceClose: daysDiff,
                 hasEbs: hasBiometrics === undefined ? undefined : hasBiometrics ? 'yes' : 'no',
