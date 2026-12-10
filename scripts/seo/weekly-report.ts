@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
-import { and, gte, lte } from 'drizzle-orm';
-import { seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
+import { and, eq, gte, lte } from 'drizzle-orm';
+import { offers, seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
 import { buildAffiliateAttribution, type AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
 import type { SearchDailyRow } from '@/lib/analytics/types';
 import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
@@ -12,7 +12,7 @@ import { hasDatabaseUrl } from '@/lib/env';
 import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import type { ScoredOpportunity } from '@/lib/seo/opportunity-score';
 import type { IndexHealthStatus, InventoryWave } from '@/lib/seo/url-inventory';
-import type { GateDecision } from '@/lib/seo/wave-gate';
+import { evaluatePreviousWaveGate, type GateDecision, type PreviousWaveMetrics } from '@/lib/seo/wave-gate';
 import { DEFAULT_WAVE_GATE_CONFIG } from '@/lib/seo/wave-gate-config';
 
 export type ConfidenceLevel = 'none' | 'low' | 'medium' | 'high';
@@ -259,6 +259,33 @@ function unknownMetric<T>(cohort: string): MetricEnvelope<T> {
   };
 }
 
+export function buildWave1DecisionFlag(
+  metrics: PreviousWaveMetrics,
+): WeeklyReportInput['decisionFlags'][number] {
+  const gate = evaluatePreviousWaveGate(metrics);
+  if (gate.decision === 'GO') {
+    return {
+      flag: 'GO',
+      scope: 'Wave_1',
+      reason: `T5-18 gate passed (${metrics.urlsWithImpressions}/${metrics.totalUrls} URLs with impressions)`,
+      metricRef: 'waveGate.T5-18',
+    };
+  }
+  const failing = gate.checks.filter((c) => c.status !== 'GO');
+  const reasons = failing.map((c) => {
+    if (c.criterion === 'impressionCoverage' && typeof c.actual === 'number') {
+      return `T5-18 impressionCoverage ${(c.actual * 100).toFixed(1)}% < ${(DEFAULT_WAVE_GATE_CONFIG.minImpressionCoverage * 100).toFixed(0)}% (${c.note})`;
+    }
+    return `${c.criterion}=${c.actual} (${c.note})`;
+  });
+  return {
+    flag: gate.decision,
+    scope: 'Wave_1',
+    reason: reasons.join('; '),
+    metricRef: 'waveGate.T5-18',
+  };
+}
+
 export async function runWeeklyReport(argv: readonly string[] = process.argv.slice(2)) {
   loadEnvConfig(process.cwd());
   const args = parseWeeklyReportArgs(argv);
@@ -329,6 +356,10 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     staleVerifiedOffers: 'UNKNOWN',
   };
 
+  const t518Paths = new Set<string>();
+  let t518TechnicalBlock = 0;
+  let t518LowQuality = 0;
+
   const auditPath = path.resolve(rootDir, 'tmp/index-audit.json');
   if (existsSync(auditPath)) {
     try {
@@ -340,7 +371,19 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
           waves?: Array<{ wave: InventoryWave; total: number; byStatus: Partial<Record<IndexHealthStatus, number>> }>;
           emptyShowcase?: { total: number };
         };
+        inventory?: Array<{
+          canonicalPath?: string;
+          wave?: InventoryWave;
+          status?: IndexHealthStatus;
+        }>;
       };
+      for (const item of auditData.inventory ?? []) {
+        if (item.wave === 'T5-18' && typeof item.canonicalPath === 'string') {
+          t518Paths.add(item.canonicalPath);
+          if (item.status === 'TECHNICAL_BLOCK') t518TechnicalBlock += 1;
+          if (item.status === 'LOW_QUALITY_SIGNAL') t518LowQuality += 1;
+        }
+      }
       if (auditData.report && typeof auditData.report.totalUrls === 'number') {
         const byWave: WeeklyReportInput['indexation']['byWave'] = {
           existing_55: { total: 'UNKNOWN', byStatus: {} },
@@ -407,6 +450,8 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
   let cannibalizationAlerts: WeeklyReportInput['cannibalizationAlerts'] = [];
   let affiliateAttribution: AffiliateAttributionReport | null = null;
   let affiliateFreshness: string | 'UNKNOWN' = 'UNKNOWN';
+  const t518ImpressionsSet = new Set<string>();
+  let activeMfoOffers = 0;
 
   if (hasDatabaseUrl()) {
     const { db } = await import('@/db');
@@ -450,6 +495,9 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
       let gMaxDate = ''; let yMaxDate = '';
 
       for (const r of searchRows) {
+        if (r.impressions > 0 && t518Paths.has(r.canonicalPath)) {
+          t518ImpressionsSet.add(r.canonicalPath);
+        }
         if (r.query !== null) continue;
         const isCurr = r.date >= d7Str;
         if (r.engine === 'google') {
@@ -527,13 +575,43 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
         affiliateAttribution = buildAffiliateAttribution(affiliateData);
         affiliateFreshness = args.date;
       }
+
+      const activeMfoRows = await db
+        .select({ id: offers.id })
+        .from(offers)
+        .where(and(eq(offers.isActive, true), eq(offers.category, 'mfo')));
+      activeMfoOffers = activeMfoRows.length;
     } finally {
       await db.$client.end();
     }
   }
 
   const decisionFlags: WeeklyReportInput['decisionFlags'] = [];
-  if (acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN') {
+  if (t518Paths.size > 0) {
+    const outboundSessions = affiliateAttribution?.totals.sampleSize ?? 0;
+    const approvedPerSession =
+      affiliateAttribution && outboundSessions > 0
+        ? affiliateAttribution.totals.approvedRevenueRub / outboundSessions
+        : null;
+    const proxyPerSession =
+      affiliateAttribution && outboundSessions > 0
+        ? (affiliateAttribution.totals.approvedRevenueRub + affiliateAttribution.totals.pendingRevenueRub) / outboundSessions
+        : null;
+    decisionFlags.push(
+      buildWave1DecisionFlag({
+        waveName: 'T5-18',
+        totalUrls: t518Paths.size,
+        urlsWithImpressions: t518ImpressionsSet.size,
+        technicalBlockCount: t518TechnicalBlock,
+        lowQualityCount: t518LowQuality,
+        unresolvedCannibalizationCount: cannibalizationAlerts.length,
+        commercialCategoriesActiveOffers: { mfo: activeMfoOffers },
+        organicOutboundSessions: outboundSessions,
+        approvedRevenuePerSessionRub: approvedPerSession,
+        proxyRevenuePerSessionRub: proxyPerSession,
+      }),
+    );
+  } else if (acquisition.gscImpressions.current === 'UNKNOWN' && acquisition.yandexImpressions.current === 'UNKNOWN') {
     decisionFlags.push({
       flag: 'HOLD',
       scope: 'Wave_1',

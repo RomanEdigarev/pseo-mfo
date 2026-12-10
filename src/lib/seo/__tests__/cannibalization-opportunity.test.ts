@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SITE_WIDE_CANONICAL_PATH } from '@/lib/analytics/yandex-webmaster';
+import { calculatorPaths } from '@/lib/pseo/urls';
+import { includeStaticCalculatorPages } from '../../../../scripts/seo/build-opportunities';
 import { analyzeQueryUrlGraph } from '../cannibalization';
 import { rankOpportunities, scoreOpportunity } from '../opportunity-score';
 import { runFunctionalValueAudit } from '../value-audit';
@@ -165,5 +167,24 @@ describe('cannibalization, value-audit, and OpportunityScore', () => {
     expect(report.graphs.yandex).toHaveLength(0);
     expect(report.multiIntent).toHaveLength(0);
     expect(report.strikingDistance).toHaveLength(0);
+  });
+
+  it('excludes static calculatorPages from unprovenMatrix CREATE candidates', () => {
+    const publishedPages = includeStaticCalculatorPages([]);
+    const calcValues = Object.values(calculatorPaths);
+    expect(publishedPages.map((p) => p.canonicalPath)).toEqual(calcValues);
+
+    const report = analyzeQueryUrlGraph({
+      searchRows: [],
+      publishedPages,
+      matrixCandidates: calcValues.map((canonicalPath) => ({
+        canonicalPath,
+        slug: canonicalPath.replace(/^\/kalkulyator\//, ''),
+        cluster: 'calculator',
+        wsExactSum: 500,
+      })),
+    });
+
+    expect(report.unprovenMatrix).toHaveLength(0);
   });
 });

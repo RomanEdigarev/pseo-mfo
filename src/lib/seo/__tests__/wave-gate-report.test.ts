@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildAffiliateAttribution } from '@/lib/analytics/affiliate-attribution';
 import { runPublishWave } from '../../../../scripts/publish-wave';
 import {
+  buildWave1DecisionFlag,
   buildWeeklyExecutiveReport,
   formatWeeklyExecutiveMarkdown,
   parseLastAliceAiEntry,
@@ -343,5 +344,38 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     const md = formatWeeklyExecutiveMarkdown(report);
     expect(md).toContain('Paid Revenue (RUB):** 2000');
     expect(md).toContain('Pending Revenue (RUB, excluded from paid):** 9000');
+  });
+
+  it('flags HOLD Wave_1 when T5-18 impressionCoverage < 70% and GO when all gate criteria pass', () => {
+    const holdFlag = buildWave1DecisionFlag({
+      waveName: 'T5-18',
+      totalUrls: 125,
+      urlsWithImpressions: 28,
+      technicalBlockCount: 0,
+      lowQualityCount: 0,
+      unresolvedCannibalizationCount: 0,
+      commercialCategoriesActiveOffers: { mfo: 20 },
+      organicOutboundSessions: 0,
+      approvedRevenuePerSessionRub: null,
+      proxyRevenuePerSessionRub: null,
+    });
+    expect(holdFlag.flag).toBe('HOLD');
+    expect(holdFlag.scope).toBe('Wave_1');
+    expect(holdFlag.reason).toContain('T5-18 impressionCoverage 22.4% < 70%');
+
+    const goFlag = buildWave1DecisionFlag({
+      waveName: 'T5-18',
+      totalUrls: 125,
+      urlsWithImpressions: 90,
+      technicalBlockCount: 0,
+      lowQualityCount: 0,
+      unresolvedCannibalizationCount: 0,
+      commercialCategoriesActiveOffers: { mfo: 20 },
+      organicOutboundSessions: 35,
+      approvedRevenuePerSessionRub: 25,
+      proxyRevenuePerSessionRub: 25,
+    });
+    expect(goFlag.flag).toBe('GO');
+    expect(goFlag.scope).toBe('Wave_1');
   });
 });

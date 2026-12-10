@@ -547,10 +547,17 @@ export async function runSeoSync(
 async function main() {
   loadEnvConfig(process.cwd());
   const args = parseSyncArgs(process.argv.slice(2));
-  const report = await runSeoSync(args);
-  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-  if (report.sources.some((s) => s.status === 'AUTH_ERROR' || s.status === 'SCHEMA_ERROR' || s.status === 'FAILED')) {
-    process.exitCode = 1;
+  try {
+    const report = await runSeoSync(args);
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    if (report.sources.some((s) => s.status === 'AUTH_ERROR' || s.status === 'SCHEMA_ERROR' || s.status === 'FAILED')) {
+      process.exitCode = 1;
+    }
+  } finally {
+    if (hasDatabaseUrl() && !args.fixtures) {
+      const { db } = await import('@/db');
+      await db.$client.end();
+    }
   }
 }
 

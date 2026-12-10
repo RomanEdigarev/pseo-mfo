@@ -232,21 +232,34 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
 
   const urlCheckResults = new Map<string, number | 'timeout' | 'error'>();
   if (args.checkUrls) {
+    const requestHeaders = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'text/html,application/pdf,*/*',
+    };
     for (const offer of offersInput) {
       if (!offer.officialTermsUrl) continue;
       let status: number | 'timeout' | 'error' = 'error';
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          let res = await fetch(offer.officialTermsUrl, {
-            method: 'HEAD',
-            redirect: 'manual',
-            signal: AbortSignal.timeout(8_000),
-          });
-          if (res.status === 405) {
+          let res: Response | null = null;
+          let headFailed = false;
+          try {
+            res = await fetch(offer.officialTermsUrl, {
+              method: 'HEAD',
+              headers: requestHeaders,
+              redirect: 'follow',
+              signal: AbortSignal.timeout(8_000),
+            });
+          } catch {
+            headFailed = true;
+          }
+          if (headFailed || !res || res.status === 403 || res.status === 405) {
             res = await fetch(offer.officialTermsUrl, {
               method: 'GET',
-              redirect: 'manual',
-              signal: AbortSignal.timeout(8_000),
+              headers: requestHeaders,
+              redirect: 'follow',
+              signal: AbortSignal.timeout(10_000),
             });
           }
           status = res.status;

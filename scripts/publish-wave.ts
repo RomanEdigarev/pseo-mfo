@@ -11,7 +11,7 @@ import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
 import { LEGAL_EVIDENCE_REGISTRY, verifyEvidenceChecksum } from '@/lib/content/evidence';
 import { hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
-import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
+import { calculatorPaths, clusterPaths, pseoPath } from '@/lib/pseo/urls';
 import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import { loadPublicOfferCatalogs } from '@/lib/seo/url-inventory';
 import {
@@ -341,6 +341,7 @@ export async function runPublishWave(
       };
       const alreadyPublishedSlugs = new Set([
         ...dbPublishedSlugs,
+        ...Object.values(calculatorPaths).map((p) => p.replace(/^\/kalkulyator\//, '')),
         ...mfoBaseline.map((i) => i.slug.replace(/^zaimy-/, '')),
         ...bflBaseline.map((b) => b.slug.replace(/^bankrotstvo-/, '')),
         ...t518.intents.map((i) => i.slug.replace(/^zaimy-/, '')),

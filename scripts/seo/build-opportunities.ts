@@ -10,7 +10,7 @@ import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
 import { hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import { pseoSlug } from '@/lib/pseo/page-record';
-import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
+import { calculatorPaths, clusterPaths, pseoPath } from '@/lib/pseo/urls';
 import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import { rankOpportunities, type OpportunityScoreInput, type ScoredOpportunity } from '@/lib/seo/opportunity-score';
 import {
@@ -91,6 +91,20 @@ export function formatOpportunityMarkdown(
   return lines.join('\n');
 }
 
+export function includeStaticCalculatorPages(
+  publishedPages: Array<{ canonicalPath: string; publishedAt: string | null }>,
+): Array<{ canonicalPath: string; publishedAt: string | null }> {
+  const seen = new Set(publishedPages.map((p) => p.canonicalPath));
+  const result = [...publishedPages];
+  for (const calcPath of Object.values(calculatorPaths)) {
+    if (!seen.has(calcPath)) {
+      seen.add(calcPath);
+      result.push({ canonicalPath: calcPath, publishedAt: null });
+    }
+  }
+  return result;
+}
+
 export async function runBuildOpportunities(argv: readonly string[] = process.argv.slice(2)) {
   loadEnvConfig(process.cwd());
   const args = parseOpportunityArgs(argv);
@@ -165,6 +179,8 @@ export async function runBuildOpportunities(argv: readonly string[] = process.ar
       publishedAt: null,
     }));
   }
+
+  publishedPages = includeStaticCalculatorPages(publishedPages);
 
   const seedIntents = JSON.parse(readFileSync(path.join(rootDir, 'src/db/seed-mfo-intents.json'), 'utf8')) as Array<{
     slug: string;
