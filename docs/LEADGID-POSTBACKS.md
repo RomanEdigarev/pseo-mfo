@@ -53,6 +53,24 @@ leadgid.payoutGoalIds. Если данных не хватает, укажи к�
 | [ВТБ — Кредитная карта с резервным лимитом, `7456`](https://my.leadgid.com/offers/7456/postback) | `12240`, выдача + транзакция | `52198` |
 | [Банк ЗЕНИТ — Кредитная карта, `6440`](https://my.leadgid.com/offers/6440/postback) | `10025`, выданная кредитная карта | `52199` |
 | [TezFinance, `6308`](https://my.leadgid.com/offers/6308/postback) | `0`, выдача; `7343`, повторная выдача | `52202` |
+| [Простые займы, `7282`](https://my.leadgid.com/offers/7282/postback) | `11921`, выдача | `52146` |
+| [GreenMoney, `7390`](https://my.leadgid.com/offers/7390/postback) | `12104`, `12105`, `12106`, `12107`, выдача (лесенка) | `52141` |
+| [еКапуста (нерезидентам), `7530`](https://my.leadgid.com/offers/7530/postback) | `12365` (нерезиденты), `12366` (РФ), одобренная заявка | `52196` |
+| [ЛайкЗайм, `6686`](https://my.leadgid.com/offers/6686/postback) | `10666`, выдача | `52143` |
+| [Neomoney, `7012`](https://my.leadgid.com/offers/7012/postback) | `11252`, выдача | `52147` |
+| [Дополучкино, `6601`](https://my.leadgid.com/offers/6601/postback) | `11366`, выдача нового займа | `52203` |
+| [Finlove, `7596`](https://my.leadgid.com/offers/7596/postback) | `12463` (выдача), `12464` (повторная выдача) | `52149` |
+| [Байбол, `7448`](https://my.leadgid.com/offers/7448/postback) | `12223`, выдача | `52204` |
+| [МКК ТОР, `7404`](https://my.leadgid.com/offers/7404/postback) | `12131` (заявка), `12132` (сделка) | `52150` |
+| [БамМани, `7652`](https://my.leadgid.com/offers/7652/postback) | `12534`, выдача | `52205` |
+| [Asiacredit, `7213`](https://my.leadgid.com/offers/7213/postback) | `11749`, выданный займ | `52206` |
+| [Быстроденьги (iOS/Android), `6981`](https://my.leadgid.com/offers/6981/postback) | `11213`, выдача | `52207` |
+| [Банк ЗЕНИТ (кредит наличными), `6439`](https://my.leadgid.com/offers/6439/postback) | `10015`, выдача | `52209` |
+| [Т-Банк (кредитная карта), `5642`](https://my.leadgid.com/offers/5642/postback) | `6772`, активация + транзакция | `52210` |
+| [ВТБ (кредит наличными), `2803`](https://my.leadgid.com/offers/2803/postback) | `11964`, `11965`, `12264`, `2257`, `8326`, `11316`, выдача | `52208` |
+| [ВТБ (Карта возможностей), `1967`](https://my.leadgid.com/offers/1967/postback) | `1512`, кредитная карта — выдача + транзакция | `52211` |
+| [Т-Банк (рефинансирование), `6598`](https://my.leadgid.com/offers/6598/postback) | `10478`, выдача | `52212` |
+| [Ак Барс (кредит наличными), `6212`](https://my.leadgid.com/offers/6212/postback) | `9354`, выдача | `52213` |
 
 ## 2. Скопируйте рабочий URL постбэка
 
