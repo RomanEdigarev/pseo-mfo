@@ -566,3 +566,9 @@
 - Добавлен оффер `vtb-kreditnaya-karta-rezerv` (`offers.id = 30`, `credit_card`, `erid = 2W5zFJRKoGu`) в БД на VPS и `OFFER_PARTNERS_JSON` (`leadgid.payoutGoalIds: ["12240"]`).
 - В кабинете Leadgid настроен и включён индивидуальный постбэк № `52198` (цель `12240` «Выдача + транзакция», метод `GET`, эталонный URL № `52126`).
 - Подтверждён контрольный переход с `https://opora-dolg.ru/zaimy/kreditnye-karty-s-lgotnym-periodom` (`/api/go/30` → `302`, `offer_id=7456`, `aff_sub=d7540ae8-56f4-40f5-b236-e7e5011f13a7`), тест из кабинета (`HTTP 200`, `{"ok":true}`, `2026-12-10 15:44:48 MSK`) и сверка в `click_logs` (`id = 55`) и `leadgid_conversions` (`id = 17`). [Таблица постбэков](LEADGID-POSTBACKS.md#1-найдите-оплачиваемые-цели-оффера)
+
+### 2026-12-10 — Leadgid 6440 (Банк ЗЕНИТ — Кредитная карта). Индивидуальный постбэк
+
+- Добавлен оффер `zenit-kreditnaya-karta` (`offers.id = 31`, `credit_card`, `erid = LjN8K7nrk`) в БД на VPS и `OFFER_PARTNERS_JSON` (`leadgid.payoutGoalIds: ["10025"]`).
+- В кабинете Leadgid настроен и включён индивидуальный постбэк № `52199` (цель `10025` «Выданная кредитная карта», метод `GET`, эталонный URL № `52126`).
+- Подтверждён контрольный переход с `https://opora-dolg.ru/zaimy/kreditnye-karty-s-lgotnym-periodom` (`/api/go/31` → `302`, `offer_id=6440`, `aff_sub=07eb19cd-eb3a-4021-90a5-0fb6e5c7f837`), тест из кабинета (`HTTP 200`, `{"ok":true}`, `2026-12-10 16:07:17 MSK`) и сверка в `click_logs` (`id = 57`) и `leadgid_conversions` (`id = 18`). [Таблица постбэков](LEADGID-POSTBACKS.md#1-найдите-оплачиваемые-цели-оффера)
