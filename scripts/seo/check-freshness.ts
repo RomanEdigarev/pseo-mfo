@@ -254,7 +254,7 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
           } catch {
             headFailed = true;
           }
-          if (headFailed || !res || res.status === 403 || res.status === 405) {
+          if (headFailed || !res || res.status === 403 || res.status === 404 || res.status === 405) {
             res = await fetch(offer.officialTermsUrl, {
               method: 'GET',
               headers: requestHeaders,
