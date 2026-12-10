@@ -554,3 +554,15 @@
 - Реализован конфигурируемый Wave Gate (`src/lib/seo/wave-gate-config.ts`, `src/lib/seo/wave-gate.ts`) с `operationalHypothesis: true`, проверкой 6 критериев предыдущей сопоставимой волны и покандидатным отбором (уникальность, value-блок, `evidence.ts`, Metadata QA, firewall, глубина <= 4, `OpportunityScore`, запрет `matrix_only` без доказанного спроса/источника).
 - Добавлен универсальный публикатор `scripts/publish-wave.ts` (`npm run pseo:publish`, `--dry-run` по умолчанию, `--execute --approval-file <path>`, manifest + идемпотентный rollback-артефакт, без автовызова IndexNow) и еженедельный отчёт `scripts/seo/weekly-report.ts` (`npm run seo:report`, `reports/weekly/YYYY-MM-DD.md` + `.json`, инвариант `UNKNOWN` и разделение `paid`/`pending`).
 - Прошли `npm run verify` (51 тест-файл, 474 теста), `npm run pseo:publish -- --wave Wave_1 --dry-run`, `npm run seo:report` и независимый diff-review (`APPROVE`, `f8bee4b...028efb0`). Направлен на публикацию в `origin/main` и релиз на VPS.
+
+### 2026-12-10 — T5-14. Пошаговая инструкция по постбэкам Leadgid
+
+- Добавлена отдельная инструкция по выбору целей, настройке индивидуального постбэка, контрольному переходу, тестированию из кабинета и сверке первой реальной конверсии. [Инструкция](LEADGID-POSTBACKS.md)
+- Добавлен промпт для Antigravity. Агент подготавливает значения и сверяет результат, оператор сохраняет постбэк и отправляет тест в кабинете Leadgid. [Промпт](LEADGID-POSTBACKS.md#промпт-для-antigravity)
+- Прошёл `npm run verify` (51 тест-файл, 475 тестов). Проверены локальные ссылки в инструкции.
+
+### 2026-12-10 — Leadgid 7456 (ВТБ — Кредитная карта с резервным лимитом). Индивидуальный постбэк
+
+- Добавлен оффер `vtb-kreditnaya-karta-rezerv` (`offers.id = 30`, `credit_card`, `erid = 2W5zFJRKoGu`) в БД на VPS и `OFFER_PARTNERS_JSON` (`leadgid.payoutGoalIds: ["12240"]`).
+- В кабинете Leadgid настроен и включён индивидуальный постбэк № `52198` (цель `12240` «Выдача + транзакция», метод `GET`, эталонный URL № `52126`).
+- Подтверждён контрольный переход с `https://opora-dolg.ru/zaimy/kreditnye-karty-s-lgotnym-periodom` (`/api/go/30` → `302`, `offer_id=7456`, `aff_sub=d7540ae8-56f4-40f5-b236-e7e5011f13a7`), тест из кабинета (`HTTP 200`, `{"ok":true}`, `2026-12-10 15:44:48 MSK`) и сверка в `click_logs` (`id = 55`) и `leadgid_conversions` (`id = 17`). [Таблица постбэков](LEADGID-POSTBACKS.md#1-найдите-оплачиваемые-цели-оффера)
