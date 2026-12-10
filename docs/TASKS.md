@@ -572,3 +572,10 @@
 - Добавлен оффер `zenit-kreditnaya-karta` (`offers.id = 31`, `credit_card`, `erid = LjN8K7nrk`) в БД на VPS и `OFFER_PARTNERS_JSON` (`leadgid.payoutGoalIds: ["10025"]`).
 - В кабинете Leadgid настроен и включён индивидуальный постбэк № `52199` (цель `10025` «Выданная кредитная карта», метод `GET`, эталонный URL № `52126`).
 - Подтверждён контрольный переход с `https://opora-dolg.ru/zaimy/kreditnye-karty-s-lgotnym-periodom` (`/api/go/31` → `302`, `offer_id=6440`, `aff_sub=07eb19cd-eb3a-4021-90a5-0fb6e5c7f837`), тест из кабинета (`HTTP 200`, `{"ok":true}`, `2026-12-10 16:07:17 MSK`) и сверка в `click_logs` (`id = 57`) и `leadgid_conversions` (`id = 18`). [Таблица постбэков](LEADGID-POSTBACKS.md#1-найдите-оплачиваемые-цели-оффера)
+
+### 2026-12-10 — Leadgid 6308 (TezFinance). Индивидуальный постбэк и поддержка `goal_id = 0`
+
+- Обновлён `leadgidGoalId` в `src/lib/env.ts` (`/^(?:0|[1-9]\d{0,19})$/`) и добавлен тест в `src/lib/__tests__/env.test.ts`, чтобы `OFFER_PARTNERS_JSON` принимал `goal_id = "0"` наравне с обработчиком `/api/postback`; образ `opora-web` на VPS пересобран и перезапущен.
+- Добавлен оффер `tezfinance-mfo` (`offers.id = 32`, `mfo`, `erid = LjN8KZ1ZS`) в БД на VPS и `OFFER_PARTNERS_JSON` (`leadgid.payoutGoalIds: ["0", "7343"]`).
+- В кабинете Leadgid настроен и включён индивидуальный постбэк № `52202` (цель «Любая» для целей `0` и `7343`, метод `GET`, эталонный URL № `52126`).
+- Подтверждён контрольный переход с `https://opora-dolg.ru/zaimy/nerezidentam` (`/api/go/32` → `302`, `offer_id=6308`, `aff_sub=88dad33b-1619-45dc-80aa-1867b24fe523`), оба теста из кабинета (`goal_id=0` и `goal_id=7343`, `HTTP 200`, `{"ok":true}`, `2026-12-10 18:04:20` / `18:04:55 MSK`) и сверка в `click_logs` (`id = 59`) и `leadgid_conversions` (`id = 19`, `20`). [Таблица постбэков](LEADGID-POSTBACKS.md#1-найдите-оплачиваемые-цели-оффера)

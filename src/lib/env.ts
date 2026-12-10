@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { otherPartnerNetworks, partnerEventId, partnerEventStatus, type OtherPartnerNetwork } from './partner-networks';
 
 const metrikaCounterId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().safe());
-const leadgidGoalId = z.string().regex(/^[1-9]\d{0,19}$/);
+const leadgidGoalId = z.string().regex(/^(?:0|[1-9]\d{0,19})$/);
 const partnerFields = z.object({
   affiliateUrl: z.string().trim().url(),
   erid: z.string(),

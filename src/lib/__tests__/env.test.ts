@@ -89,4 +89,15 @@ describe('environment validation', () => {
     }));
     expect([...getOfferPartners()]).toEqual([['complete', { ...base, mfo }]]);
   });
+
+  it('accepts zero as a valid Leadgid goal ID in payoutGoalIds', () => {
+    const base = { affiliateUrl: 'https://go.leadgid.ru/aff_c?offer_id=6308', erid: 'LjN8KZ1ZS', network: 'leadgid' };
+    vi.stubEnv('OFFER_PARTNERS_JSON', JSON.stringify({
+      validZero: { ...base, leadgid: { payoutGoalIds: ['0', '7343'] } },
+      invalidLeadingZero: { ...base, leadgid: { payoutGoalIds: ['01'] } },
+    }));
+    expect([...getOfferPartners()].map(([slug, partner]) => [slug, partner.leadgid?.payoutGoalIds])).toEqual([
+      ['validZero', ['0', '7343']],
+    ]);
+  });
 });
