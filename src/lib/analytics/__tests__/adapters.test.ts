@@ -255,7 +255,78 @@ describe('SEO-04 adapters and seo:sync CLI', () => {
 
     const samples = await fetchYandexIndexSamples(client, { token: 'tok', userId: '1', hostId: 'h1' });
     expect(samples.snapshots).toHaveLength(2);
+    expect(samples.snapshots.find((s) => s.canonicalPath === '/zaimy/pod-0-procentov')).toMatchObject({
+      verdict: 'APPEARED_IN_SEARCH',
+      excludedReason: null,
+    });
     expect(samples.sitemapsCount).toBe(1);
+  });
+
+  it('accepts nullable optional fields in Yandex Webmaster events/in-search samples and sitemaps', async () => {
+    const client = new AnalyticsHttpClient({
+      source: 'yandex',
+      fetchFn: async (input) => {
+        const url = String(input);
+        if (url.includes('in-search/samples')) {
+          return new Response(
+            JSON.stringify({
+              count: 1,
+              samples: [{ url: 'https://opora-dolg.ru/zaimy/pensioneram', last_access: null, title: null }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('events/samples')) {
+          return new Response(
+            JSON.stringify({
+              count: 2,
+              samples: [
+                {
+                  url: 'https://opora-dolg.ru/issledovaniya/reforma-mfo-2026-2027',
+                  title: 'Реформа МФО',
+                  event_date: '2026-12-11T00:00:00.000+03:00',
+                  last_access: '2026-12-10T00:00:00.000+03:00',
+                  event: 'APPEARED_IN_SEARCH',
+                  excluded_url_status: null,
+                  bad_http_status: null,
+                  target_url: null,
+                },
+                {
+                  url: 'https://opora-dolg.ru/zaimy/removed-page',
+                  title: null,
+                  event_date: null,
+                  last_access: null,
+                  event: 'REMOVED_FROM_SEARCH',
+                  excluded_url_status: 'HTTP_4XX',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('diagnostics')) return new Response(JSON.stringify({ problems: null }), { status: 200 });
+        return new Response(
+          JSON.stringify({
+            sitemaps: [{ sitemap_id: 'sm-2', sitemap_url: 'https://opora-dolg.ru/sitemap.xml', urls_count: null }],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const result = await fetchYandexIndexSamples(client, { token: 'tok', userId: '1', hostId: 'h1' });
+    expect(result.snapshots).toHaveLength(3);
+    expect(result.snapshots.find((s) => s.canonicalPath === '/issledovaniya/reforma-mfo-2026-2027')).toMatchObject({
+      verdict: 'APPEARED_IN_SEARCH',
+      excludedReason: null,
+    });
+    expect(result.snapshots.find((s) => s.canonicalPath === '/zaimy/removed-page')).toMatchObject({
+      verdict: 'REMOVED_FROM_SEARCH',
+      excludedReason: 'HTTP_4XX',
+      lastCrawlAt: null,
+    });
+    expect(result.diagnosticsProblemCount).toBe(0);
+    expect(result.sitemapsCount).toBe(1);
   });
 
   it('fetches Metrika Reporting organic + summary slices and normalizes URLs', async () => {

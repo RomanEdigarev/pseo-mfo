@@ -40,8 +40,13 @@
     "samples": [
       {
         "url": "https://opora-dolg.ru/zaimy/pod-0-procentov",
-        "event": "INCLUDED",
-        "event_date": "2026-12-06T09:30:00Z"
+        "event": "APPEARED_IN_SEARCH",
+        "event_date": "2026-12-06T09:30:00Z",
+        "last_access": "2026-12-06T09:00:00Z",
+        "title": "Займы под 0 процентов",
+        "excluded_url_status": null,
+        "bad_http_status": null,
+        "target_url": null
       }
     ]
   },

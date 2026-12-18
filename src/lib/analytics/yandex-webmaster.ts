@@ -21,36 +21,35 @@ const queryAnalyticsItemSchema = z.object({
   statistics: z.array(
     z.object({
       field: z.string().min(1),
-      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      value: z.number().nonnegative().optional(),
-      points: z.array(indicatorStatSchema).optional(),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+      value: z.number().nonnegative().nullish(),
+      points: z.array(indicatorStatSchema).nullish(),
     }),
   ),
 });
 
 const queryAnalyticsResponseSchema = z.object({
-  text_indicator_to_statistics: z.array(queryAnalyticsItemSchema).optional().default([]),
+  text_indicator_to_statistics: z.array(queryAnalyticsItemSchema).nullish(),
 });
 
 const samplesResponseSchema = z.object({
-  count: z.number().int().nonnegative().optional(),
+  count: z.number().int().nonnegative().nullish(),
   samples: z
     .array(
       z.object({
         url: z.string(),
-        last_access: z.string().optional(),
-        title: z.string().optional(),
-        excluded_url_status: z.string().optional(),
-        event: z.string().optional(),
-        event_date: z.string().optional(),
+        last_access: z.string().nullish(),
+        title: z.string().nullish(),
+        excluded_url_status: z.string().nullish(),
+        event: z.string().nullish(),
+        event_date: z.string().nullish(),
       }),
     )
-    .optional()
-    .default([]),
+    .nullish(),
 });
 
 const diagnosticsResponseSchema = z.object({
-  problems: z.record(z.unknown()).optional().default({}),
+  problems: z.record(z.unknown()).nullish(),
 });
 
 const sitemapsResponseSchema = z.object({
@@ -59,11 +58,10 @@ const sitemapsResponseSchema = z.object({
       z.object({
         sitemap_id: z.string(),
         sitemap_url: z.string(),
-        urls_count: z.number().int().nonnegative().optional(),
+        urls_count: z.number().int().nonnegative().nullish(),
       }),
     )
-    .optional()
-    .default([]),
+    .nullish(),
 });
 
 export function checkYandexRetentionGap(lastRunAt?: Date | string | null, now = new Date()): string | null {
@@ -86,9 +84,9 @@ function aggregateItemByDate(
   for (const stat of item.statistics) {
     const points = stat.points && stat.points.length > 0
       ? stat.points
-      : stat.date !== undefined && stat.value !== undefined
+      : stat.date != null && stat.value != null
         ? [{ date: stat.date, value: stat.value }]
-        : stat.value !== undefined
+        : stat.value != null
           ? [{ date: fallbackDate, value: stat.value }]
           : [];
 
@@ -191,7 +189,7 @@ export async function fetchYandexIndexSamples(
     let offset = 0;
     while (true) {
       const url = `${baseUrl}/search-urls/${kind}/samples?offset=${offset}&limit=${WEBMASTER_SAMPLES_LIMIT}`;
-      let response: z.input<typeof samplesResponseSchema>;
+      let response: z.infer<typeof samplesResponseSchema>;
       try {
         response = await client.requestJson(url, { method: 'GET', headers }, samplesResponseSchema);
       } catch (error) {
