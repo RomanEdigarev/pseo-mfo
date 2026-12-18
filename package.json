@@ -33,6 +33,7 @@
     "seo:check-freshness": "tsx scripts/seo/check-freshness.ts",
     "seo:check-metadata": "tsx scripts/seo/check-metadata.ts",
     "seo:report": "tsx scripts/seo/weekly-report.ts",
+    "seo:report:vps": "bash scripts/seo/vps-report.sh",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {
