@@ -597,3 +597,9 @@
 
 - **T5-14 (закрыто):** кампания Яндекс Директа № `716943419` остановлена на 38 кликах (расход `2 018,86 ₽` без НДС / `2 463,01 ₽` с НДС, остаток `4 531,14 ₽` без НДС), CR `offer_click` `47,4%`, 32 уникальных клика LeadGid, оба пилотных лида («Займикс» и «Пиги.ру» `7610`) отклонены, принятых выдач `0`; фокус переведён на органический pSEO.
 - **SEO-CTR-01:** обновлены `title` и `description` у 6 приоритетных страниц-лидеров (`zaimy-grazhdanam-sng`, `zaimy-grazhdanam-kazahstana`, `zaimy-kirgiziya`, `zaimy-tadzhikistan`, `zaimy-pensioneram-do-80-let` в `src/db/generated-t5-18-pages.json` и `zaimy-pensioneram` в `src/db/generated-mfo-pages-preview.json`) для повышения CTR в Google и Яндексе, без изменения `slug`, `h1`, `filterRules`, текстов и FAQ.
+
+### 2026-12-19 — SEO-LINK-01: Кластерная перелинковка, сквозные ссылки на `F1` и `CollectionPage` для банковских страниц
+
+- В `src/lib/mfo/related-intents.ts` добавлена детерминированная классификация когорт (`cis`, `credit_card`, `refinance`, `pensioner`, `mfo_core`) и изолированный подбор соседей без утечки внутреннего веса между кластерами (для `pensioner` — приоритет соседям-пенсионерам с добивкой РФ-МФО и картой МИР).
+- В `src/components/pseo/loan-intent-links.tsx` заголовки блоков приведены к когорте страницы, добавлены сквозные ссылки на чекер 545-ФЗ/ЕБС (`/kalkulyator/proverka-545-fz`) и конструктор заявлений (`/kalkulyator/konstruktor-zayavleniy`), а на страницах `credit_card`/`refinance` — контекстная ссылка на сравнитель (`/kalkulyator/mfo-ili-kreditnaya-karta`).
+- В `src/components/pseo/commercial-extras.tsx`, `pseo-page.tsx` и `page-tool.tsx` чипсы `CommercialChips` переведены на контекстную модель по когорте, а `LoanCollectionSchema` включён для банковских страниц (`CreditCard` для `credit_card`, `LoanOrCredit` для `refinance`/`mfo`, строго без вывода при 0 активных офферах) с общим фильтром видимых предложений.

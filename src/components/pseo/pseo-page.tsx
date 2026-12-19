@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { targetsNonResidents } from '@/lib/mfo/intent';
-import { CommercialChips, LoanCollectionSchema } from './commercial-extras';
+import { CommercialChips, getAlternativeOfferCategories, LoanCollectionSchema } from './commercial-extras';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
@@ -126,8 +127,11 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
   const guide = content.kind === 'scenario' || content.kind === 'calculator';
   const scoring = loanIntent || filterRulesJson.defaultCalculator === 'mfo_scoring';
   const showMfoCost = content.kind === 'mfo_intent' && filterRulesJson.categories.includes('mfo');
+  const alternatives = loanIntent ? getAlternativeOfferCategories(page) : [];
   const catalog = loanIntent && showMfoCost
     ? await loadMfoCatalog(targetsNonResidents(filterRulesJson, page.slug)) : undefined;
+  const partnerOffers = loanIntent && alternatives.length > 0
+    ? await loadPartnerOffers(alternatives) : undefined;
   const clusterMap: Record<PublishedPage['contentJson']['kind'], { cluster: PageCluster; label: string }> = {
     mfo_intent: { cluster: 'mfo_intent', label: 'Займы' },
     bfl: { cluster: 'bfl_city', label: 'Банкротство' },
@@ -143,7 +147,7 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
         { name: h1, path: currentPath },
       ]
     : [];
-  const latestOfferVerifiedAt = catalog
+  const latestOfferVerifiedAt = (catalog ?? partnerOffers ?? undefined)
     ?.map((offer) => offer.termsVerifiedAt)
     .filter((date): date is string => Boolean(date))
     .sort()
@@ -172,15 +176,15 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
           dateModified={page.updatedAt}
         />
       )}
-      {loanIntent && <LoanCollectionSchema page={page} catalog={catalog} routeSlug={routeSlug} />}
+      {loanIntent && <LoanCollectionSchema page={page} catalog={catalog} partnerOffers={partnerOffers} routeSlug={routeSlug} />}
       <header>
         <h1 lang={locale} className={`font-semibold tracking-tight ${loanIntent ? 'text-xl leading-tight md:text-5xl' : 'text-3xl sm:text-5xl'}`}>{h1}</h1>
         {!scoring && !guide && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
         {!guide && <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />}
       </header>
       {notice}
-      {loanIntent ? <LoanIntentTools page={page} catalog={catalog}
-        afterOffers={routeSlug && <CommercialChips current={routeSlug} />} />
+      {loanIntent ? <LoanIntentTools page={page} catalog={catalog} partnerOffers={partnerOffers}
+        afterOffers={routeSlug && <CommercialChips current={routeSlug} page={page} />} />
         : guide ? tool : <PageTool page={page} />}
       {showProvenance && <ProvenanceBadge verifiedAt={provenanceDate} className="mt-4 max-w-3xl" />}
       <div className="mt-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(10rem,1fr)] lg:gap-10" lang={locale}>

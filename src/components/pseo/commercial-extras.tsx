@@ -1,29 +1,100 @@
 import Link from 'next/link';
 import { getSiteOrigin } from '@/lib/env';
+import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { getIntentPreview, getMfoIntentPreset, maxIntentOffers, targetsNonResidents } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
+import { classifyIntentCohort, type IntentCohort } from '@/lib/mfo/related-intents';
+import type { CreditOffer, PublicOffer } from '@/lib/offer-publication';
 import { listPublishedPages } from '@/lib/pseo/load-page';
 import type { PublishedPage } from '@/lib/pseo/page-record';
 import { pseoPath } from '@/lib/pseo/urls';
 import { JsonLd } from './schema-page';
 
-const commercialIntents = [
-  ['pod-0-procentov', '0%'],
-  ['onlayn-na-kartu', 'На карту'],
-  ['novye-mfo-2026', 'Новые МФО'],
-  ['po-sbp', 'СБП'],
-  ['do-zarplaty-bystro', 'До зарплаты'],
-  ['bez-posrednikov', 'Без посредников'],
-  ['30000-rubley', '30 000 ₽'],
-  ['nerezidentam', 'Нерезидентам'],
-  ['na-30-dney', 'На 30 дней'],
-  ['bez-zvonkov', 'Без звонков'],
-] as const;
+export type AlternativeOfferCategory = 'credit_card' | 'refinance';
 
-export async function CommercialChips({ current }: { current: string }) {
-  const published = new Set((await listPublishedPages('mfo_intent')).map(({ slug }) => slug));
-  const chips = commercialIntents.filter(([slug]) => published.has(slug));
+type ChipEntry = readonly [slug: string, label: string];
+
+const COHORT_CHIPS: Record<IntentCohort, readonly ChipEntry[]> = {
+  cis: [
+    ['grazhdanam-sng', 'Гражданам СНГ'],
+    ['nerezidentam', 'Нерезидентам'],
+    ['grazhdanam-kazahstana', 'Казахстан'],
+    ['kirgiziya', 'Киргизия'],
+    ['tadzhikistan', 'Таджикистан'],
+    ['uzbekistan', 'Узбекистан'],
+    ['grazhdanam-belarusi', 'Беларусь'],
+    ['inostrannym-grazhdanam-po-patentu', 'По патенту'],
+    ['inostrannym-grazhdanam-po-vnzh', 'По ВНЖ'],
+  ],
+  credit_card: [
+    ['luchshie-kreditnye-karty', 'Все кредитки'],
+    ['kreditnye-karty-s-lgotnym-periodom', 'С льготным периодом'],
+    ['kreditnye-karty-120-dney', '120 дней без %'],
+    ['kreditnye-karty-s-besplatnym-obsluzhivaniem', 'Бесплатное обслуживание'],
+    ['kreditnye-karty-s-besplatnymi-perevodami', 'Бесплатные переводы'],
+    ['kreditnye-karty-so-snyatiem-nalichnyh', 'Снятие наличных'],
+    ['kreditnye-karty-vmesto-mfo', 'Вместо МФО'],
+    ['virtualnye-kreditnye-karty', 'Виртуальные'],
+    ['refinansirovanie-kreditnyh-kart-drugih-bankov', 'Рефинанс карт'],
+  ],
+  refinance: [
+    ['refinansirovanie-mikrozaymov', 'Рефинанс МФО'],
+    ['refinansirovanie-bez-vizita-v-bank', 'Онлайн без визита'],
+    ['refinansirovanie-neskolkih-zaymov', 'Несколько займов'],
+    ['refinansirovanie-kreditnyh-kart', 'Кредитные карты'],
+    ['refinansirovanie-kreditnyh-kart-drugih-bankov', 'Карты других банков'],
+    ['refinansirovanie-mikrozaymov-s-prosrochkami', 'С просрочками'],
+    ['refinansirovanie-mikrozaymov-s-plohoy-ki', 'С плохой КИ'],
+    ['refinansirovanie-kreditov-s-plohoy-ki', 'Кредиты с плохой КИ'],
+    ['kreditnye-karty-s-lgotnym-periodom', 'Кредитки с грейсом'],
+  ],
+  pensioner: [
+    ['pensioneram', 'Пенсионерам'],
+    ['pensioneram-do-80-let', 'До 80 лет'],
+    ['na-kartu-mir', 'На карту МИР'],
+    ['pod-0-procentov', '0%'],
+    ['onlayn-na-kartu', 'На карту'],
+    ['po-sbp', 'СБП'],
+    ['30000-rubley', '30 000 ₽'],
+    ['na-30-dney', 'На 30 дней'],
+    ['bez-zvonkov', 'Без звонков'],
+    ['kreditnye-karty-s-lgotnym-periodom', 'Кредитные карты'],
+    ['refinansirovanie-mikrozaymov', 'Рефинансирование'],
+  ],
+  mfo_core: [
+    ['pod-0-procentov', '0%'],
+    ['onlayn-na-kartu', 'На карту'],
+    ['novye-mfo-2026', 'Новые МФО'],
+    ['po-sbp', 'СБП'],
+    ['do-zarplaty-bystro', 'До зарплаты'],
+    ['30000-rubley', '30 000 ₽'],
+    ['na-30-dney', 'На 30 дней'],
+    ['bez-zvonkov', 'Без звонков'],
+    ['pensioneram', 'Пенсионерам'],
+    ['kreditnye-karty-s-lgotnym-periodom', 'Кредитные карты'],
+    ['refinansirovanie-mikrozaymov', 'Рефинансирование'],
+  ],
+};
+
+export function selectCommercialChips(cohort: IntentCohort, published: ReadonlySet<string>): ChipEntry[] {
+  return COHORT_CHIPS[cohort].filter(([slug]) => published.has(slug));
+}
+
+export async function CommercialChips({
+  current,
+  page,
+  cohort,
+  publishedSlugs,
+}: {
+  current: string;
+  page?: Pick<PublishedPage, 'slug' | 'filterRulesJson'>;
+  cohort?: IntentCohort;
+  publishedSlugs?: ReadonlySet<string>;
+}) {
+  const resolvedCohort = cohort ?? (page ? classifyIntentCohort(page.filterRulesJson, page.slug) : 'mfo_core');
+  const published = publishedSlugs ?? new Set((await listPublishedPages('mfo_intent')).map(({ slug }) => slug));
+  const chips = selectCommercialChips(resolvedCohort, published);
   if (!chips.length) return null;
   return (
     <nav aria-label="Популярные подборки" className="mt-3 max-w-full min-w-0">
@@ -41,26 +112,79 @@ export async function CommercialChips({ current }: { current: string }) {
   );
 }
 
+export function getAlternativeOfferCategories(page: Pick<PublishedPage, 'filterRulesJson'>): AlternativeOfferCategory[] {
+  if (page.filterRulesJson.categories.includes('mfo')) return [];
+  return page.filterRulesJson.categories.flatMap((category) =>
+    category === 'credit_card' || category === 'refinance' ? [category] : []);
+}
+
+export function visiblePartnerOffers(
+  page: PublishedPage,
+  partnerOffers: readonly PublicOffer[],
+): CreditOffer[] {
+  const alternatives = getAlternativeOfferCategories(page);
+  if (alternatives.length === 0) return [];
+  const preset = getMfoIntentPreset(
+    page.filterRulesJson,
+    page.contentJson.kind === 'mfo_intent' ? page.contentJson.costExample : undefined,
+  );
+  return partnerOffers
+    .filter((offer): offer is CreditOffer =>
+      (offer.category === 'credit_card' || offer.category === 'refinance')
+      && alternatives.includes(offer.category)
+      && preset.amountRub >= offer.minAmountRub
+      && preset.amountRub <= offer.maxAmountRub)
+    .slice(0, 6);
+}
+
 export function visibleIntentOffers(page: PublishedPage, catalog: PublicMfoOffer[]): PublicMfoOffer[] {
   if (page.contentJson.kind !== 'mfo_intent' || !page.filterRulesJson.categories.includes('mfo')) return [];
   const preset = getMfoIntentPreset(page.filterRulesJson, page.contentJson.costExample);
   return getIntentPreview(catalog, preset, undefined, page.slug).slice(0, maxIntentOffers);
 }
 
+function isValidHttpUrl(value: string | undefined): value is string {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+type SchemaOffer = Pick<
+  CreditOffer,
+  'category' | 'title' | 'officialTermsUrl' | 'minAmountRub' | 'maxAmountRub' | 'legalEntity'
+>;
+
 export async function LoanCollectionSchema({
   page,
   catalog,
+  partnerOffers,
   routeSlug,
 }: {
   page: PublishedPage;
   catalog?: PublicMfoOffer[] | null;
+  partnerOffers?: readonly PublicOffer[] | null;
   routeSlug?: string;
 }) {
-  if (!page.filterRulesJson.categories.includes('mfo')) return null;
-  const available = catalog === undefined
-    ? await loadMfoCatalog(targetsNonResidents(page.filterRulesJson, page.slug))
-    : catalog;
-  const offers = visibleIntentOffers(page, available ?? []);
+  let offers: SchemaOffer[] = [];
+
+  if (page.filterRulesJson.categories.includes('mfo')) {
+    const available = catalog === undefined
+      ? await loadMfoCatalog(targetsNonResidents(page.filterRulesJson, page.slug))
+      : catalog;
+    offers = visibleIntentOffers(page, available ?? []);
+  } else {
+    const alternatives = getAlternativeOfferCategories(page);
+    if (alternatives.length === 0) return null;
+    const available = partnerOffers === undefined
+      ? await loadPartnerOffers(alternatives)
+      : partnerOffers;
+    offers = visiblePartnerOffers(page, available ?? []);
+  }
+
   // Пустая витрина не получает ItemList: в разметку попадают только видимые активные предложения.
   if (offers.length === 0) return null;
 
@@ -78,26 +202,35 @@ export async function LoanCollectionSchema({
         mainEntity: {
           '@type': 'ItemList',
           numberOfItems: offers.length,
-          itemListElement: offers.map((offer, index) => ({
-            '@type': 'ListItem',
-            position: index + 1,
-            item: {
-              '@type': 'LoanOrCredit',
-              name: offer.title,
-              url: offer.officialTermsUrl,
-              currency: 'RUB',
-              amount: {
-                '@type': 'MonetaryAmount',
+          itemListElement: offers.map((offer, index) => {
+            const hasAmount = Number.isFinite(offer.minAmountRub)
+              && Number.isFinite(offer.maxAmountRub)
+              && offer.maxAmountRub > 0;
+            return {
+              '@type': 'ListItem',
+              position: index + 1,
+              item: {
+                '@type': offer.category === 'credit_card' ? 'CreditCard' : 'LoanOrCredit',
+                name: offer.title,
+                ...(isValidHttpUrl(offer.officialTermsUrl) && { url: offer.officialTermsUrl }),
                 currency: 'RUB',
-                minValue: offer.minAmountRub,
-                maxValue: offer.maxAmountRub,
+                ...(hasAmount && {
+                  amount: {
+                    '@type': 'MonetaryAmount',
+                    currency: 'RUB',
+                    minValue: offer.minAmountRub,
+                    maxValue: offer.maxAmountRub,
+                  },
+                }),
+                ...(offer.legalEntity && {
+                  provider: {
+                    '@type': 'Organization',
+                    name: offer.legalEntity,
+                  },
+                }),
               },
-              provider: {
-                '@type': 'Organization',
-                name: offer.legalEntity,
-              },
-            },
-          })),
+            };
+          }),
         },
       }}
     />

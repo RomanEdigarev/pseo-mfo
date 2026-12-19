@@ -9,7 +9,9 @@ import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { filterIntentCatalog, getMfoIntentPreset, targetsNonResidents, usesPaymentSchedule } from '@/lib/mfo/intent';
+import type { PublicOffer } from '@/lib/offer-publication';
 import type { PublishedPage } from '@/lib/pseo/page-record';
+import { getAlternativeOfferCategories, visiblePartnerOffers } from './commercial-extras';
 import { EmptyOffersFallback, type EmptyOffersLocale } from './empty-offers-fallback';
 
 function pageLocale(page: PublishedPage): EmptyOffersLocale {
@@ -44,18 +46,19 @@ function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, c
   );
 }
 
-export async function LoanIntentTools({ page, afterOffers, catalog }: {
-  page: PublishedPage; afterOffers?: ReactNode; catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
+export async function LoanIntentTools({ page, afterOffers, catalog, partnerOffers }: {
+  page: PublishedPage;
+  afterOffers?: ReactNode;
+  catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
+  partnerOffers?: readonly PublicOffer[] | null;
 }) {
   const { defaultCalculator } = page.filterRulesJson;
   const preset = getMfoIntentPreset(page.filterRulesJson, page.contentJson.kind === 'mfo_intent' ? page.contentJson.costExample : undefined);
   const metrikaCounterId = getMetrikaCounterId();
-  const alternatives = page.filterRulesJson.categories.flatMap((category) =>
-    category === 'credit_card' || category === 'refinance' ? [category] : []);
-  if (!page.filterRulesJson.categories.includes('mfo') && alternatives.length) {
-    const loaded = await loadPartnerOffers(alternatives);
-    const offers = loaded?.filter(({ minAmountRub, maxAmountRub }) =>
-      preset.amountRub >= minAmountRub && preset.amountRub <= maxAmountRub).slice(0, 6) ?? null;
+  const alternatives = getAlternativeOfferCategories(page);
+  if (alternatives.length) {
+    const loaded = partnerOffers === undefined ? await loadPartnerOffers(alternatives) : partnerOffers;
+    const offers = loaded === null ? null : visiblePartnerOffers(page, loaded);
     const contexts = (['credit_card', 'refinance'] as const).filter((category) => alternatives.includes(category));
     return (
       <section className="mt-3 min-w-0 space-y-3">
