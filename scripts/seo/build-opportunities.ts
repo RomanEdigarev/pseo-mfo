@@ -15,10 +15,16 @@ import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import { rankOpportunities, type OpportunityScoreInput, type ScoredOpportunity } from '@/lib/seo/opportunity-score';
 import {
   extractCostExample,
+  getStaticInventoryPaths,
+  isIndexablePseoPage,
   loadPublicOfferCatalogs,
   matchPageActiveOffers,
 } from '@/lib/seo/url-inventory';
 import { loadLocalPreviewPages } from './audit-index';
+
+const MERGED_REDIRECT_PATHS = new Set<string>([
+  '/zaimy/refinansirovanie-kreditnyh-kart',
+]);
 
 function classifyPathCluster(canonicalPath: string): string {
   if (canonicalPath.startsWith('/zaimy/')) return 'mfo_intent';
@@ -151,14 +157,15 @@ export async function runBuildOpportunities(argv: readonly string[] = process.ar
         if (!pseoSlug.safeParse(routeSlug).success || isBlockedBrandText(routeSlug)) continue;
         const canonicalPath = pseoPath(row.cluster, routeSlug);
         if (seenPaths.has(canonicalPath)) continue;
+        const matched = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalogs.mfoCatalog, {
+          partnerOffers: catalogs.partnerOffers,
+          costExample: extractCostExample(row.contentJson),
+        });
+        if (!isIndexablePseoPage(row.cluster, matched.length)) continue;
         seenPaths.add(canonicalPath);
         publishedPages.push({
           canonicalPath,
           publishedAt: row.createdAt.toISOString(),
-        });
-        const matched = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalogs.mfoCatalog, {
-          partnerOffers: catalogs.partnerOffers,
-          costExample: extractCostExample(row.contentJson),
         });
         if ((row.cluster === 'mfo_intent' || row.cluster === 'bfl_city') && matched.length === 0) {
           emptyShowcasePaths.add(canonicalPath);
@@ -181,6 +188,11 @@ export async function runBuildOpportunities(argv: readonly string[] = process.ar
   }
 
   publishedPages = includeStaticCalculatorPages(publishedPages);
+
+  const indexablePaths = new Set<string>([
+    ...publishedPages.map((p) => p.canonicalPath),
+    ...getStaticInventoryPaths().map((s) => s.canonicalPath),
+  ]);
 
   const seedIntents = JSON.parse(readFileSync(path.join(rootDir, 'src/db/seed-mfo-intents.json'), 'utf8')) as Array<{
     slug: string;
@@ -217,11 +229,12 @@ export async function runBuildOpportunities(argv: readonly string[] = process.ar
       cluster: 'calculator',
       wsExactSum: Math.max(item.wsExactSum ?? 0, item.wsBaseSum ?? 0),
     })),
-  ];
+  ].filter((cand) => !MERGED_REDIRECT_PATHS.has(cand.canonicalPath));
 
   const report = analyzeQueryUrlGraph({
     searchRows,
     publishedPages,
+    indexablePaths,
     matrixCandidates,
   });
 

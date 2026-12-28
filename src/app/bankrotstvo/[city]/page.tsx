@@ -3,11 +3,20 @@ import { EmptyOffersFallback } from '@/components/pseo/empty-offers-fallback';
 import { PseoPage } from '@/components/pseo/pseo-page';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { getPseoMetadata, loadPublishedPage } from '@/lib/pseo/load-page';
+import { isIndexablePseoPage } from '@/lib/seo/url-inventory';
 
 type Props = { params: Promise<{ city: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  return getPseoMetadata('bfl_city', (await params).city);
+  const { city } = await params;
+  const [metadata, partners] = await Promise.all([
+    getPseoMetadata('bfl_city', city),
+    loadPartnerOffers(['bfl']),
+  ]);
+  if (partners !== null && !isIndexablePseoPage('bfl_city', partners.length)) {
+    return { ...metadata, robots: { index: false, follow: true } };
+  }
+  return metadata;
 }
 
 export default async function CityBankruptcyPage({ params }: Props) {

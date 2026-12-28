@@ -24,6 +24,7 @@ import {
   buildUrlInventory,
   extractCostExample,
   getStaticInventoryPaths,
+  isIndexablePseoPage,
   loadPublicOfferCatalogs,
   loadWavePathSets,
   matchPageActiveOffers,
@@ -214,6 +215,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
           partnerOffers,
           costExample: extractCostExample(row.contentJson),
         });
+        if (!isIndexablePseoPage(row.cluster, matchedOffers.length)) continue;
         const y = yandexLatest.get(canonicalPath);
         const g = googleLatest.get(canonicalPath);
         const s = search28d.get(canonicalPath);
@@ -253,21 +255,25 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
     }
   } else {
     const localPages = loadLocalPreviewPages(rootDir);
+    const indexableLocalPages = localPages.flatMap((row) => {
+      const matchedOffers = matchPageActiveOffers(row.cluster, row.slug, row.filterRulesJson, catalog, {
+        partnerOffers,
+        costExample: extractCostExample(row.contentJson),
+      });
+      if (!isIndexablePseoPage(row.cluster, matchedOffers.length)) return [];
+      return [{ row, matchedOffers }];
+    });
     const localSitemapSet = new Set<string>([
       ...Object.values(sitePaths),
       ...Object.values(clusterPaths),
       ...Object.values(calculatorPaths),
       comparisonPath,
       documentBuilderPath,
-      ...localPages.map((p) => p.canonicalPath),
+      ...indexableLocalPages.map(({ row }) => row.canonicalPath),
     ]);
     sitemapPaths = [...localSitemapSet].sort();
 
-    for (const row of localPages) {
-      const matchedOffers = matchPageActiveOffers(row.cluster, row.slug, row.filterRulesJson, catalog, {
-        partnerOffers,
-        costExample: extractCostExample(row.contentJson),
-      });
+    for (const { row, matchedOffers } of indexableLocalPages) {
       inputMap.set(row.canonicalPath, {
         canonicalPath: row.canonicalPath,
         cluster: row.cluster,

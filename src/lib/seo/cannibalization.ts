@@ -127,6 +127,7 @@ export function classifyQueryIntentBucket(normalizedQuery: string): string {
 export function analyzeQueryUrlGraph(input: {
   searchRows: readonly SearchDailyRow[];
   publishedPages?: readonly { canonicalPath: string; publishedAt: string | null; isIndexed?: boolean }[];
+  indexablePaths?: ReadonlySet<string>;
   matrixCandidates?: readonly { canonicalPath: string; slug: string; cluster: string; wsExactSum?: number }[];
   now?: Date;
   minCannibalizationImpressions?: number;
@@ -141,6 +142,7 @@ export function analyzeQueryUrlGraph(input: {
 
   for (const row of input.searchRows) {
     if (row.canonicalPath === SITE_WIDE_CANONICAL_PATH) continue;
+    if (input.indexablePaths && !input.indexablePaths.has(row.canonicalPath)) continue;
     if (row.query === null) {
       pageTotalImpressions.set(
         row.canonicalPath,

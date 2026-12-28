@@ -29,9 +29,11 @@ describe('SEO-05 CLI scripts and wave resolution', () => {
     expect(() => parseSubmitIndexNowArgs(['--bad'])).toThrow(/Unknown argument/);
   });
 
-  it('runs audit-index in --fixtures mode and produces valid report', async () => {
+  it('runs audit-index in --fixtures mode, excludes empty bfl_city pages, and keeps sitemap exact match', async () => {
     const report = await runAuditIndex(['--fixtures', '--out', 'tmp/test-index-audit.md']);
-    expect(report.totalUrls).toBeGreaterThanOrEqual(180);
+    // 194 total minus 25 empty bfl_city pages (0 active BFL offers in fixtures) = 169
+    expect(report.totalUrls).toBeGreaterThanOrEqual(165);
+    expect(report.totalUrls).toBeLessThan(180);
     expect(report.sitemapAudit.isExactMatch).toBe(true);
     expect(report.robotsAudit.ok).toBe(true);
     expect(report.queryCanonicalAudit.ok).toBe(true);

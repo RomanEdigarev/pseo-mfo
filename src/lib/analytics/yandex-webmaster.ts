@@ -166,6 +166,12 @@ export async function fetchYandexQueryAnalytics(
   return { rows: mergeSearchDailyRows(rows), warning };
 }
 
+function parseEventTimestampMs(raw: string | null | undefined): number {
+  if (!raw) return Number.NEGATIVE_INFINITY;
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+}
+
 export async function fetchYandexIndexSamples(
   client: AnalyticsHttpClient,
   options: {
@@ -183,7 +189,16 @@ export async function fetchYandexIndexSamples(
   const headers = { Authorization: `OAuth ${options.token}` };
   const checkedAt = options.checkedAt ?? new Date().toISOString();
 
-  const snapshotsByPath = new Map<string, IndexSnapshotRow>();
+  const inSearchByPath = new Map<string, { lastAccess: string | null }>();
+  const latestEventByPath = new Map<
+    string,
+    {
+      verdict: string;
+      excludedReason: string | null;
+      lastCrawlAt: string | null;
+      timestampMs: number;
+    }
+  >();
 
   for (const kind of ['in-search', 'events'] as const) {
     let offset = 0;
@@ -203,20 +218,27 @@ export async function fetchYandexIndexSamples(
       const samples = response.samples ?? [];
       for (const sample of samples) {
         const canonicalPath = normalizeCanonicalPath(sample.url);
-        const existing = snapshotsByPath.get(canonicalPath);
-        const verdict = kind === 'in-search'
-          ? 'IN_SEARCH'
-          : sample.event ?? sample.excluded_url_status ?? 'EVENT';
-        snapshotsByPath.set(canonicalPath, {
-          checkedAt,
-          engine: 'yandex',
-          canonicalPath,
-          verdict: existing?.verdict === 'IN_SEARCH' && kind === 'events' ? existing.verdict : verdict,
-          excludedReason: sample.excluded_url_status ?? existing?.excludedReason ?? null,
-          canonicalDeclared: null,
-          canonicalSelected: null,
-          lastCrawlAt: sample.last_access ?? sample.event_date ?? existing?.lastCrawlAt ?? null,
-        });
+        if (kind === 'in-search') {
+          if (!inSearchByPath.has(canonicalPath)) {
+            inSearchByPath.set(canonicalPath, {
+              lastAccess: sample.last_access ?? null,
+            });
+          }
+          continue;
+        }
+
+        const timestampMs = parseEventTimestampMs(sample.event_date ?? sample.last_access);
+        const existing = latestEventByPath.get(canonicalPath);
+        // API returns events newest-first; replace only when a strictly newer timestamp arrives,
+        // preserving the first event on equal timestamps and never carrying over stale excludedReason.
+        if (!existing || timestampMs > existing.timestampMs) {
+          latestEventByPath.set(canonicalPath, {
+            verdict: sample.event ?? sample.excluded_url_status ?? 'EVENT',
+            excludedReason: sample.excluded_url_status ?? null,
+            lastCrawlAt: sample.last_access ?? sample.event_date ?? null,
+            timestampMs,
+          });
+        }
       }
 
       if (samples.length < WEBMASTER_SAMPLES_LIMIT) break;
@@ -224,11 +246,41 @@ export async function fetchYandexIndexSamples(
     }
   }
 
+  const allPaths = new Set<string>([...inSearchByPath.keys(), ...latestEventByPath.keys()]);
+  const snapshots: IndexSnapshotRow[] = [];
+  for (const canonicalPath of allPaths) {
+    const inSearch = inSearchByPath.get(canonicalPath);
+    const latestEvent = latestEventByPath.get(canonicalPath);
+    if (inSearch) {
+      snapshots.push({
+        checkedAt,
+        engine: 'yandex',
+        canonicalPath,
+        verdict: 'IN_SEARCH',
+        excludedReason: null,
+        canonicalDeclared: null,
+        canonicalSelected: null,
+        lastCrawlAt: inSearch.lastAccess ?? latestEvent?.lastCrawlAt ?? null,
+      });
+    } else if (latestEvent) {
+      snapshots.push({
+        checkedAt,
+        engine: 'yandex',
+        canonicalPath,
+        verdict: latestEvent.verdict,
+        excludedReason: latestEvent.excludedReason,
+        canonicalDeclared: null,
+        canonicalSelected: null,
+        lastCrawlAt: latestEvent.lastCrawlAt,
+      });
+    }
+  }
+
   const diagnostics = await client.requestJson(`${baseUrl}/diagnostics/`, { method: 'GET', headers }, diagnosticsResponseSchema);
   const sitemaps = await client.requestJson(`${baseUrl}/sitemaps/`, { method: 'GET', headers }, sitemapsResponseSchema);
 
   return {
-    snapshots: [...snapshotsByPath.values()],
+    snapshots,
     diagnosticsProblemCount: Object.keys(diagnostics.problems ?? {}).length,
     sitemapsCount: (sitemaps.sitemaps ?? []).length,
   };

@@ -187,4 +187,42 @@ describe('cannibalization, value-audit, and OpportunityScore', () => {
 
     expect(report.unprovenMatrix).toHaveLength(0);
   });
+
+  it('ignores historical search rows of unpublished/redirected donors outside indexablePaths', () => {
+    const report = analyzeQueryUrlGraph({
+      searchRows: [
+        {
+          date: '2026-12-20',
+          engine: 'google',
+          canonicalPath: '/zaimy/refinansirovanie-kreditnyh-kart-drugih-bankov',
+          query: 'рефинансирование кредитных карт',
+          device: 'ALL',
+          impressions: 60,
+          clicks: 0,
+          ctr: 0,
+          position: 11,
+        },
+        {
+          date: '2026-12-20',
+          engine: 'google',
+          canonicalPath: '/zaimy/refinansirovanie-kreditnyh-kart',
+          query: 'рефинансирование кредитных карт',
+          device: 'ALL',
+          impressions: 50,
+          clicks: 0,
+          ctr: 0,
+          position: 13,
+        },
+      ],
+      publishedPages: [
+        { canonicalPath: '/zaimy/refinansirovanie-kreditnyh-kart-drugih-bankov', publishedAt: '2026-12-08T00:00:00Z' },
+      ],
+      indexablePaths: new Set(['/zaimy/refinansirovanie-kreditnyh-kart-drugih-bankov']),
+    });
+
+    expect(report.cannibalization).toHaveLength(0);
+    expect(report.strikingDistance.map((e) => e.canonicalPath)).toEqual([
+      '/zaimy/refinansirovanie-kreditnyh-kart-drugih-bankov',
+    ]);
+  });
 });

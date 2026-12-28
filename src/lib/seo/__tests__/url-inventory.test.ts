@@ -3,6 +3,7 @@ import {
   buildUrlInventory,
   classifyIndexHealth,
   INDEX_HEALTH_STATUSES,
+  isIndexablePseoPage,
   parseYandexExcludedReason,
   YANDEX_EXCLUDED_REASONS,
   type UrlInventoryInputItem,
@@ -129,5 +130,13 @@ describe('url-inventory classification', () => {
       expect(parseYandexExcludedReason(reason)).toBe(reason);
     }
     expect(parseYandexExcludedReason('UNKNOWN_CODE')).toBeNull();
+  });
+
+  it('marks bfl_city non-indexable only when activeOffersCount is 0 and restores indexability once offers exist', () => {
+    expect(isIndexablePseoPage('bfl_city', 0)).toBe(false);
+    expect(isIndexablePseoPage('bfl_city', 1)).toBe(true);
+    expect(isIndexablePseoPage('mfo_intent', 0)).toBe(true);
+    expect(isIndexablePseoPage('scenario', 0)).toBe(true);
+    expect(isIndexablePseoPage('calculator', 0)).toBe(true);
   });
 });

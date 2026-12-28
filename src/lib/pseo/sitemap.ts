@@ -6,6 +6,7 @@ import type { PublicOffer } from '@/lib/offer-publication';
 import { computePseoPageContentHash, resolveHonestLastmod } from '@/lib/seo/content-hash';
 import {
   extractCostExample,
+  isIndexablePseoPage,
   loadPublicOfferCatalogs,
   matchPageActiveOffers,
   toContentHashOffers,
@@ -112,6 +113,7 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
       partnerOffers: context.partnerOffers,
       costExample: extractCostExample(page.contentJson),
     });
+    if (!isIndexablePseoPage(cluster, matchedOffers.length)) continue;
     const contentHash = computePseoPageContentHash({
       canonicalPath: path,
       title: page.title,

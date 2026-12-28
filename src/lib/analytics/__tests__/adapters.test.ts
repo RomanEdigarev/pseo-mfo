@@ -329,6 +329,108 @@ describe('SEO-04 adapters and seo:sync CLI', () => {
     expect(result.sitemapsCount).toBe(1);
   });
 
+  it('selects strictly newest Yandex Webmaster event per URL and clears stale excludedReason on re-appearance', async () => {
+    const client = new AnalyticsHttpClient({
+      source: 'yandex',
+      fetchFn: async (input) => {
+        const url = String(input);
+        if (url.includes('in-search/samples')) {
+          return new Response(
+            JSON.stringify({
+              count: 1,
+              samples: [{ url: 'https://opora-dolg.ru/zaimy/still-in-search', last_access: '2026-12-26T10:00:00+03:00' }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('events/samples')) {
+          return new Response(
+            JSON.stringify({
+              count: 7,
+              samples: [
+                // Case 1 (newest-first): REMOVED_FROM_SEARCH on Dec 25, older APPEARED_IN_SEARCH on Dec 07
+                {
+                  url: 'https://opora-dolg.ru/zaimy/dropped-page',
+                  event: 'REMOVED_FROM_SEARCH',
+                  excluded_url_status: 'LOW_QUALITY',
+                  event_date: '2026-12-25T00:00:00+03:00',
+                  last_access: '2026-12-24T00:00:00+03:00',
+                },
+                {
+                  url: 'https://opora-dolg.ru/zaimy/dropped-page',
+                  event: 'APPEARED_IN_SEARCH',
+                  excluded_url_status: null,
+                  event_date: '2026-12-07T00:00:00+03:00',
+                  last_access: '2026-12-07T00:00:00+03:00',
+                },
+                // Case 2 (re-appeared): older REMOVED_FROM_SEARCH first, then strictly newer APPEARED_IN_SEARCH
+                {
+                  url: 'https://opora-dolg.ru/zaimy/recovered-page',
+                  event: 'REMOVED_FROM_SEARCH',
+                  excluded_url_status: 'LOW_QUALITY',
+                  event_date: '2026-12-20T00:00:00+03:00',
+                  last_access: '2026-12-19T00:00:00+03:00',
+                },
+                {
+                  url: 'https://opora-dolg.ru/zaimy/recovered-page',
+                  event: 'APPEARED_IN_SEARCH',
+                  excluded_url_status: null,
+                  event_date: '2026-12-27T00:00:00+03:00',
+                  last_access: '2026-12-27T00:00:00+03:00',
+                },
+                // Case 3 (equal event_date): preserve first event in newest-first feed
+                {
+                  url: 'https://opora-dolg.ru/zaimy/same-day-events',
+                  event: 'REMOVED_FROM_SEARCH',
+                  excluded_url_status: 'LOW_QUALITY',
+                  event_date: '2026-12-25T00:00:00+03:00',
+                },
+                {
+                  url: 'https://opora-dolg.ru/zaimy/same-day-events',
+                  event: 'APPEARED_IN_SEARCH',
+                  excluded_url_status: null,
+                  event_date: '2026-12-25T00:00:00+03:00',
+                },
+                // Case 4 (currently in-search): historical LOW_QUALITY event must not taint IN_SEARCH
+                {
+                  url: 'https://opora-dolg.ru/zaimy/still-in-search',
+                  event: 'REMOVED_FROM_SEARCH',
+                  excluded_url_status: 'LOW_QUALITY',
+                  event_date: '2026-12-20T00:00:00+03:00',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('diagnostics')) return new Response(JSON.stringify({ problems: {} }), { status: 200 });
+        return new Response(JSON.stringify({ sitemaps: [] }), { status: 200 });
+      },
+    });
+
+    const result = await fetchYandexIndexSamples(client, { token: 'tok', userId: '1', hostId: 'h1' });
+    const byPath = new Map(result.snapshots.map((s) => [s.canonicalPath, s]));
+
+    expect(byPath.get('/zaimy/dropped-page')).toMatchObject({
+      verdict: 'REMOVED_FROM_SEARCH',
+      excludedReason: 'LOW_QUALITY',
+      lastCrawlAt: '2026-12-24T00:00:00+03:00',
+    });
+    expect(byPath.get('/zaimy/recovered-page')).toMatchObject({
+      verdict: 'APPEARED_IN_SEARCH',
+      excludedReason: null,
+      lastCrawlAt: '2026-12-27T00:00:00+03:00',
+    });
+    expect(byPath.get('/zaimy/same-day-events')).toMatchObject({
+      verdict: 'REMOVED_FROM_SEARCH',
+      excludedReason: 'LOW_QUALITY',
+    });
+    expect(byPath.get('/zaimy/still-in-search')).toMatchObject({
+      verdict: 'IN_SEARCH',
+      excludedReason: null,
+    });
+  });
+
   it('fetches Metrika Reporting organic + summary slices and normalizes URLs', async () => {
     const fixture = JSON.parse(
       readFileSync(path.join(process.cwd(), 'src/lib/analytics/__fixtures__/metrika.json'), 'utf8'),

@@ -349,6 +349,11 @@ export function extractCostExample(contentJson: unknown): CostExample | undefine
   return undefined;
 }
 
+export function isIndexablePseoPage(cluster: PageCluster, activeOffersCount: number): boolean {
+  if (cluster === 'bfl_city' && activeOffersCount === 0) return false;
+  return true;
+}
+
 export function matchPageActiveOffers(
   cluster: PageCluster,
   slug: string,
