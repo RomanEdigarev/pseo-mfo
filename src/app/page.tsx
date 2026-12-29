@@ -1,7 +1,23 @@
-import { ArrowDown, Calculator, ChartNoAxesCombined, ShieldCheck, Scale } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Calculator,
+  ChartNoAxesCombined,
+  FileText,
+  Landmark,
+  Scale,
+  SearchCheck,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { calculatorPaths, canonicalMetadata, clusterPaths, sitePaths } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  canonicalMetadata,
+  clusterPaths,
+  documentBuilderPath,
+  sitePaths,
+} from '@/lib/pseo/urls';
 
 export async function generateMetadata() {
   await connection();
@@ -9,9 +25,69 @@ export async function generateMetadata() {
 }
 
 const tools = [
-  { number: '01', icon: Scale, title: 'Банкротство', description: 'Основания для обращения, возможные риски и расходы на процедуру.', label: 'Разобраться с долгами', href: calculatorPaths.bfl, hub: { href: clusterPaths.bfl_city, label: 'Банкротство по городам' } },
-  { number: '02', icon: Calculator, title: 'Переплата по займу', description: 'Проценты, начисления и ограничения по вашему договору.', label: 'Проверить стоимость', href: calculatorPaths.mfo_cap },
-  { number: '03', icon: ChartNoAxesCombined, title: 'Подбор займа', description: 'Условия предложений с учётом суммы, срока и долговой нагрузки.', label: 'Сравнить условия', href: calculatorPaths.mfo_scoring, hub: { href: clusterPaths.mfo_intent, label: 'Займы по условиям' } },
+  {
+    number: '01',
+    icon: ChartNoAxesCombined,
+    title: 'Подбор займа и прескоринг',
+    description:
+      'Предварительная оценка параметров заявки по двойной шкале «Онлайн-МФО vs Кредитные карты» с учётом ПДН и ограничений 2026–2027.',
+    label: 'Сравнить условия',
+    href: calculatorPaths.mfo_scoring,
+    cta: 'Открыть прескоринг',
+    secondary: { href: clusterPaths.mfo_intent, label: 'Займы и карты по условиям' },
+  },
+  {
+    number: '02',
+    icon: Landmark,
+    title: 'Удержания ФССП и ПМ 2027',
+    description:
+      'Расчёт списаний приставами 50% или 70% от дохода и суммы сохранения прожиточного минимума с учётом индексации с 1 января 2027 года.',
+    label: 'Защита дохода',
+    href: calculatorPaths.fssp_pm,
+    cta: 'Рассчитать удержания',
+  },
+  {
+    number: '03',
+    icon: SearchCheck,
+    title: 'Проверка МФО по ЦБ РФ',
+    description:
+      'Сверка компании по Государственному реестру МФО и списку нелегальных кредиторов Банка России, а также статус правил ЕБС с 1 марта 2027.',
+    label: 'Реестр и чёрный список',
+    href: calculatorPaths.mfo_checker,
+    cta: 'Проверить МФО',
+  },
+  {
+    number: '04',
+    icon: FileText,
+    title: 'Конструктор заявлений',
+    description:
+      '5 бесплатных шаблонов (.docx и .pdf) локально в браузере: отмена судебного приказа, сохранение ПМ, возврат страховки и подписки брокера, 230-ФЗ.',
+    label: 'Юридические документы',
+    href: documentBuilderPath,
+    cta: 'Собрать документ',
+  },
+  {
+    number: '05',
+    icon: Calculator,
+    title: 'Проверка 545-ФЗ и переплаты',
+    description:
+      'Проверка лимита на дорогие займы (1 заём с ПСК > 100%), периода охлаждения, биометрии ЕБС и законного потолка начислений по договору.',
+    label: 'Лимиты и стоимость',
+    href: calculatorPaths.mfo_eligibility,
+    cta: 'Проверить 545-ФЗ',
+    secondary: { href: calculatorPaths.mfo_cap, label: 'Калькулятор переплаты' },
+  },
+  {
+    number: '06',
+    icon: Scale,
+    title: 'Калькулятор банкротства',
+    description:
+      'Проверка оснований для судебного и внесудебного списания долгов через МФЦ, ориентир по расходам и возможным последствиям процедуры.',
+    label: 'Разобраться с долгами',
+    href: calculatorPaths.bfl,
+    cta: 'Открыть калькулятор',
+    secondary: { href: clusterPaths.bfl_city, label: 'О процедуре банкротства' },
+  },
 ];
 
 export default function HomePage() {
@@ -37,16 +113,30 @@ export default function HomePage() {
       </section>
 
       <section id="tools" aria-labelledby="tools-title" className="scroll-mt-6">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">Три точки опоры</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">Ключевые инструменты 2027</p>
             <h2 id="tools-title" className="text-3xl font-semibold tracking-tight text-slate-900">Для разных ситуаций</h2>
           </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
+            <Link
+              href={sitePaths.researchReform2027}
+              className="inline-flex min-h-11 items-center text-slate-700 hover:text-teal-800 hover:underline"
+            >
+              Реформа МФО 2026–2027
+            </Link>
+            <Link
+              href={clusterPaths.calculator}
+              className="inline-flex min-h-11 items-center gap-1 text-teal-800 hover:underline"
+            >
+              Все инструменты <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {tools.map(({ number, icon: Icon, title, description, label, href, hub }) => (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {tools.map(({ number, icon: Icon, title, description, label, href, cta, secondary }) => (
             <article key={number} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-6">
-              <div className="mb-8 flex items-center justify-between">
+              <div className="mb-6 flex items-center justify-between">
                 <Icon aria-hidden="true" className="h-6 w-6 text-teal-800" strokeWidth={1.5} />
                 <span className="text-sm tabular-nums text-slate-400">{number}</span>
               </div>
@@ -54,8 +144,12 @@ export default function HomePage() {
               <h3 className="text-xl font-semibold tracking-tight text-slate-900">{title}</h3>
               <p className="mt-3 flex-1 leading-relaxed text-slate-600">{description}</p>
               <div className="mt-5 flex flex-wrap gap-x-4 border-t border-slate-100 pt-1 text-sm">
-                <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-teal-800 hover:underline">Открыть калькулятор</Link>
-                {hub && <Link href={hub.href} className="inline-flex min-h-11 items-center font-semibold text-teal-800 hover:underline">{hub.label}</Link>}
+                <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-teal-800 hover:underline">{cta}</Link>
+                {secondary && (
+                  <Link href={secondary.href} className="inline-flex min-h-11 items-center font-semibold text-slate-700 hover:text-teal-800 hover:underline">
+                    {secondary.label}
+                  </Link>
+                )}
               </div>
             </article>
           ))}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { runMfoCheck } from '@/lib/cbr/check-mfo';
+import { createRateLimiter, extractClientIp } from '@/lib/rate-limit';
 
 const querySchema = z.object({
   q: z
@@ -10,55 +11,15 @@ const querySchema = z.object({
     .max(120, 'Запрос слишком длинный (максимум 120 символов)'),
 });
 
-const RATE_LIMIT_MAX_REQUESTS = 30;
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const MAX_TRACKED_IPS = 5_000;
-
-const requestLogByIp = new Map<string, number[]>();
-
-function extractClientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-  return 'unknown';
-}
-
-function checkRateLimit(ip: string, nowMs: number): { allowed: boolean; retryAfterSec: number } {
-  const windowStart = nowMs - RATE_LIMIT_WINDOW_MS;
-
-  if (requestLogByIp.size > MAX_TRACKED_IPS) {
-    for (const [key, timestamps] of requestLogByIp.entries()) {
-      const recent = timestamps.filter((ts) => ts > windowStart);
-      if (recent.length === 0) {
-        requestLogByIp.delete(key);
-      } else {
-        requestLogByIp.set(key, recent);
-      }
-    }
-  }
-
-  const existing = requestLogByIp.get(ip) ?? [];
-  const recent = existing.filter((ts) => ts > windowStart);
-
-  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
-    const oldest = recent[0] ?? nowMs;
-    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - nowMs) / 1000));
-    requestLogByIp.set(ip, recent);
-    return { allowed: false, retryAfterSec };
-  }
-
-  recent.push(nowMs);
-  requestLogByIp.set(ip, recent);
-  return { allowed: true, retryAfterSec: 0 };
-}
+const rateLimiter = createRateLimiter({
+  maxRequests: 30,
+  windowMs: 60_000,
+  maxTrackedIps: 5_000,
+});
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rate = checkRateLimit(ip, Date.now());
+  const rate = rateLimiter.check(ip);
 
   if (!rate.allowed) {
     return NextResponse.json(

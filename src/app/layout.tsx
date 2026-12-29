@@ -5,7 +5,12 @@ import { Scale } from 'lucide-react';
 import { MetrikaCounter } from '@/components/metrika-counter';
 import { SchemaSiteRoot } from '@/components/pseo/schema-page';
 import { getMetrikaCounterId } from '@/lib/env';
-import { clusterPaths, sitePaths } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  clusterPaths,
+  documentBuilderPath,
+  sitePaths,
+} from '@/lib/pseo/urls';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -45,8 +50,13 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <footer className="mt-16 border-t border-slate-200 py-8 text-sm leading-relaxed text-slate-600">
           <div className="page-container grid gap-4 sm:grid-cols-[1fr_2fr]">
             <nav aria-label="Информация о сервисе" className="flex flex-wrap gap-x-5 gap-y-2 font-medium text-teal-800">
+              <Link href={clusterPaths.calculator} className="hover:underline">Инструменты</Link>
+              <Link href={calculatorPaths.fssp_pm} className="hover:underline">Калькулятор ФССП и ПМ</Link>
+              <Link href={calculatorPaths.mfo_checker} className="hover:underline">Проверка МФО ЦБ</Link>
+              <Link href={documentBuilderPath} className="hover:underline">Конструктор заявлений</Link>
+              <Link href={sitePaths.researchReform2027} className="hover:underline">Реформа МФО 2027</Link>
               <Link href={clusterPaths.mfo_intent} className="hover:underline">Займы</Link>
-              <Link href={clusterPaths.bfl_city} className="hover:underline">Банкротство по городам</Link>
+              <Link href={clusterPaths.bfl_city} className="hover:underline">Банкротство</Link>
               <Link href={clusterPaths.scenario} className="hover:underline">Инструкции</Link>
               <Link href={sitePaths.about} className="hover:underline">Дисклеймер</Link>
               <Link href={sitePaths.methodology} className="hover:underline">Методология</Link>
