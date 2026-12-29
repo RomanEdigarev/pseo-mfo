@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
 import { MfoChecker } from '@/components/calculators/mfo-checker';
+import { LegalDocumentBuilder } from '@/components/documents/document-builder';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { LoanCollectionSchema } from '@/components/pseo/commercial-extras';
 import { PseoPage } from '@/components/pseo/pseo-page';
 import { SchemaArticle, SchemaBreadcrumbs, SchemaPage, SchemaSiteRoot, SchemaWebApplication } from '@/components/pseo/schema-page';
-import { calculatorPaths } from '@/lib/pseo/urls';
+import { calculatorPaths, documentBuilderPaths } from '@/lib/pseo/urls';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { PublishedPage } from '@/lib/pseo/page-record';
 
@@ -216,5 +217,30 @@ describe('Schema.org JSON-LD validation (SEO-02)', () => {
     expect(checkerHtml).toContain('/kalkulyator/proverka-545-fz');
     expect(checkerHtml).toContain('/kalkulyator/konstruktor-zayavleniy');
     expect(checkerHtml).toContain('/zaimy/bez-biometrii');
+  });
+
+  it('рендерит WebApplication JSON-LD и SSR-разметку конструктора документов (Word / PDF)', () => {
+    const schemaHtml = renderToStaticMarkup(
+      createElement(SchemaWebApplication, {
+        name: 'Возражение об отмене судебного приказа',
+        description: 'Бесплатный конструктор возражения по ст. 128–129 ГПК РФ',
+        path: documentBuilderPaths['otmena-sudebnogo-prikaza'],
+      }),
+    );
+    const [webApp] = extractJsonLdScripts(schemaHtml);
+    expect(webApp?.['@type']).toBe('WebApplication');
+    expect(webApp?.url).toContain(documentBuilderPaths['otmena-sudebnogo-prikaza']);
+
+    const builderHtml = renderToStaticMarkup(
+      createElement(LegalDocumentBuilder, {
+        slug: 'otmena-sudebnogo-prikaza',
+        metrikaCounterId: null,
+        todayIso: '2026-12-29',
+      }),
+    );
+    expect(builderHtml).toContain('Скачать Word (.docx)');
+    expect(builderHtml).toContain('Скачать PDF (.pdf)');
+    expect(builderHtml).toContain('не отправляются на сервер');
+    expect(builderHtml).toContain('ВОЗРАЖЕНИЯ');
   });
 });

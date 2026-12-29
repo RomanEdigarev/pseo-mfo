@@ -11,6 +11,7 @@ import {
   clusterPaths,
   comparisonPath,
   documentBuilderPath,
+  documentBuilderPaths,
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
@@ -242,6 +243,7 @@ export function getStaticInventoryPaths(): Array<{ canonicalPath: string; cluste
     ...Object.values(calculatorPaths).map((canonicalPath) => ({ canonicalPath, cluster: 'calculator' as const })),
     { canonicalPath: comparisonPath, cluster: 'calculator' as const },
     { canonicalPath: documentBuilderPath, cluster: 'calculator' as const },
+    ...Object.values(documentBuilderPaths).map((canonicalPath) => ({ canonicalPath, cluster: 'calculator' as const })),
   ];
 
   const deduped = new Map<string, InventoryCluster>();
@@ -314,6 +316,7 @@ export function resolveWave(
     cluster === 'site' ||
     canonicalPath === comparisonPath ||
     canonicalPath === documentBuilderPath ||
+    Object.values(documentBuilderPaths).includes(canonicalPath as (typeof documentBuilderPaths)[keyof typeof documentBuilderPaths]) ||
     Object.values(clusterPaths).includes(canonicalPath as (typeof clusterPaths)[keyof typeof clusterPaths]) ||
     Object.values(calculatorPaths).includes(canonicalPath as (typeof calculatorPaths)[keyof typeof calculatorPaths])
   ) {

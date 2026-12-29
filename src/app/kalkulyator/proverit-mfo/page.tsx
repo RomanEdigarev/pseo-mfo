@@ -5,7 +5,14 @@ import { MfoChecker } from '@/components/calculators/mfo-checker';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs, SchemaPage, SchemaWebApplication } from '@/components/pseo/schema-page';
 import { getCbrMarketSummary } from '@/lib/cbr/check-mfo';
-import { calculatorPaths, canonicalMetadata, clusterPaths, documentBuilderPath, sitePaths } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  canonicalMetadata,
+  clusterPaths,
+  documentBuilderPath,
+  documentBuilderPaths,
+  sitePaths,
+} from '@/lib/pseo/urls';
 
 const numFmt = new Intl.NumberFormat('ru-RU');
 
@@ -257,12 +264,19 @@ export default async function CheckMfoPage({
             >
               исследовании реформы МФО 2026–2027
             </Link>
-            , а шаблоны жалоб и отказов от подписок — в{' '}
+            . Если платный брокер уже списал деньги с карты — соберите{' '}
+            <Link
+              href={documentBuilderPaths['vozvrat-podpiski-brokera']}
+              className="font-semibold text-teal-800 underline underline-offset-4"
+            >
+              заявление на возврат подписки и чарджбэк (Word / PDF)
+            </Link>{' '}
+            или откройте{' '}
             <Link
               href={documentBuilderPath}
               className="font-semibold text-teal-800 underline underline-offset-4"
             >
-              конструкторе заявлений
+              все шаблоны конструктора заявлений
             </Link>
             .
           </p>

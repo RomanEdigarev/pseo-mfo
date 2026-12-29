@@ -1,7 +1,12 @@
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { calculatorPaths, comparisonPath, documentBuilderPath } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  comparisonPath,
+  documentBuilderPath,
+  documentBuilderPaths,
+} from '@/lib/pseo/urls';
 import { parseAuditArgs, runAuditIndex } from '../../../../scripts/seo/audit-index';
 import { parseSubmitIndexNowArgs, runSubmitIndexNow } from '../../../../scripts/seo/submit-indexnow';
 import { getStaticInventoryPaths, resolveWave } from '../url-inventory';
@@ -51,13 +56,18 @@ describe('SEO-05 CLI scripts and wave resolution', () => {
     }
   });
 
-  it('classifies comparisonPath, documentBuilderPath, fssp_pm, and mfo_checker calculators as static when not in wave sets', () => {
+  it('classifies comparisonPath, documentBuilderPath, 5 document builder pages, fssp_pm, and mfo_checker as static when not in wave sets', () => {
     const emptySets = { existing55: new Set<string>(), t518: new Set<string>() };
+    const staticPaths = new Set(getStaticInventoryPaths().map((e) => e.canonicalPath));
     expect(resolveWave(comparisonPath, 'calculator', emptySets)).toBe('static');
     expect(resolveWave(documentBuilderPath, 'calculator', emptySets)).toBe('static');
     expect(resolveWave(calculatorPaths.fssp_pm, 'calculator', emptySets)).toBe('static');
     expect(resolveWave(calculatorPaths.mfo_checker, 'calculator', emptySets)).toBe('static');
-    expect(getStaticInventoryPaths().some((e) => e.canonicalPath === calculatorPaths.fssp_pm)).toBe(true);
-    expect(getStaticInventoryPaths().some((e) => e.canonicalPath === calculatorPaths.mfo_checker)).toBe(true);
+    expect(staticPaths.has(calculatorPaths.fssp_pm)).toBe(true);
+    expect(staticPaths.has(calculatorPaths.mfo_checker)).toBe(true);
+    for (const docPath of Object.values(documentBuilderPaths)) {
+      expect(resolveWave(docPath, 'calculator', emptySets)).toBe('static');
+      expect(staticPaths.has(docPath)).toBe(true);
+    }
   });
 });

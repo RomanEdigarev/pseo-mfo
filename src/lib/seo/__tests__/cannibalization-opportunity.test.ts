@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SITE_WIDE_CANONICAL_PATH } from '@/lib/analytics/yandex-webmaster';
-import { calculatorPaths } from '@/lib/pseo/urls';
+import { calculatorPaths, documentBuilderPaths } from '@/lib/pseo/urls';
 import { includeStaticCalculatorPages } from '../../../../scripts/seo/build-opportunities';
 import { analyzeQueryUrlGraph } from '../cannibalization';
 import { rankOpportunities, scoreOpportunity } from '../opportunity-score';
@@ -169,9 +169,9 @@ describe('cannibalization, value-audit, and OpportunityScore', () => {
     expect(report.strikingDistance).toHaveLength(0);
   });
 
-  it('excludes static calculatorPages from unprovenMatrix CREATE candidates', () => {
+  it('excludes static calculatorPages and documentBuilderPaths from unprovenMatrix CREATE candidates', () => {
     const publishedPages = includeStaticCalculatorPages([]);
-    const calcValues = Object.values(calculatorPaths);
+    const calcValues = [...Object.values(calculatorPaths), ...Object.values(documentBuilderPaths)];
     expect(publishedPages.map((p) => p.canonicalPath)).toEqual(calcValues);
 
     const report = analyzeQueryUrlGraph({

@@ -1,6 +1,12 @@
 import { listPublishedPages } from '@/lib/pseo/load-page';
 import type { PublishedPage } from '@/lib/pseo/page-record';
-import { calculatorPaths, clusterPaths, comparisonPath, pseoPath } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  clusterPaths,
+  comparisonPath,
+  documentBuilderPaths,
+  pseoPath,
+} from '@/lib/pseo/urls';
 import { PseoTextLink } from './pseo-page';
 
 const existingCalculators = [
@@ -42,10 +48,33 @@ export async function guideContext(page: PublishedPage, cluster: 'scenario' | 'c
     /ebs|biometr|nelegal|moshenn|mfo|broker|kreditor/u.test(slug) &&
     contextLink?.href !== calculatorPaths.mfo_checker;
 
+  const contextualDocLinks: Array<{ href: string; label: string }> = [];
+  if (cluster === 'scenario') {
+    if (/fssp|pristav|prikaz|st-46|arest|prozhitochn/u.test(slug)) {
+      contextualDocLinks.push(
+        {
+          href: documentBuilderPaths['otmena-sudebnogo-prikaza'],
+          label: 'Возражение об отмене судебного приказа (Word / PDF)',
+        },
+        {
+          href: documentBuilderPaths['sohranenie-pm-cherez-sud'],
+          label: 'Заявление в суд о сохранении ПМ с иждивенцами (Word / PDF)',
+        },
+      );
+    }
+    if (/kollektor|zvonk|sms|230-fz|ugroz/u.test(slug)) {
+      contextualDocLinks.push({
+        href: documentBuilderPaths['otkaz-ot-zvonkov-kollektorov'],
+        label: 'Заявление об отказе от звонков коллекторов и 3-м лицам (Word / PDF)',
+      });
+    }
+  }
+
   const links = [
     ...(showMfoCheckerLink
       ? [{ href: calculatorPaths.mfo_checker, label: 'Проверить МФО по реестру и чёрному списку ЦБ РФ' }]
       : []),
+    ...contextualDocLinks,
     ...primaryScenarios.slice(0, 3).map((item) => ({ href: pseoPath('scenario', item.slug), label: item.page.h1 })),
     ...cardIntents.slice(0, hasCreditCards ? 3 : 1).map((item) => ({ href: pseoPath('mfo_intent', item.slug), label: item.page.h1 })),
     ...(scenarios.length ? [{ href: clusterPaths.scenario, label: 'Все инструкции' }] : []),

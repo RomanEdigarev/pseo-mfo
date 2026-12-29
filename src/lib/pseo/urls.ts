@@ -19,6 +19,24 @@ export const sitePaths = {
 } as const;
 export const comparisonPath = '/kalkulyator/mfo-ili-kreditnaya-karta';
 export const documentBuilderPath = '/kalkulyator/konstruktor-zayavleniy';
+export const documentBuilderSlugs = [
+  'otmena-sudebnogo-prikaza',
+  'sohranenie-pm-cherez-sud',
+  'vozvrat-strahovki-mfo',
+  'vozvrat-podpiski-brokera',
+  'otkaz-ot-zvonkov-kollektorov',
+] as const;
+export type DocumentBuilderSlug = (typeof documentBuilderSlugs)[number];
+export const documentBuilderPaths = {
+  'otmena-sudebnogo-prikaza': `${documentBuilderPath}/otmena-sudebnogo-prikaza`,
+  'sohranenie-pm-cherez-sud': `${documentBuilderPath}/sohranenie-pm-cherez-sud`,
+  'vozvrat-strahovki-mfo': `${documentBuilderPath}/vozvrat-strahovki-mfo`,
+  'vozvrat-podpiski-brokera': `${documentBuilderPath}/vozvrat-podpiski-brokera`,
+  'otkaz-ot-zvonkov-kollektorov': `${documentBuilderPath}/otkaz-ot-zvonkov-kollektorov`,
+} as const satisfies Record<DocumentBuilderSlug, string>;
+export function documentBuilderTemplatePath(slug: DocumentBuilderSlug): string {
+  return documentBuilderPaths[slug];
+}
 export const sitemapIndexPath = '/sitemap.xml';
 export const calculatorPaths = {
   bfl: '/kalkulyator/bankrotstvo',

@@ -5,7 +5,13 @@ import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs, SchemaPage, SchemaWebApplication } from '@/components/pseo/schema-page';
 import { FSSP_PM_DATASET_2027 } from '@/lib/calculators/fssp-pm-data';
-import { calculatorPaths, canonicalMetadata, clusterPaths, documentBuilderPath } from '@/lib/pseo/urls';
+import {
+  calculatorPaths,
+  canonicalMetadata,
+  clusterPaths,
+  documentBuilderPath,
+  documentBuilderPaths,
+} from '@/lib/pseo/urls';
 
 const rub = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -203,9 +209,16 @@ export default async function FsspWithholdingCalculatorPage() {
             ))}
           </ol>
           <p className="mt-3 text-sm text-slate-700">
-            Нужен шаблон обращения? Откройте{' '}
+            Нужен готовый документ для суда? Соберите{' '}
+            <Link
+              href={documentBuilderPaths['sohranenie-pm-cherez-sud']}
+              className="font-semibold text-teal-800 underline underline-offset-4"
+            >
+              заявление в суд о сохранении ПМ с учётом иждивенцев (Word / PDF)
+            </Link>{' '}
+            или откройте{' '}
             <Link href={documentBuilderPath} className="font-semibold text-teal-800 underline underline-offset-4">
-              конструктор заявлений в ФССП, МФО и ЦБ РФ
+              все шаблоны конструктора заявлений
             </Link>
             .
           </p>

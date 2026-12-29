@@ -64,6 +64,13 @@
       "when": 1798534347997,
       "tag": "0008_cbr_mfo_checker",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798535973988,
+      "tag": "0009_doc_builder_events",
+      "breakpoints": true
     }
   ]
 }

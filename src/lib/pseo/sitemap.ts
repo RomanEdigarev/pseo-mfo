@@ -12,7 +12,14 @@ import {
   toContentHashOffers,
 } from '@/lib/seo/url-inventory';
 import { listPublishedPages } from './load-page';
-import { calculatorPaths, clusterPaths, pseoPath, sitePaths } from './urls';
+import {
+  calculatorPaths,
+  clusterPaths,
+  documentBuilderPath,
+  documentBuilderPaths,
+  pseoPath,
+  sitePaths,
+} from './urls';
 
 export const sitemaps = [
   { cluster: 'site', path: '/sitemap-site.xml' },
@@ -100,6 +107,10 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
 
   if (cluster === 'calculator') {
     for (const path of Object.values(calculatorPaths)) {
+      byPath.set(path, { path });
+    }
+    byPath.set(documentBuilderPath, { path: documentBuilderPath });
+    for (const path of Object.values(documentBuilderPaths)) {
       byPath.set(path, { path });
     }
   }

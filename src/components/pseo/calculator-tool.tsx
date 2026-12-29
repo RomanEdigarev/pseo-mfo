@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { MfoCalculator } from '@/app/kalkulyator/pereplata-mfo/mfo-calculator';
 import { EligibilityCheck } from '@/app/kalkulyator/proverka-545-fz/eligibility-check';
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
@@ -8,7 +9,7 @@ import type { GuideCalculation } from '@/lib/finance/guide-calculations';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
-import { calculatorPaths } from '@/lib/pseo/urls';
+import { calculatorPaths, documentBuilderPaths } from '@/lib/pseo/urls';
 import { PseoTextLink } from './pseo-page';
 
 const variants: Partial<Record<string, GuideCalculation>> = {
@@ -32,8 +33,25 @@ export async function CalculatorTool({ slug, pageSlug }: { slug: string; pageSlu
       return <LoanCardComparison mfoOffers={mfoOffers} creditCards={creditCards} pageSlug={pageSlug} metrikaCounterId={getMetrikaCounterId()} />;
     }
     case 'konstruktor-zayavleniy':
-    case 'vozvrat-strahovki-mfo':
       return <DocumentBuilder />;
+    case 'vozvrat-strahovki-mfo':
+      return (
+        <div className="space-y-4">
+          <div className="mt-6 max-w-3xl rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-sm text-teal-950">
+            <p className="font-semibold">Нужен готовый файл Word (.docx) или PDF с авторасчётом 30 дней охлаждения?</p>
+            <p className="mt-1 text-slate-700">
+              Откройте интерактивный конструктор — форма подставит статьи ФЗ № 353-ФЗ и ст. 32 ЗоЗПП и соберёт файл прямо в браузере без отправки ПДн.
+            </p>
+            <Link
+              href={documentBuilderPaths['vozvrat-strahovki-mfo']}
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900"
+            >
+              Собрать заявление на возврат страховки (Word / PDF)
+            </Link>
+          </div>
+          <DocumentBuilder />
+        </div>
+      );
     case 'proverka-bazy-cb-161-fz':
     case 'proverka-samozapreta-i-ebs':
       return <div id="tool"><EligibilityCheck today={today} /></div>;

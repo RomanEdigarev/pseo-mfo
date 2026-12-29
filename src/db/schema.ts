@@ -3,6 +3,7 @@ import {
   pgTable,
   pgEnum,
   serial,
+  bigserial,
   text,
   integer,
   numeric,
@@ -362,5 +363,23 @@ export const cbrSyncRuns = pgTable(
   },
   (table) => [
     index('cbr_sync_runs_source_started_idx').on(table.source, table.startedAt),
+  ]
+);
+
+export const docBuilderEvents = pgTable(
+  'doc_builder_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    templateSlug: text('template_slug').notNull(),
+    eventType: text('event_type').notNull(),
+    metaVariant: text('meta_variant'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('doc_builder_events_slug_type_created_idx').on(
+      table.templateSlug,
+      table.eventType,
+      table.createdAt,
+    ),
   ]
 );
