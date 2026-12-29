@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Check, LoaderCircle, Phone, Scale, ShieldCheck } from 'lucide-react';
+import { OfferFeedbackControl } from '@/components/offer-feedback-control';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
@@ -306,6 +307,15 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
             <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${complaintColors[complaints.tone]}`} />
             {complaints.label}
           </a>}
+          {offer.slug && (
+            <OfferFeedbackControl
+              offerSlug={offer.slug}
+              pageSlug={pageSlug}
+              summary={offer.feedbackSummary}
+              metrikaCounterId={metrikaCounterId}
+              compact={showFooterMarking}
+            />
+          )}
         </footer>
       )}
     </Article>

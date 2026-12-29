@@ -14,7 +14,9 @@ type Goal =
   | 'prescoring_whatif_green'
   | 'prescoring_dual_switch'
   | 'offer_sort_changed'
-  | 'offer_compare_opened';
+  | 'offer_compare_opened'
+  | 'offer_feedback_submitted'
+  | 'prescoring_teaser_clicked';
 
 const counterOptions = {
   defer: true,

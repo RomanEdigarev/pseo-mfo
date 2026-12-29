@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { loadCbrReferenceDirectory } from '@/lib/mfo/cbr-reference-directory';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
-import { targetsNonResidents } from '@/lib/mfo/intent';
+import { getMfoIntentPreset, targetsNonResidents } from '@/lib/mfo/intent';
+import { BankruptcyAftermathGuide } from './bankruptcy-aftermath-guide';
 import { CbrReferenceDirectory } from './cbr-reference-directory';
 import { CommercialChips, getAlternativeOfferCategories, LoanCollectionSchema } from './commercial-extras';
+import { DualPrescoringTeaser } from './dual-prescoring-teaser';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
 import { MFO_LEGAL_LIMITS } from '@/lib/finance/mfo-cap';
@@ -140,6 +143,17 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
     : null;
   const partnerOffers = loanIntent && alternatives.length > 0
     ? await loadPartnerOffers(alternatives) : undefined;
+  const metrikaCounterId = loanIntent && locale === 'ru' ? getMetrikaCounterId() : null;
+  const teaserPreset = loanIntent && locale === 'ru'
+    ? getMfoIntentPreset(
+        filterRulesJson,
+        content.kind === 'mfo_intent' ? content.costExample : undefined,
+      )
+    : null;
+  const bankruptcyGuideSlug =
+    routeSlug === 'posle-bankrotstva' || routeSlug === 'kreditnye-karty-posle-bankrotstva'
+      ? routeSlug
+      : null;
   const clusterMap: Record<PublishedPage['contentJson']['kind'], { cluster: PageCluster; label: string }> = {
     mfo_intent: { cluster: 'mfo_intent', label: 'Займы' },
     bfl: { cluster: 'bfl_city', label: 'Банкротство' },
@@ -194,6 +208,15 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
       {loanIntent ? <LoanIntentTools page={page} catalog={catalog} partnerOffers={partnerOffers}
         afterOffers={routeSlug && <CommercialChips current={routeSlug} page={page} />} />
         : guide ? tool : <PageTool page={page} />}
+      {loanIntent && locale === 'ru' && routeSlug && teaserPreset && (
+        <DualPrescoringTeaser
+          routeSlug={routeSlug}
+          defaultAmountRub={teaserPreset.amountRub}
+          defaultTermDays={teaserPreset.termDays}
+          isCardOrRefinance={alternatives.length > 0}
+          metrikaCounterId={metrikaCounterId}
+        />
+      )}
       {showProvenance && <ProvenanceBadge verifiedAt={provenanceDate} className="mt-4 max-w-3xl" />}
       {cbrReferenceDirectory && <CbrReferenceDirectory data={cbrReferenceDirectory} />}
       <div className="mt-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(10rem,1fr)] lg:gap-10" lang={locale}>
@@ -227,6 +250,7 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
             {contextLink && <p><PseoTextLink href={contextLink.href}>{contextLink.label}</PseoTextLink></p>}
             <TextList heading="Что учесть" items={content.cautions} />
           </>}
+          {bankruptcyGuideSlug && <BankruptcyAftermathGuide routeSlug={bankruptcyGuideSlug} />}
           <section aria-labelledby="page-faq">
             <h2 id="page-faq" className="scroll-mt-20 text-2xl font-semibold">{sectionNames[2]}</h2>
             <div className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">

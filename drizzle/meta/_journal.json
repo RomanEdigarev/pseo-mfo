@@ -85,6 +85,13 @@
       "when": 1798537648815,
       "tag": "0011_prescoring_offer_slug",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798556253371,
+      "tag": "0012_offer_feedback_events",
+      "breakpoints": true
     }
   ]
 }

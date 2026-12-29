@@ -4,6 +4,7 @@ import { normalizeInn } from '../cbr/normalize';
 import { getOfferPartners, hasDatabaseUrl } from '../env';
 import { getPublicMfoOffer, type PublicMfoOffer } from './catalog';
 import { loadCbrProfilesByInns } from './cbr-enrichment';
+import { loadOfferFeedbackBySlugs } from './offer-feedback';
 
 export async function loadMfoCatalog(includeNonResidentOnly = false): Promise<PublicMfoOffer[] | null> {
   if (!hasDatabaseUrl()) return [];
@@ -23,11 +24,20 @@ export async function loadMfoCatalog(includeNonResidentOnly = false): Promise<Pu
 
     if (parsed.length === 0) return [];
 
-    const cbrProfiles = await loadCbrProfilesByInns(parsed.map((o) => o.inn));
+    const [cbrProfiles, feedbackMap] = await Promise.all([
+      loadCbrProfilesByInns(parsed.map((o) => o.inn)),
+      loadOfferFeedbackBySlugs(parsed.map((o) => o.slug)),
+    ]);
+
     return parsed.map((offer) => {
       const inn = normalizeInn(offer.inn);
       const cbrProfile = inn ? (cbrProfiles.get(inn) ?? null) : null;
-      return cbrProfile ? { ...offer, cbrProfile } : offer;
+      const feedbackSummary = feedbackMap.get(offer.slug) ?? null;
+      return {
+        ...offer,
+        ...(cbrProfile ? { cbrProfile } : {}),
+        ...(feedbackSummary ? { feedbackSummary } : {}),
+      };
     });
   } catch {
     return null;

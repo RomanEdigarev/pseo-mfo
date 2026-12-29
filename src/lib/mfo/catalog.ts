@@ -4,6 +4,7 @@ import { MFO_LEGAL_LIMITS } from '../finance/mfo-cap';
 import { prepareMfoOffer, type PreparedMfoOffer } from '../finance/mfo-scoring';
 import { getOfferForPublication, type CreditOffer } from '../offer-publication';
 import type { OfferCbrProfile } from './cbr-enrichment';
+import type { OfferFeedbackSummary } from './offer-feedback';
 
 const termDays = z.number().int().min(1).max(365);
 const promotion = z.object({
@@ -46,6 +47,7 @@ export type PublicMfoOffer = PreparedMfoOffer & CreditOffer & {
   category: 'mfo';
   priorityWeight: number;
   cbrProfile?: OfferCbrProfile | null;
+  feedbackSummary?: OfferFeedbackSummary | null;
 };
 
 export function getPublicMfoOffer(row: unknown, partner: OfferPartner | undefined): PublicMfoOffer | null {

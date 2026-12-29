@@ -404,3 +404,21 @@ export const prescoringEvents = pgTable(
     ),
   ]
 );
+
+export const offerFeedbackEvents = pgTable(
+  'offer_feedback_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    offerSlug: text('offer_slug').notNull(),
+    pageSlug: text('page_slug').notNull(),
+    outcome: text('outcome').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('offer_feedback_events_offer_outcome_created_idx').on(
+      table.offerSlug,
+      table.outcome,
+      table.createdAt,
+    ),
+  ]
+);

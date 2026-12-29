@@ -4,6 +4,7 @@ import { normalizeInn } from '@/lib/cbr/normalize';
 import { getOfferPartners, hasDatabaseUrl } from '@/lib/env';
 import { getPublicMfoOffer } from '@/lib/mfo/catalog';
 import { loadCbrProfilesByInns } from '@/lib/mfo/cbr-enrichment';
+import { loadOfferFeedbackBySlugs } from '@/lib/mfo/offer-feedback';
 import { getOfferForPublication } from '@/lib/offer-publication';
 import type { PrescoringOfferDto } from './prescoring-offers';
 
@@ -26,13 +27,18 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
       .orderBy(desc(offers.priorityWeight), desc(offers.epcRub), offers.id);
 
     const mfoInns = rows.filter((r) => r.category === 'mfo').map((r) => r.inn);
-    const cbrProfiles = await loadCbrProfilesByInns(mfoInns);
+    const [cbrProfiles, feedbackMap] = await Promise.all([
+      loadCbrProfilesByInns(mfoInns),
+      loadOfferFeedbackBySlugs(rows.map((r) => r.slug)),
+    ]);
 
     const result: PrescoringOfferDto[] = [];
 
     for (const row of rows) {
       const partner = partners.get(row.slug);
       if (!partner) continue;
+
+      const feedbackSummary = feedbackMap.get(row.slug) ?? null;
 
       if (row.category === 'mfo') {
         const mfo = getPublicMfoOffer(row, partner);
@@ -42,6 +48,7 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
         result.push({
           ...mfo,
           ...(cbrProfile ? { cbrProfile } : {}),
+          ...(feedbackSummary ? { feedbackSummary } : {}),
           slug: mfo.slug,
           isActive: mfo.isActive,
           priorityWeight: mfo.priorityWeight,
@@ -53,6 +60,7 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
         if (!pub || pub.offer.category === 'bfl') continue;
         result.push({
           ...pub.offer,
+          ...(feedbackSummary ? { feedbackSummary } : {}),
           slug: row.slug,
           isActive: row.isActive,
           priorityWeight: row.priorityWeight,

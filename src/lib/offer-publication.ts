@@ -3,6 +3,7 @@ import { offerCategoryEnum } from '../db/schema';
 import type { OfferPartner } from './env';
 import { isBlockedBrandText, isMisleadingPromiseText } from './firewall-guard';
 import { offerMetadata, type OfferMetadata } from './offer-metadata';
+import type { OfferFeedbackSummary } from './mfo/offer-feedback';
 
 const publicOfferFields = z.object({
   id: z.number().int().positive(),
@@ -24,7 +25,12 @@ const offerRow = publicOfferFields.merge(offerMetadata).extend({
   payoutMethods: z.array(z.enum(['card_mir', 'card_visa_mc', 'sbp', 'yoomoney', 'bank_account'])),
 });
 
-type OfferDetails = z.infer<typeof publicOfferFields> & OfferMetadata & { hasSbp: boolean; isRoundTheClock: boolean };
+type OfferDetails = z.infer<typeof publicOfferFields> & OfferMetadata & {
+  hasSbp: boolean;
+  isRoundTheClock: boolean;
+  slug?: string;
+  feedbackSummary?: OfferFeedbackSummary | null;
+};
 export type CreditOffer = OfferDetails & {
   category: 'mfo' | 'refinance' | 'credit_card';
   officialTermsUrl: string;

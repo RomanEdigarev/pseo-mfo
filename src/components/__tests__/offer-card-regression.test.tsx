@@ -2,10 +2,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MfoOfferList } from '@/components/mfo-offer-list';
 import { OfferCard } from '@/components/offer-card';
+import { BankruptcyAftermathGuide } from '@/components/pseo/bankruptcy-aftermath-guide';
 import { CbrReferenceDirectory } from '@/components/pseo/cbr-reference-directory';
-import { isBlockedBrandText } from '@/lib/firewall-guard';
+import { DualPrescoringTeaser } from '@/components/pseo/dual-prescoring-teaser';
+import { assertNoBlockedBrands, isBlockedBrandText, isMisleadingPromiseText } from '@/lib/firewall-guard';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { OfferCbrProfile } from '@/lib/mfo/cbr-enrichment';
+import { buildOfferFeedbackSummary } from '@/lib/mfo/offer-feedback';
 
 const offer: PublicMfoOffer = {
   id: 17,
@@ -183,5 +186,71 @@ describe('OfferCard and MfoOfferList regression (SEO-02 + SEO-CARD-01)', () => {
     expect(html).toContain('/kalkulyator/proverit-mfo');
     expect(html).not.toContain('/api/go/');
     expect(isBlockedBrandText(html)).toBe(false);
+  });
+
+  it('рендерит zero-PII кнопки «Одобрили»/«Отказали» без чисел при <5 голосах и с реальными числами при >=5, строго без AggregateRating', () => {
+    const lowHtml = renderToStaticMarkup(
+      <OfferCard
+        offer={{ ...offer, feedbackSummary: buildOfferFeedbackSummary(2, 1) }}
+        pageSlug="posle-bankrotstva"
+        calcSegment="direct"
+        position={1}
+        adMarkingInFooter
+      />,
+    );
+    expect(lowHtml).toContain('Одобрили');
+    expect(lowHtml).toContain('Отказали');
+    expect(lowHtml).not.toContain('Одобрили (2)');
+    expect(lowHtml).not.toContain('Отказали (1)');
+    expect(lowHtml).not.toContain('AggregateRating');
+
+    const highHtml = renderToStaticMarkup(
+      <OfferCard
+        offer={{ ...offer, feedbackSummary: buildOfferFeedbackSummary(5, 2) }}
+        pageSlug="posle-bankrotstva"
+        calcSegment="direct"
+        position={1}
+        adMarkingInFooter
+      />,
+    );
+    expect(highHtml).toContain('Одобрили (5)');
+    expect(highHtml).toContain('Отказали (2)');
+    expect(highHtml).toContain('по отметкам пользователей');
+    expect(highHtml).not.toContain('AggregateRating');
+  });
+
+  it('рендерит тизер двойного прескоринга со ссылкой /kalkulyator/podbor-zaima?amount=&term= без обещаний одобрения', () => {
+    const html = renderToStaticMarkup(
+      <DualPrescoringTeaser
+        routeSlug="posle-bankrotstva"
+        defaultAmountRub={30_000}
+        defaultTermDays={30}
+        metrikaCounterId={null}
+      />,
+    );
+
+    expect(html).toContain('Оценить шансы после банкротства без телефона и паспорта');
+    expect(html).toContain('/kalkulyator/podbor-zaima?amount=30000&amp;term=30');
+    expect(isMisleadingPromiseText(html)).toBe(false);
+    expect(() => assertNoBlockedBrands(html, 'dual-prescoring-teaser')).not.toThrow();
+  });
+
+  it('рендерит юридический блок ст. 213.30 127-ФЗ с кросс-ссылками и без запрещённых брендов', () => {
+    const htmlLoans = renderToStaticMarkup(
+      <BankruptcyAftermathGuide routeSlug="posle-bankrotstva" />,
+    );
+    expect(htmlLoans).toContain('213.30');
+    expect(htmlLoans).toContain('127-ФЗ');
+    expect(htmlLoans).toContain('/kalkulyator/proverit-mfo');
+    expect(htmlLoans).toContain('/kalkulyator/proverka-545-fz');
+    expect(htmlLoans).toContain('/kalkulyator/konstruktor-zayavleniy');
+    expect(htmlLoans).toContain('/zaimy/kreditnye-karty-posle-bankrotstva');
+    expect(() => assertNoBlockedBrands(htmlLoans, 'bankruptcy-aftermath-loans')).not.toThrow();
+
+    const htmlCards = renderToStaticMarkup(
+      <BankruptcyAftermathGuide routeSlug="kreditnye-karty-posle-bankrotstva" />,
+    );
+    expect(htmlCards).toContain('/zaimy/posle-bankrotstva');
+    expect(() => assertNoBlockedBrands(htmlCards, 'bankruptcy-aftermath-cards')).not.toThrow();
   });
 });
