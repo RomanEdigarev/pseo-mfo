@@ -2,6 +2,7 @@ import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
+import { MfoChecker } from '@/components/calculators/mfo-checker';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { LoanCollectionSchema } from '@/components/pseo/commercial-extras';
 import { PseoPage } from '@/components/pseo/pseo-page';
@@ -195,5 +196,25 @@ describe('Schema.org JSON-LD validation (SEO-02)', () => {
     expect(calcHtml).toContain('047');
     expect(calcHtml).toContain('/kalkulyator/konstruktor-zayavleniy');
     expect(calcHtml).toContain('/kalkulyator/bankrotstvo');
+  });
+
+  it('рендерит WebApplication JSON-LD и SSR-разметку проверки МФО по реестру ЦБ РФ', () => {
+    const schemaHtml = renderToStaticMarkup(
+      createElement(SchemaWebApplication, {
+        name: 'Проверка МФО по реестру и чёрному списку ЦБ РФ',
+        description: 'Проверка МФО по ИНН, ОГРН, сайту и названию с учётом ЕБС-2027',
+        path: calculatorPaths.mfo_checker,
+      }),
+    );
+    const [webApp] = extractJsonLdScripts(schemaHtml);
+    expect(webApp?.['@type']).toBe('WebApplication');
+    expect(webApp?.isAccessibleForFree).toBe(true);
+    expect(webApp?.url).toContain(calculatorPaths.mfo_checker);
+
+    const checkerHtml = renderToStaticMarkup(createElement(MfoChecker));
+    expect(checkerHtml).toContain('Проверить в ЦБ');
+    expect(checkerHtml).toContain('/kalkulyator/proverka-545-fz');
+    expect(checkerHtml).toContain('/kalkulyator/konstruktor-zayavleniy');
+    expect(checkerHtml).toContain('/zaimy/bez-biometrii');
   });
 });

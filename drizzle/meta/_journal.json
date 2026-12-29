@@ -57,6 +57,13 @@
       "when": 1796843086129,
       "tag": "0007_seo_indexnow_events",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798534347997,
+      "tag": "0008_cbr_mfo_checker",
+      "breakpoints": true
     }
   ]
 }

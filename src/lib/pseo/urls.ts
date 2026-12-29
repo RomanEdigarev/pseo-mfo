@@ -26,6 +26,7 @@ export const calculatorPaths = {
   mfo_scoring: '/kalkulyator/podbor-zaima',
   mfo_eligibility: '/kalkulyator/proverka-545-fz',
   fssp_pm: '/kalkulyator/kalkulyator-uderzhaniya-fssp-pm',
+  mfo_checker: '/kalkulyator/proverit-mfo',
 } as const;
 
 export function pseoPath(cluster: PageCluster, slug: string) {

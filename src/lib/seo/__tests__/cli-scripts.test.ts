@@ -51,11 +51,13 @@ describe('SEO-05 CLI scripts and wave resolution', () => {
     }
   });
 
-  it('classifies comparisonPath, documentBuilderPath, and fssp_pm calculator as static when not in wave sets', () => {
+  it('classifies comparisonPath, documentBuilderPath, fssp_pm, and mfo_checker calculators as static when not in wave sets', () => {
     const emptySets = { existing55: new Set<string>(), t518: new Set<string>() };
     expect(resolveWave(comparisonPath, 'calculator', emptySets)).toBe('static');
     expect(resolveWave(documentBuilderPath, 'calculator', emptySets)).toBe('static');
     expect(resolveWave(calculatorPaths.fssp_pm, 'calculator', emptySets)).toBe('static');
+    expect(resolveWave(calculatorPaths.mfo_checker, 'calculator', emptySets)).toBe('static');
     expect(getStaticInventoryPaths().some((e) => e.canonicalPath === calculatorPaths.fssp_pm)).toBe(true);
+    expect(getStaticInventoryPaths().some((e) => e.canonicalPath === calculatorPaths.mfo_checker)).toBe(true);
   });
 });

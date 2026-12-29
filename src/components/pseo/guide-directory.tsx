@@ -8,6 +8,7 @@ const calculators = [
   { href: calculatorPaths.mfo_scoring, label: 'Подбор займа' },
   { href: calculatorPaths.mfo_eligibility, label: 'Проверка условий онлайн-займа' },
   { href: calculatorPaths.fssp_pm, label: 'Калькулятор удержаний ФССП и сохранения ПМ (2027)' },
+  { href: calculatorPaths.mfo_checker, label: 'Проверка МФО по реестру и чёрному списку ЦБ РФ' },
 ];
 
 export async function GuideDirectory({ cluster, title }: { cluster: 'scenario' | 'calculator'; title: string }) {

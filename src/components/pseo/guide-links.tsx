@@ -9,6 +9,7 @@ const existingCalculators = [
   { href: calculatorPaths.mfo_scoring, label: 'Подбор займа' },
   { href: calculatorPaths.mfo_eligibility, label: 'Проверка условий онлайн-займа по 545-ФЗ' },
   { href: calculatorPaths.fssp_pm, label: 'Калькулятор удержаний ФССП и сохранения ПМ (2027)' },
+  { href: calculatorPaths.mfo_checker, label: 'Проверка МФО по реестру и чёрному списку ЦБ РФ' },
 ];
 
 export async function guideContext(page: PublishedPage, cluster: 'scenario' | 'calculator' | 'mfo_intent', slug: string) {
@@ -36,7 +37,15 @@ export async function guideContext(page: PublishedPage, cluster: 'scenario' | 'c
   const primaryScenarios = cluster === 'mfo_intent' && /prosrochk|dolgi/u.test(slug)
     ? scenarioItems.sort((a, b) => Number(/kollektor|kanikul|limita/u.test(b.slug)) - Number(/kollektor|kanikul|limita/u.test(a.slug)))
     : scenarioItems;
+  const showMfoCheckerLink =
+    cluster === 'scenario' &&
+    /ebs|biometr|nelegal|moshenn|mfo|broker|kreditor/u.test(slug) &&
+    contextLink?.href !== calculatorPaths.mfo_checker;
+
   const links = [
+    ...(showMfoCheckerLink
+      ? [{ href: calculatorPaths.mfo_checker, label: 'Проверить МФО по реестру и чёрному списку ЦБ РФ' }]
+      : []),
     ...primaryScenarios.slice(0, 3).map((item) => ({ href: pseoPath('scenario', item.slug), label: item.page.h1 })),
     ...cardIntents.slice(0, hasCreditCards ? 3 : 1).map((item) => ({ href: pseoPath('mfo_intent', item.slug), label: item.page.h1 })),
     ...(scenarios.length ? [{ href: clusterPaths.scenario, label: 'Все инструкции' }] : []),

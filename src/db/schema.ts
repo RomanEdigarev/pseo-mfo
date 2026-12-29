@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   pgTable,
   pgEnum,
@@ -283,5 +284,83 @@ export const seoIndexnowEvents = pgTable(
   (table) => [
     index('seo_indexnow_events_path_submitted_idx').on(table.canonicalPath, table.submittedAt),
     index('seo_indexnow_events_batch_idx').on(table.batchId),
+  ]
+);
+
+export const cbrMfoRegistry = pgTable(
+  'cbr_mfo_registry',
+  {
+    id: serial('id').primaryKey(),
+    regNumber: text('reg_number').notNull(),
+    status: text('status').notNull(), // 'active' | 'excluded'
+    mfoType: text('mfo_type').notNull(), // 'mfk' | 'mkk' | 'unknown'
+    inn: text('inn'),
+    ogrn: text('ogrn'),
+    fullName: text('full_name').notNull(),
+    shortName: text('short_name'),
+    officialDomains: text('official_domains').array().default(sql`'{}'::text[]`).notNull(),
+    officialEtld1: text('official_etld1').array().default(sql`'{}'::text[]`).notNull(),
+    address: text('address'),
+    phone: text('phone'),
+    email: text('email'),
+    registeredAt: date('registered_at'),
+    excludedAt: date('excluded_at'),
+    searchText: text('search_text').notNull(),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('cbr_mfo_registry_reg_number_idx').on(table.regNumber),
+    index('cbr_mfo_registry_inn_idx').on(table.inn),
+    index('cbr_mfo_registry_ogrn_idx').on(table.ogrn),
+    index('cbr_mfo_registry_status_idx').on(table.status),
+    index('cbr_mfo_registry_official_domains_gin_idx').using('gin', table.officialDomains),
+    index('cbr_mfo_registry_official_etld1_gin_idx').using('gin', table.officialEtld1),
+    index('cbr_mfo_registry_search_text_trgm_idx').using('gin', sql`${table.searchText} gin_trgm_ops`),
+  ]
+);
+
+export const cbrWarningList = pgTable(
+  'cbr_warning_list',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    name: text('name').notNull(),
+    inn: text('inn'),
+    domains: text('domains').array().default(sql`'{}'::text[]`).notNull(),
+    socialHandles: text('social_handles').array().default(sql`'{}'::text[]`).notNull(),
+    signs: text('signs').array().default(sql`'{}'::text[]`).notNull(),
+    region: text('region'),
+    address: text('address'),
+    isLiquidated: boolean('is_liquidated').default(false).notNull(),
+    addedAt: date('added_at'),
+    sourceUpdatedAt: date('source_updated_at'),
+    searchText: text('search_text').notNull(),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('cbr_warning_list_external_id_idx').on(table.externalId),
+    index('cbr_warning_list_inn_idx').on(table.inn),
+    index('cbr_warning_list_domains_gin_idx').using('gin', table.domains),
+    index('cbr_warning_list_social_handles_gin_idx').using('gin', table.socialHandles),
+    index('cbr_warning_list_search_text_trgm_idx').using('gin', sql`${table.searchText} gin_trgm_ops`),
+  ]
+);
+
+export const cbrSyncRuns = pgTable(
+  'cbr_sync_runs',
+  {
+    id: serial('id').primaryKey(),
+    source: text('source').notNull(),
+    status: text('status').notNull(),
+    rowsTotal: integer('rows_total').default(0).notNull(),
+    rowsActive: integer('rows_active').default(0).notNull(),
+    rowsExcluded: integer('rows_excluded').default(0).notNull(),
+    checksum: text('checksum'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    errorMessage: text('error_message'),
+  },
+  (table) => [
+    index('cbr_sync_runs_source_started_idx').on(table.source, table.startedAt),
   ]
 );

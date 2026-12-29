@@ -27,6 +27,7 @@
     "offers:fix-refinance-presets": "tsx scripts/fix-refinance-presets.ts",
     "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts",
     "seo:sync": "tsx scripts/seo/sync.ts",
+    "seo:sync-cbr-mfo": "tsx scripts/seo/sync-cbr-mfo.ts",
     "seo:audit-index": "tsx scripts/seo/audit-index.ts",
     "seo:submit-indexnow": "tsx scripts/seo/submit-indexnow.ts",
     "seo:opportunities": "tsx scripts/seo/build-opportunities.ts",
@@ -40,12 +41,15 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@next/env": "^15.5.29",
     "drizzle-orm": "^0.38.0",
+    "exceljs": "^4.4.0",
+    "fast-xml-parser": "^5.12.2",
     "lucide-react": "^0.468.0",
     "next": "^15.5.29",
     "openai": "^4.77.0",
     "pg": "^8.13.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "tldts": "^7.6.10",
     "zod": "^3.24.1"
   },
   "devDependencies": {
