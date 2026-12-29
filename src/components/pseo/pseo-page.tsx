@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
+import { loadCbrReferenceDirectory } from '@/lib/mfo/cbr-reference-directory';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { targetsNonResidents } from '@/lib/mfo/intent';
+import { CbrReferenceDirectory } from './cbr-reference-directory';
 import { CommercialChips, getAlternativeOfferCategories, LoanCollectionSchema } from './commercial-extras';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
@@ -130,6 +132,12 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
   const alternatives = loanIntent ? getAlternativeOfferCategories(page) : [];
   const catalog = loanIntent && showMfoCost
     ? await loadMfoCatalog(targetsNonResidents(filterRulesJson, page.slug)) : undefined;
+  const cbrReferenceDirectory = loanIntent && showMfoCost && alternatives.length === 0
+    ? await loadCbrReferenceDirectory({
+        excludeInns: (catalog ?? []).map((offer) => offer.inn),
+        limit: 24,
+      })
+    : null;
   const partnerOffers = loanIntent && alternatives.length > 0
     ? await loadPartnerOffers(alternatives) : undefined;
   const clusterMap: Record<PublishedPage['contentJson']['kind'], { cluster: PageCluster; label: string }> = {
@@ -187,6 +195,7 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
         afterOffers={routeSlug && <CommercialChips current={routeSlug} page={page} />} />
         : guide ? tool : <PageTool page={page} />}
       {showProvenance && <ProvenanceBadge verifiedAt={provenanceDate} className="mt-4 max-w-3xl" />}
+      {cbrReferenceDirectory && <CbrReferenceDirectory data={cbrReferenceDirectory} />}
       <div className="mt-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(10rem,1fr)] lg:gap-10" lang={locale}>
         {(loanIntent || guide) && (
           <nav aria-label={sectionNames[0]} className="sticky top-0 z-20 self-start rounded-lg border border-slate-200 bg-white px-2 lg:col-start-2 lg:row-start-1 lg:p-3">

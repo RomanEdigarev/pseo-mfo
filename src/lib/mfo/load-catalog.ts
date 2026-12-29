@@ -1,7 +1,9 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { offers } from '../../db/schema';
+import { normalizeInn } from '../cbr/normalize';
 import { getOfferPartners, hasDatabaseUrl } from '../env';
 import { getPublicMfoOffer, type PublicMfoOffer } from './catalog';
+import { loadCbrProfilesByInns } from './cbr-enrichment';
 
 export async function loadMfoCatalog(includeNonResidentOnly = false): Promise<PublicMfoOffer[] | null> {
   if (!hasDatabaseUrl()) return [];
@@ -14,9 +16,18 @@ export async function loadMfoCatalog(includeNonResidentOnly = false): Promise<Pu
       .where(and(eq(offers.category, 'mfo'), eq(offers.isActive, true)))
       .orderBy(desc(offers.priorityWeight), desc(offers.epcRub), offers.id);
 
-    return rows.flatMap((row) => {
+    const parsed = rows.flatMap((row) => {
       const offer = getPublicMfoOffer(row, partners.get(row.slug));
       return offer && (includeNonResidentOnly || !offer.intentTags?.includes('non_resident_only')) ? [offer] : [];
+    });
+
+    if (parsed.length === 0) return [];
+
+    const cbrProfiles = await loadCbrProfilesByInns(parsed.map((o) => o.inn));
+    return parsed.map((offer) => {
+      const inn = normalizeInn(offer.inn);
+      const cbrProfile = inn ? (cbrProfiles.get(inn) ?? null) : null;
+      return cbrProfile ? { ...offer, cbrProfile } : offer;
     });
   } catch {
     return null;

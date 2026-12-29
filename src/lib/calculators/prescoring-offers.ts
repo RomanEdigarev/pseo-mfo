@@ -1,4 +1,5 @@
 import type { PayoutMethod } from '@/db/schema';
+import type { OfferCbrProfile } from '@/lib/mfo/cbr-enrichment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { CreditOffer } from '@/lib/offer-publication';
 import type {
@@ -33,6 +34,7 @@ export type PrescoringOfferDto = CreditOffer & {
   payoutMethods?: PayoutMethod[];
   features?: string[];
   firstLoanPromotion?: PublicMfoOffer['firstLoanPromotion'];
+  cbrProfile?: OfferCbrProfile | null;
 };
 
 export interface PrescoringSelectedOffer {

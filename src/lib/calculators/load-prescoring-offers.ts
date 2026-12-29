@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { offers } from '@/db/schema';
+import { normalizeInn } from '@/lib/cbr/normalize';
 import { getOfferPartners, hasDatabaseUrl } from '@/lib/env';
 import { getPublicMfoOffer } from '@/lib/mfo/catalog';
+import { loadCbrProfilesByInns } from '@/lib/mfo/cbr-enrichment';
 import { getOfferForPublication } from '@/lib/offer-publication';
 import type { PrescoringOfferDto } from './prescoring-offers';
 
@@ -23,6 +25,9 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
       )
       .orderBy(desc(offers.priorityWeight), desc(offers.epcRub), offers.id);
 
+    const mfoInns = rows.filter((r) => r.category === 'mfo').map((r) => r.inn);
+    const cbrProfiles = await loadCbrProfilesByInns(mfoInns);
+
     const result: PrescoringOfferDto[] = [];
 
     for (const row of rows) {
@@ -32,8 +37,11 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
       if (row.category === 'mfo') {
         const mfo = getPublicMfoOffer(row, partner);
         if (!mfo) continue;
+        const inn = normalizeInn(mfo.inn);
+        const cbrProfile = inn ? (cbrProfiles.get(inn) ?? null) : null;
         result.push({
           ...mfo,
+          ...(cbrProfile ? { cbrProfile } : {}),
           slug: mfo.slug,
           isActive: mfo.isActive,
           priorityWeight: mfo.priorityWeight,

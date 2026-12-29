@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { Check, LoaderCircle } from 'lucide-react';
+import { Check, LoaderCircle, Phone, Scale, ShieldCheck } from 'lucide-react';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import { getOfferMatchFacts } from '@/lib/mfo/offer-match-facts';
+import { formatVerifiedDate, getOfferMatchFacts } from '@/lib/mfo/offer-match-facts';
 import type { PublicOffer } from '@/lib/offer-publication';
 import { partnerGoHref } from '@/lib/partner-tracking';
+import { calculatorPaths } from '@/lib/pseo/urls';
 
 const bankruptcyWarning = 'Банкротство влечет негативные последствия, в том числе ограничения на получение кредита и повторное банкротство в течение пяти лет. Предварительно обратитесь к своему кредитору и в МФЦ.';
 
@@ -19,7 +20,16 @@ const categoryLabels = {
 const rub = new Intl.NumberFormat('ru-RU');
 const complaintColors = { green: 'bg-green-600', amber: 'bg-amber-500', red: 'bg-red-600' };
 
-type OfferCardOffer = PublicOffer & Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'ageMin' | 'ageMax' | 'payoutMethods' | 'firstLoanPromotion'>>;
+export type OfferCardOffer = PublicOffer & Partial<Pick<
+  PublicMfoOffer,
+  'minTermDays' | 'maxTermDays' | 'ageMin' | 'ageMax' | 'payoutMethods' | 'firstLoanPromotion' | 'cbrProfile'
+>>;
+
+export interface OfferCompareControl {
+  selected: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}
 
 function payoutText(offer: OfferCardOffer): string {
   const methods = offer.payoutMethods ?? [];
@@ -53,7 +63,7 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
   return facts;
 }
 
-export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, application, updating, showTermsMatch, adMarkingInFooter, children }: {
+export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentApplied, metrikaCounterId, compactOnMobile, repaymentEstimate, application, updating, showTermsMatch, adMarkingInFooter, compareControl, children }: {
   offer: OfferCardOffer;
   pageSlug: string;
   calcSegment: string;
@@ -66,6 +76,7 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   showTermsMatch?: boolean;
   adMarkingInFooter?: boolean;
   application?: { label?: string; onActivate: () => void };
+  compareControl?: OfferCompareControl;
   children?: ReactNode;
 }) {
   const Article = application ? PartnerOfferArticle : 'article';
@@ -89,13 +100,24 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
   const matchFacts = getOfferMatchFacts(offer);
   const profile = offer.approvalProfile;
   const complaints = matchFacts.cbrComplaintsBadge;
-  const hasCbrInfo = Boolean(offer.cbrRegistryNumber);
+  const cbrProfile = offer.category === 'mfo' ? (offer.cbrProfile ?? null) : null;
+  const cbrRegNumber = cbrProfile?.regNumber ?? offer.cbrRegistryNumber ?? null;
+  const hasCbrInfo = offer.category === 'mfo' && Boolean(cbrRegNumber || cbrProfile);
+  const formattedTermsDate = formatVerifiedDate(offer.termsVerifiedAt);
+  const formattedCbrSyncedDate = cbrProfile ? formatVerifiedDate(cbrProfile.cbrSyncedAt) : null;
+  const formattedRegisteredDate = cbrProfile?.registeredAt ? formatVerifiedDate(cbrProfile.registeredAt) : null;
+  const termsFreshnessText = formattedTermsDate
+    ? `Условия проверены: ${formattedTermsDate}`
+    : 'Дата сверки не указана';
   const hasSupplement = Boolean(hasCbrInfo || profile);
   const adMarking = <>Реклама · {offer.legalEntity} · ИНН {offer.inn} · erid: {offer.erid}</>;
   const loanPricing = <>
     <p>{`Полная стоимость кредита (займа) ${psk}`.replace(/(\S)\s+(годовых)$/u, '$1\u00A0$2')}</p>
     <p>Ставка {rate}</p>
   </>;
+  const ebsToneClass = cbrProfile?.ebsPhase === 'mandatory_active'
+    ? 'border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100/80'
+    : 'border-sky-200 bg-sky-50 text-sky-950 hover:bg-sky-100/80';
 
   return (
     <Article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white [overflow-wrap:anywhere]">
@@ -124,6 +146,37 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
                 </ul>
               )}
             </div>
+            {hasCbrInfo && (
+              <div
+                data-offer-cbr-bar
+                className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-700 ${compactOnMobile ? 'max-md:mt-1.5 max-md:text-[11px]' : ''}`}
+              >
+                {cbrProfile && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-950">
+                    <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-emerald-700" />
+                    {cbrProfile.mfoTypeLabel}
+                  </span>
+                )}
+                {cbrRegNumber && (
+                  <span
+                    className="text-slate-600"
+                    title={formattedRegisteredDate ? `В реестре ЦБ РФ с ${formattedRegisteredDate}` : undefined}
+                  >
+                    рег. ЦБ №{cbrRegNumber}
+                    {cbrProfile?.tenureLabel && <> · {cbrProfile.tenureLabel}</>}
+                  </span>
+                )}
+                {cbrProfile && (
+                  <a
+                    href={calculatorPaths.mfo_checker}
+                    title="Проверить статус МФО в реестре ЦБ РФ и правила биометрии ЕБС"
+                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${ebsToneClass}`}
+                  >
+                    {cbrProfile.ebsBadge}
+                  </a>
+                )}
+              </div>
+            )}
             {facts.length > 0 && (
               <dl className={`mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 ${compactOnMobile ? 'max-md:mt-2 max-md:gap-x-3 max-md:gap-y-1 max-md:p-2' : ''}`}>
                 {facts.map((fact) => (
@@ -162,6 +215,23 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
                 </span>
               )}
             </PartnerGoLink>
+            {compareControl && (
+              <button
+                type="button"
+                aria-pressed={compareControl.selected}
+                disabled={compareControl.disabled && !compareControl.selected}
+                title={compareControl.disabled && !compareControl.selected ? 'Максимум 3 предложения для сравнения' : undefined}
+                onClick={compareControl.onToggle}
+                className={`mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  compareControl.selected
+                    ? 'border-teal-700 bg-teal-50 text-teal-950'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-teal-600 hover:text-teal-900 disabled:cursor-not-allowed disabled:opacity-50'
+                }`}
+              >
+                <Scale aria-hidden="true" className="size-3.5 shrink-0" />
+                {compareControl.selected ? 'В сравнении ✓' : 'Сравнить'}
+              </button>
+            )}
             {offer.category === 'mfo' && offer.isRoundTheClock && (
               <p className={`mt-2 text-center text-xs font-normal text-slate-500 ${compactOnMobile ? 'max-md:hidden' : ''}`}>Онлайн-оформление 24/7</p>
             )}
@@ -186,11 +256,21 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
         <footer className={showFooterMarking
           ? `mx-3 mb-2 rounded-lg bg-slate-50/70 ${hasSupplement ? 'py-0.5' : 'py-1'} text-xs leading-[15px] text-slate-700`
           : 'border-t border-slate-200 bg-slate-50 text-sm leading-relaxed text-slate-700'}>
-          <a href={offer.officialTermsUrl} rel="nofollow sponsored" className={showFooterMarking
-            ? `flex ${hasSupplement ? 'min-h-[22px]' : 'min-h-[30px]'} items-center px-2 font-medium underline decoration-slate-400 underline-offset-2 hover:text-teal-800`
-            : 'flex min-h-14 items-center border-b border-slate-200 px-4 py-3 font-medium text-teal-800 underline underline-offset-2'}>
-            Изучите все условия кредита (займа)
-          </a>
+          <div className={showFooterMarking
+            ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2'
+            : 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200 px-4 py-3'}>
+            <a href={offer.officialTermsUrl} rel="nofollow sponsored" className={showFooterMarking
+              ? `inline-flex ${hasSupplement ? 'min-h-[22px]' : 'min-h-[30px]'} items-center font-medium underline decoration-slate-400 underline-offset-2 hover:text-teal-800`
+              : 'inline-flex min-h-11 items-center font-medium text-teal-800 underline underline-offset-2'}>
+              Изучите все условия кредита (займа)
+            </a>
+            {cbrProfile?.phone && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-600">
+                <Phone aria-hidden="true" className="size-3 shrink-0 text-slate-500" />
+                Тел. ЦБ: {cbrProfile.phone}
+              </span>
+            )}
+          </div>
           <p className={showFooterMarking ? `flex ${hasSupplement ? 'min-h-[22px]' : 'min-h-8 py-0.5'} items-center px-2` : 'flex min-h-14 items-center px-4 py-3'}>Оценивайте свои финансовые возможности и риски</p>
           {showFooterMarking && (
             <>
@@ -198,19 +278,29 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               <p className="px-2 text-[11px] leading-[14px] text-slate-600">{adMarking}</p>
               {hasSupplement && (
                 <div className="px-2 text-[11px] leading-[15px]">
-                  {profile ? (
+                  {profile && (
                     <details>
                       <summary className="cursor-pointer font-medium text-teal-900">
-                        Кому одобряют / Почему отказ{hasCbrInfo && <span className="ml-1 inline-block bg-teal-50 px-1 font-normal text-teal-950">{matchFacts.cbrVerifiedLabel}</span>}
+                        Кому одобряют / Почему отказ
                       </summary>
                       <p className="mt-1">Кому подходит: {profile.bestFor.join('; ')}.</p>
                       <p className="mt-1">Причины отказа: {profile.rejectReasons.join('; ')}.</p>
-                      {hasCbrInfo && <p className="mt-1">Реестр ЦБ № {offer.cbrRegistryNumber} · {matchFacts.cbrVerifiedLabel}</p>}
                     </details>
-                  ) : <p title={`Запись № ${offer.cbrRegistryNumber}`}>{matchFacts.cbrVerifiedLabel}</p>}
+                  )}
                 </div>
               )}
             </>
+          )}
+          {hasCbrInfo && (
+            <div
+              data-offer-freshness-dates
+              className={showFooterMarking
+                ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-2 pt-0.5 text-[11px] text-slate-600'
+                : 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-200/80 px-4 py-2 text-xs text-slate-600'}
+            >
+              <span>{termsFreshnessText}</span>
+              {formattedCbrSyncedDate && <span>Реестр ЦБ: {formattedCbrSyncedDate}</span>}
+            </div>
           )}
           {complaints && <a href={complaints.url} className="flex min-h-6 items-center gap-1.5 px-2 py-1 text-[11px] leading-tight text-slate-700 underline decoration-slate-400 underline-offset-2">
             <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${complaintColors[complaints.tone]}`} />

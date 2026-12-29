@@ -12,7 +12,9 @@ type Goal =
   | 'prescoring_route_clicked'
   | 'prescoring_offer_clicked'
   | 'prescoring_whatif_green'
-  | 'prescoring_dual_switch';
+  | 'prescoring_dual_switch'
+  | 'offer_sort_changed'
+  | 'offer_compare_opened';
 
 const counterOptions = {
   defer: true,

@@ -7,8 +7,10 @@ export const positiveDatabaseInteger = z.string().regex(/^[1-9]\d{0,9}$/)
 export const clickAttribution = z.object({
   pageSlug: z.string().max(100).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).default('direct'),
   calcSegment: z.enum([
-    'direct', 'bfl_other', 'mfc_eligible', 'court_high_debt', 'court_mid_debt',
-    'court_borderline', 'refinance_only', 'mfo_cross_bfl', 'mfo_zero_pct', 'mfo_bad_ki', 'mfo_standard',
+    'direct', 'direct_compare', 'bfl_other', 'mfc_eligible', 'court_high_debt', 'court_mid_debt',
+    'court_borderline', 'refinance_only', 'mfo_cross_bfl', 'mfo_cross_bfl_compare',
+    'mfo_zero_pct', 'mfo_zero_pct_compare', 'mfo_bad_ki', 'mfo_bad_ki_compare',
+    'mfo_standard', 'mfo_standard_compare',
     'comparison',
     'podbor_prescoring_mfo_and_cards',
     'podbor_prescoring_credit_cards_no_ebs',
