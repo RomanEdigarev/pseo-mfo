@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import { MfoCalculator } from '@/app/kalkulyator/pereplata-mfo/mfo-calculator';
 import { EligibilityCheck } from '@/app/kalkulyator/proverka-545-fz/eligibility-check';
+import { CardPrescoring } from '@/components/calculators/card-prescoring';
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 import { DocumentBuilder } from '@/components/tools/document-builder';
 import { GuideCalculator } from '@/components/tools/guide-calculator';
 import { LoanCardComparison } from '@/components/tools/loan-card-comparison';
+import { loadPrescoringOfferCatalog } from '@/lib/calculators/load-prescoring-offers';
 import type { GuideCalculation } from '@/lib/finance/guide-calculations';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { calculatorPaths, documentBuilderPaths } from '@/lib/pseo/urls';
 import { PseoTextLink } from './pseo-page';
+import { SchemaWebApplication } from './schema-page';
 
 const variants: Partial<Record<string, GuideCalculation>> = {
   'kalkulyator-refinansirovaniya': 'refinancing',
@@ -27,10 +30,43 @@ export async function CalculatorTool({ slug, pageSlug }: { slug: string; pageSlu
   const today = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
 
   switch (slug) {
-    case 'mfo-ili-kreditnaya-karta':
-    case 'kalkulyator-kreditnoy-karty': {
+    case 'mfo-ili-kreditnaya-karta': {
       const [mfoOffers, creditCards] = await Promise.all([loadMfoCatalog(), loadPartnerOffers(['credit_card'])]);
       return <LoanCardComparison mfoOffers={mfoOffers} creditCards={creditCards} pageSlug={pageSlug} metrikaCounterId={getMetrikaCounterId()} />;
+    }
+    case 'kalkulyator-kreditnoy-karty': {
+      const [offers, mfoOffers, creditCards] = await Promise.all([
+        loadPrescoringOfferCatalog(),
+        loadMfoCatalog(),
+        loadPartnerOffers(['credit_card']),
+      ]);
+      const metrikaCounterId = getMetrikaCounterId();
+      return (
+        <div className="space-y-6">
+          <SchemaWebApplication
+            name="Калькулятор кредитной карты и онлайн-прескоринг лимита"
+            description="Бесплатная оценка шансов на одобрение кредитной карты по ПДН (5% от лимитов), двойная шкала МФО vs карты и расчёт процентов."
+            path="/kalkulyator/kalkulyator-kreditnoy-karty"
+          />
+          <CardPrescoring
+            todayIso={today}
+            metrikaCounterId={metrikaCounterId}
+            pageSlug={pageSlug}
+            offers={offers}
+          />
+          <details className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <summary className="min-h-11 cursor-pointer py-1 text-lg font-semibold text-teal-900">
+              Калькулятор процентов и сравнение переплаты (кредитная карта vs МФО)
+            </summary>
+            <LoanCardComparison
+              mfoOffers={mfoOffers}
+              creditCards={creditCards}
+              pageSlug={pageSlug}
+              metrikaCounterId={metrikaCounterId}
+            />
+          </details>
+        </div>
+      );
     }
     case 'konstruktor-zayavleniy':
       return <DocumentBuilder />;

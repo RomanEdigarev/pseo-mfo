@@ -10,7 +10,13 @@ import { trackingUrl, type ClickAttribution, type LeadgidPostback } from './part
 
 type Transaction = Parameters<Parameters<typeof database.transaction>[0]>[0];
 
-const staticPageSlugs = new Set(['direct', 'bankrotstvo', 'pereplata-mfo', 'podbor-zaima']);
+const staticPageSlugs = new Set([
+  'direct',
+  'bankrotstvo',
+  'pereplata-mfo',
+  'podbor-zaima',
+  'kalkulyator-kreditnoy-karty',
+]);
 
 async function updateEpc(tx: Transaction, offerId: number): Promise<void> {
   await tx.execute(sql`

@@ -15,6 +15,9 @@ export const clickAttribution = z.object({
     'podbor_prescoring_cis_showcase',
     'podbor_prescoring_refinance_and_545fz',
     'podbor_prescoring_improve_ch_and_tools',
+    'podbor_dual_switch_to_card',
+    'card_dual_switch_to_mfo',
+    'card_prescoring_standard',
   ]).default('direct'),
   pos: positiveDatabaseInteger.default('1'),
 }).transform(({ pos, ...attribution }) => ({ ...attribution, position: pos }));

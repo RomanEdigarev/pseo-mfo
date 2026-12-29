@@ -38,6 +38,7 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
           isActive: mfo.isActive,
           priorityWeight: mfo.priorityWeight,
           epcRub: mfo.epcRub,
+          features: row.features ?? [],
         });
       } else {
         const pub = getOfferForPublication(row, partner);
@@ -53,6 +54,7 @@ export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]
           acceptsBadCredit: row.acceptsBadCredit,
           isZeroPercentFirstLoan: row.isZeroPercentFirstLoan,
           payoutMethods: row.payoutMethods,
+          features: row.features ?? [],
         });
       }
     }

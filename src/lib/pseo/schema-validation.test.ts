@@ -1,6 +1,7 @@
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { CardPrescoring } from '@/components/calculators/card-prescoring';
 import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
 import { LoanPrescoring } from '@/components/calculators/loan-prescoring';
 import { MfoChecker } from '@/components/calculators/mfo-checker';
@@ -265,6 +266,20 @@ describe('Schema.org JSON-LD validation (SEO-02)', () => {
     );
     expect(prescoreHtml).toContain('Без ФИО, паспорта и запросов в БКИ');
     expect(prescoreHtml).toContain('оценивает исключительно сама МФО, МКК или банк');
+    expect(prescoreHtml).toContain('Двойная шкала: Онлайн-МФО vs Кредитные карты банков');
     expect(prescoreHtml).toContain('What-if');
+  });
+
+  it('рендерит SSR-разметку прескоринга кредитных карт с двойной шкалой и дисклеймером 38-ФЗ', () => {
+    const cardHtml = renderToStaticMarkup(
+      createElement(CardPrescoring, {
+        todayIso: '2026-12-29',
+        metrikaCounterId: null,
+      }),
+    );
+    expect(cardHtml).toContain('без паспорта и БКИ');
+    expect(cardHtml).toContain('оценивает исключительно сама МФО, МКК или банк');
+    expect(cardHtml).toContain('Двойная шкала: Онлайн-МФО vs Кредитные карты банков');
+    expect(cardHtml).toContain('карты «на полке»');
   });
 });

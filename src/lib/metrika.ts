@@ -10,7 +10,9 @@ type Goal =
   | 'prescoring_calculated'
   | 'prescoring_whatif_used'
   | 'prescoring_route_clicked'
-  | 'prescoring_offer_clicked';
+  | 'prescoring_offer_clicked'
+  | 'prescoring_whatif_green'
+  | 'prescoring_dual_switch';
 
 const counterOptions = {
   defer: true,

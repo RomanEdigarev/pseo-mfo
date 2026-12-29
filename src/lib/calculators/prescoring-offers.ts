@@ -31,6 +31,7 @@ export type PrescoringOfferDto = CreditOffer & {
   ageMin?: number;
   ageMax?: number;
   payoutMethods?: PayoutMethod[];
+  features?: string[];
   firstLoanPromotion?: PublicMfoOffer['firstLoanPromotion'];
 };
 
