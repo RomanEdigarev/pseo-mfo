@@ -1,10 +1,10 @@
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { comparisonPath, documentBuilderPath } from '@/lib/pseo/urls';
+import { calculatorPaths, comparisonPath, documentBuilderPath } from '@/lib/pseo/urls';
 import { parseAuditArgs, runAuditIndex } from '../../../../scripts/seo/audit-index';
 import { parseSubmitIndexNowArgs, runSubmitIndexNow } from '../../../../scripts/seo/submit-indexnow';
-import { resolveWave } from '../url-inventory';
+import { getStaticInventoryPaths, resolveWave } from '../url-inventory';
 
 describe('SEO-05 CLI scripts and wave resolution', () => {
   const tempOut = path.resolve(process.cwd(), 'tmp/test-index-audit.md');
@@ -51,9 +51,11 @@ describe('SEO-05 CLI scripts and wave resolution', () => {
     }
   });
 
-  it('classifies comparisonPath and documentBuilderPath as static when not in wave sets', () => {
+  it('classifies comparisonPath, documentBuilderPath, and fssp_pm calculator as static when not in wave sets', () => {
     const emptySets = { existing55: new Set<string>(), t518: new Set<string>() };
     expect(resolveWave(comparisonPath, 'calculator', emptySets)).toBe('static');
     expect(resolveWave(documentBuilderPath, 'calculator', emptySets)).toBe('static');
+    expect(resolveWave(calculatorPaths.fssp_pm, 'calculator', emptySets)).toBe('static');
+    expect(getStaticInventoryPaths().some((e) => e.canonicalPath === calculatorPaths.fssp_pm)).toBe(true);
   });
 });

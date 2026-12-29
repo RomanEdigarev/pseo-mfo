@@ -25,6 +25,7 @@ export const calculatorPaths = {
   mfo_cap: '/kalkulyator/pereplata-mfo',
   mfo_scoring: '/kalkulyator/podbor-zaima',
   mfo_eligibility: '/kalkulyator/proverka-545-fz',
+  fssp_pm: '/kalkulyator/kalkulyator-uderzhaniya-fssp-pm',
 } as const;
 
 export function pseoPath(cluster: PageCluster, slug: string) {

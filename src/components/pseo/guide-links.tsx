@@ -8,6 +8,7 @@ const existingCalculators = [
   { href: calculatorPaths.mfo_cap, label: 'Проверка переплаты' },
   { href: calculatorPaths.mfo_scoring, label: 'Подбор займа' },
   { href: calculatorPaths.mfo_eligibility, label: 'Проверка условий онлайн-займа по 545-ФЗ' },
+  { href: calculatorPaths.fssp_pm, label: 'Калькулятор удержаний ФССП и сохранения ПМ (2027)' },
 ];
 
 export async function guideContext(page: PublishedPage, cluster: 'scenario' | 'calculator' | 'mfo_intent', slug: string) {

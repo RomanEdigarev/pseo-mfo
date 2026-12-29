@@ -4,14 +4,25 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
 import { and, eq, gte, lte } from 'drizzle-orm';
-import { offers, seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
+import { offers, pages, seoMetrikaDaily, seoSearchDaily } from '@/db/schema';
 import { buildAffiliateAttribution, type AffiliateAttributionReport } from '@/lib/analytics/affiliate-attribution';
 import type { SearchDailyRow } from '@/lib/analytics/types';
 import { loadAffiliateDataFromDb } from '@/lib/analytics/warehouse-store';
 import { hasDatabaseUrl } from '@/lib/env';
+import { isBlockedBrandText } from '@/lib/firewall-guard';
+import { pseoSlug } from '@/lib/pseo/page-record';
+import { clusterPaths, pseoPath } from '@/lib/pseo/urls';
 import { analyzeQueryUrlGraph } from '@/lib/seo/cannibalization';
 import type { ScoredOpportunity } from '@/lib/seo/opportunity-score';
-import type { IndexHealthStatus, InventoryWave } from '@/lib/seo/url-inventory';
+import {
+  extractCostExample,
+  getStaticInventoryPaths,
+  isIndexablePseoPage,
+  loadPublicOfferCatalogs,
+  matchPageActiveOffers,
+  type IndexHealthStatus,
+  type InventoryWave,
+} from '@/lib/seo/url-inventory';
 import { evaluatePreviousWaveGate, type GateDecision, type PreviousWaveMetrics } from '@/lib/seo/wave-gate';
 import { DEFAULT_WAVE_GATE_CONFIG } from '@/lib/seo/wave-gate-config';
 
@@ -357,6 +368,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
   };
 
   const t518Paths = new Set<string>();
+  const auditInventoryPaths = new Set<string>();
   let t518TechnicalBlock = 0;
   let t518LowQuality = 0;
 
@@ -375,13 +387,18 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
           canonicalPath?: string;
           wave?: InventoryWave;
           status?: IndexHealthStatus;
+          indexHealthStatus?: IndexHealthStatus;
         }>;
       };
       for (const item of auditData.inventory ?? []) {
+        if (typeof item.canonicalPath === 'string') {
+          auditInventoryPaths.add(item.canonicalPath);
+        }
+        const health = item.indexHealthStatus ?? item.status;
         if (item.wave === 'T5-18' && typeof item.canonicalPath === 'string') {
           t518Paths.add(item.canonicalPath);
-          if (item.status === 'TECHNICAL_BLOCK') t518TechnicalBlock += 1;
-          if (item.status === 'LOW_QUALITY_SIGNAL') t518LowQuality += 1;
+          if (health === 'TECHNICAL_BLOCK') t518TechnicalBlock += 1;
+          if (health === 'LOW_QUALITY_SIGNAL') t518LowQuality += 1;
         }
       }
       if (auditData.report && typeof auditData.report.totalUrls === 'number') {
@@ -480,7 +497,31 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
         position: r.position,
       }));
 
-      const cannibal = analyzeQueryUrlGraph({ searchRows });
+      let indexablePaths: Set<string>;
+      if (auditInventoryPaths.size > 0) {
+        indexablePaths = new Set(auditInventoryPaths);
+      } else {
+        const [dbPages, catalogs] = await Promise.all([
+          db.select().from(pages).where(eq(pages.isPublished, true)).orderBy(pages.id),
+          loadPublicOfferCatalogs(),
+        ]);
+        indexablePaths = new Set<string>(getStaticInventoryPaths().map((s) => s.canonicalPath));
+        for (const row of dbPages) {
+          const prefix = `${clusterPaths[row.cluster].slice(1)}-`;
+          const routeSlug = row.cluster === 'bfl_city'
+            ? (row.geoSlug ?? row.slug)
+            : (row.slug.startsWith(prefix) ? row.slug.slice(prefix.length) : row.slug);
+          if (!pseoSlug.safeParse(routeSlug).success || isBlockedBrandText(routeSlug)) continue;
+          const matched = matchPageActiveOffers(row.cluster, routeSlug, row.filterRulesJson, catalogs.mfoCatalog, {
+            partnerOffers: catalogs.partnerOffers,
+            costExample: extractCostExample(row.contentJson),
+          });
+          if (!isIndexablePseoPage(row.cluster, matched.length)) continue;
+          indexablePaths.add(pseoPath(row.cluster, routeSlug));
+        }
+      }
+
+      const cannibal = analyzeQueryUrlGraph({ searchRows, indexablePaths });
       cannibalizationAlerts = cannibal.cannibalization.map((c) => ({
         engine: c.engine,
         normalizedQuery: c.normalizedQuery,

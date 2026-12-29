@@ -92,6 +92,49 @@ export function SchemaArticle({
   );
 }
 
+export function SchemaWebApplication({
+  name,
+  description,
+  path,
+  applicationCategory = 'FinanceApplication',
+  locale = 'ru',
+}: {
+  name: string;
+  description: string;
+  path: string;
+  applicationCategory?: string;
+  locale?: string;
+}) {
+  const origin = getSiteOrigin();
+  const url = path.startsWith('http') ? path : `${origin}${path}`;
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name,
+        description,
+        url,
+        inLanguage: locale,
+        applicationCategory,
+        operatingSystem: 'Any',
+        isAccessibleForFree: true,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'RUB',
+        },
+        publisher: {
+          '@type': 'Organization',
+          '@id': `${origin}/#organization`,
+          name: 'Опора',
+          url: origin,
+        },
+      }}
+    />
+  );
+}
+
 // Google отключил FAQ rich results в 2026 году, но схема FAQPage безопасна
 // для структурирования контента и поддерживается Яндексом.
 export function SchemaPage({ title, description, faq, locale = 'ru' }: {

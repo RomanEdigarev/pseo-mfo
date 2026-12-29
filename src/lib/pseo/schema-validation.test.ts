@@ -1,10 +1,12 @@
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { LoanCollectionSchema } from '@/components/pseo/commercial-extras';
 import { PseoPage } from '@/components/pseo/pseo-page';
-import { SchemaArticle, SchemaBreadcrumbs, SchemaPage, SchemaSiteRoot } from '@/components/pseo/schema-page';
+import { SchemaArticle, SchemaBreadcrumbs, SchemaPage, SchemaSiteRoot, SchemaWebApplication } from '@/components/pseo/schema-page';
+import { calculatorPaths } from '@/lib/pseo/urls';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { PublishedPage } from '@/lib/pseo/page-record';
 
@@ -173,5 +175,25 @@ describe('Schema.org JSON-LD validation (SEO-02)', () => {
     const provenanceWithoutDate = renderToStaticMarkup(createElement(ProvenanceBadge, { verifiedAt: null }));
     expect(provenanceWithoutDate).toContain('Дата сверки не указана');
     expect(provenanceWithoutDate).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
+  });
+
+  it('рендерит WebApplication JSON-LD и SSR-разметку калькулятора ФССП ПМ-2027', () => {
+    const schemaHtml = renderToStaticMarkup(
+      createElement(SchemaWebApplication, {
+        name: 'Калькулятор удержаний ФССП и ПМ 2027',
+        description: 'Расчёт удержаний по ст. 99 ФЗ-229',
+        path: calculatorPaths.fssp_pm,
+      }),
+    );
+    const [webApp] = extractJsonLdScripts(schemaHtml);
+    expect(webApp?.['@type']).toBe('WebApplication');
+    expect(webApp?.isAccessibleForFree).toBe(true);
+    expect(webApp?.url).toContain(calculatorPaths.fssp_pm);
+
+    const calcHtml = renderToStaticMarkup(createElement(FsspPmCalculator));
+    expect(calcHtml).toContain('22');
+    expect(calcHtml).toContain('047');
+    expect(calcHtml).toContain('/kalkulyator/konstruktor-zayavleniy');
+    expect(calcHtml).toContain('/kalkulyator/bankrotstvo');
   });
 });

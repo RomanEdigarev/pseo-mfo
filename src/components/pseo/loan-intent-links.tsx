@@ -33,6 +33,7 @@ export async function LoanIntentLinks({
     : [{ title: COHORT_GROUP_TITLES[cohort], items: amounts }];
 
   const showComparison = cohort === 'credit_card' || cohort === 'refinance';
+  const showFsspCalculator = /fssp|prosrochk|bankrotstv/u.test(slug);
 
   return (
     <nav aria-label="Связанные страницы" className="mt-10 max-w-3xl space-y-6 border-t border-slate-200 pt-6">
@@ -52,6 +53,9 @@ export async function LoanIntentLinks({
         <ul className="mt-1">
           <li><Link href={calculatorPaths.mfo_eligibility} className={links}>Проверить лимиты 545-ФЗ и биометрию ЕБС</Link></li>
           <li><Link href={calculatorPaths.mfo_cap} className={links}>Проверить переплату по микрозайму</Link></li>
+          {showFsspCalculator && (
+            <li><Link href={calculatorPaths.fssp_pm} className={links}>Рассчитать удержание ФССП и сохранение ПМ (2027)</Link></li>
+          )}
           <li><Link href={documentBuilderPath} className={links}>Конструктор заявлений в МФО и ЦБ РФ</Link></li>
           <li><Link href={calculatorPaths.bfl} className={links}>Проверить основания для банкротства</Link></li>
           {showComparison && (
