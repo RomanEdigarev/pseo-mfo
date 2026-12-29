@@ -21,6 +21,11 @@ import {
   type PrescoringResult,
 } from '@/lib/calculators/loan-prescoring';
 import type { PrescoringEventType } from '@/lib/calculators/prescoring-events';
+import {
+  selectPrescoringOffers,
+  type PrescoringOfferDto,
+} from '@/lib/calculators/prescoring-offers';
+import { OfferCard } from '@/components/offer-card';
 import { sendMetrikaGoal } from '@/lib/metrika';
 
 const rubFmt = new Intl.NumberFormat('ru-RU', {
@@ -74,6 +79,7 @@ function getBandTheme(band: PrescoringBand) {
 function postPrescoringEvent(
   eventType: PrescoringEventType,
   result: PrescoringResult,
+  offerSlug?: string | null,
 ) {
   try {
     void fetch('/api/tools/prescoring-events', {
@@ -86,6 +92,7 @@ function postPrescoringEvent(
         score_band: result.band,
         route_code: result.recommendedRoute,
         stop_factor_code: result.primaryStopFactorCode,
+        ...(eventType === 'offer_clicked' && offerSlug ? { offer_slug: offerSlug } : {}),
       }),
     });
   } catch {
@@ -98,11 +105,13 @@ export function LoanPrescoring({
   metrikaCounterId,
   initialAmountRub,
   initialTermDays,
+  offers = [],
 }: {
   todayIso: string;
   metrikaCounterId: number | null;
   initialAmountRub?: number;
   initialTermDays?: number;
+  offers?: readonly PrescoringOfferDto[];
 }) {
   const startAmount = clampInt(
     initialAmountRub ?? PRESCORING_DEFAULTS.requestedAmountRub,
@@ -218,9 +227,28 @@ export function LoanPrescoring({
     setWhatIfTouched(false);
   };
 
+  const activeInput = useMemo(
+    () =>
+      whatIfTouched
+        ? { ...input, requestedAmountRub: whatIfAmount, termDays: whatIfTerm }
+        : input,
+    [input, whatIfTouched, whatIfAmount, whatIfTerm],
+  );
+  const activeResult = whatIfTouched ? whatIfResult : result;
+
+  const selectedOffers = useMemo(
+    () => selectPrescoringOffers(offers, activeInput, activeResult),
+    [offers, activeInput, activeResult],
+  );
+
   const handleRouteClick = () => {
-    postPrescoringEvent('route_clicked', result);
+    postPrescoringEvent('route_clicked', activeResult);
     sendMetrikaGoal(metrikaCounterId, 'prescoring_route_clicked');
+  };
+
+  const handleOfferClick = (offerSlug: string) => {
+    postPrescoringEvent('offer_clicked', activeResult, offerSlug);
+    sendMetrikaGoal(metrikaCounterId, 'prescoring_offer_clicked');
   };
 
   const handleExplicitRecalc = () => {
@@ -771,23 +799,62 @@ export function LoanPrescoring({
             </div>
           </div>
 
+          {/* Conditional Real Offer Cards (STRICTLY 0 cards when hard stop-factors active) */}
+          {selectedOffers.length > 0 && (
+            <section
+              aria-labelledby="prescoring-offers-heading"
+              data-prescoring-offers
+              className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5"
+            >
+              <div>
+                <h2 id="prescoring-offers-heading" className="text-base font-semibold text-slate-900">
+                  Подходящие предложения по вашим параметрам
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Подборка сформирована автоматически по введённым параметрам (
+                  {rubFmt.format(activeInput.requestedAmountRub)} на {activeInput.termDays} дн.).
+                  Итоговое решение и условия определяет кредитор после собственной проверки.
+                </p>
+              </div>
+              <div className="space-y-3">
+                {selectedOffers.map((item) => (
+                  <OfferCard
+                    key={item.offer.id}
+                    offer={item.offer}
+                    pageSlug="podbor-zaima"
+                    calcSegment={item.placement}
+                    position={item.position}
+                    zeroPercentApplied={item.zeroPercentApplied}
+                    metrikaCounterId={metrikaCounterId}
+                    compactOnMobile
+                    application={{
+                      onActivate: () => handleOfferClick(item.offer.slug),
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Smart Routing Block */}
           <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 sm:p-5">
             <div className="flex items-center gap-2 text-teal-950">
               <TrendingUp className="h-5 w-5 shrink-0 text-teal-800" aria-hidden="true" />
               <h2 className="text-base font-semibold">
-                Подходящие варианты для вашего профиля
+                {activeResult.offersBlockedByHardStop
+                  ? 'Почему подача заявок сейчас приведёт к отказу — полезные шаги'
+                  : 'Подходящие варианты и инструменты для вашего профиля'}
               </h2>
             </div>
             <p className="mt-1.5 text-sm font-semibold text-slate-900">
-              {result.recommendedRouteTitle}
+              {activeResult.recommendedRouteTitle}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-slate-700">
-              {result.recommendedRouteSummary}
+              {activeResult.recommendedRouteSummary}
             </p>
 
             <ul className="mt-3.5 space-y-2.5">
-              {result.recommendedLinks.map((link) => (
+              {activeResult.recommendedLinks.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}

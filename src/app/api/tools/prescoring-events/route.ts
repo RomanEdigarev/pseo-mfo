@@ -91,6 +91,7 @@ export async function POST(request: Request) {
       scoreBand: parsed.data.score_band,
       routeCode: parsed.data.route_code,
       stopFactorCode: parsed.data.stop_factor_code ?? null,
+      offerSlug: parsed.data.offer_slug ?? null,
     });
     return new Response(null, {
       status: 204,

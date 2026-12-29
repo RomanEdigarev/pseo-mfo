@@ -1,0 +1,1 @@
+ALTER TABLE "prescoring_events" ADD COLUMN "offer_slug" text;

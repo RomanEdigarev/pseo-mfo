@@ -9,7 +9,8 @@ type Goal =
   | 'doc_text_copied'
   | 'prescoring_calculated'
   | 'prescoring_whatif_used'
-  | 'prescoring_route_clicked';
+  | 'prescoring_route_clicked'
+  | 'prescoring_offer_clicked';
 
 const counterOptions = {
   defer: true,

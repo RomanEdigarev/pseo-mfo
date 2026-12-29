@@ -393,6 +393,7 @@ export const prescoringEvents = pgTable(
     scoreBand: text('score_band').notNull(),
     routeCode: text('route_code').notNull(),
     stopFactorCode: text('stop_factor_code'),
+    offerSlug: text('offer_slug'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

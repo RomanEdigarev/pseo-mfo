@@ -78,6 +78,13 @@
       "when": 1798536936634,
       "tag": "0010_prescoring_events",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798537648815,
+      "tag": "0011_prescoring_offer_slug",
+      "breakpoints": true
     }
   ]
 }

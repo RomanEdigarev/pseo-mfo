@@ -124,6 +124,7 @@ export interface PrescoringResult {
   pdnZone: 'safe' | 'elevated' | 'high';
   combinedRisk: boolean;
   hasHardStop: boolean;
+  offersBlockedByHardStop: boolean;
   primaryStopFactorCode: PrescoringStopFactorCode | null;
   stopFactors: PrescoringStopFactor[];
   warnings: PrescoringWarning[];
@@ -707,6 +708,18 @@ export function evaluateLoanPrescoring(raw: PrescoringInput): PrescoringResult {
 
   const routeDetails = buildRouteDetails(recommendedRoute);
 
+  const offersBlockedByHardStop =
+    !input.age18Plus ||
+    input.selfBan ||
+    input.fz161Block ||
+    input.activeBankruptcy ||
+    !input.hasPersonalCard ||
+    combinedRisk ||
+    input.citizenship === 'other' ||
+    recommendedRoute === 'self_ban_guide' ||
+    recommendedRoute === 'fz161_guide' ||
+    recommendedRoute === 'fssp_or_bankruptcy';
+
   return {
     rawScore,
     cap,
@@ -719,6 +732,7 @@ export function evaluateLoanPrescoring(raw: PrescoringInput): PrescoringResult {
     pdnZone,
     combinedRisk,
     hasHardStop: stopFactors.length > 0,
+    offersBlockedByHardStop,
     primaryStopFactorCode: stopFactors[0]?.code ?? null,
     stopFactors,
     warnings,

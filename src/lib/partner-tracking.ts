@@ -10,6 +10,11 @@ export const clickAttribution = z.object({
     'direct', 'bfl_other', 'mfc_eligible', 'court_high_debt', 'court_mid_debt',
     'court_borderline', 'refinance_only', 'mfo_cross_bfl', 'mfo_zero_pct', 'mfo_bad_ki', 'mfo_standard',
     'comparison',
+    'podbor_prescoring_mfo_and_cards',
+    'podbor_prescoring_credit_cards_no_ebs',
+    'podbor_prescoring_cis_showcase',
+    'podbor_prescoring_refinance_and_545fz',
+    'podbor_prescoring_improve_ch_and_tools',
   ]).default('direct'),
   pos: positiveDatabaseInteger.default('1'),
 }).transform(({ pos, ...attribution }) => ({ ...attribution, position: pos }));

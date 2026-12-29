@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { LoanPrescoring } from '@/components/calculators/loan-prescoring';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs, SchemaPage, SchemaWebApplication } from '@/components/pseo/schema-page';
+import { loadPrescoringOfferCatalog } from '@/lib/calculators/load-prescoring-offers';
 import { getMetrikaCounterId } from '@/lib/env';
 import { calculatorPaths, canonicalMetadata, clusterPaths } from '@/lib/pseo/urls';
 
@@ -108,7 +109,10 @@ export default async function MfoScoringPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const resolvedParams = searchParams ? await searchParams : {};
+  const [resolvedParams, offers] = await Promise.all([
+    searchParams ? searchParams : Promise.resolve<Record<string, string | string[] | undefined>>({}),
+    loadPrescoringOfferCatalog(),
+  ]);
   const initialAmountRub = parsePositiveInt(resolvedParams.amount);
   const initialTermDays = parsePositiveInt(resolvedParams.term);
   const todayIso = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
@@ -162,6 +166,7 @@ export default async function MfoScoringPage({
         metrikaCounterId={metrikaCounterId}
         initialAmountRub={initialAmountRub}
         initialTermDays={initialTermDays}
+        offers={offers}
       />
 
       <div className="mt-10 max-w-4xl space-y-10">

@@ -1,0 +1,64 @@
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { offers } from '@/db/schema';
+import { getOfferPartners, hasDatabaseUrl } from '@/lib/env';
+import { getPublicMfoOffer } from '@/lib/mfo/catalog';
+import { getOfferForPublication } from '@/lib/offer-publication';
+import type { PrescoringOfferDto } from './prescoring-offers';
+
+export async function loadPrescoringOfferCatalog(): Promise<PrescoringOfferDto[]> {
+  if (!hasDatabaseUrl()) return [];
+  const partners = getOfferPartners();
+  if (partners.size === 0) return [];
+
+  try {
+    const { db } = await import('@/db');
+    const rows = await db
+      .select()
+      .from(offers)
+      .where(
+        and(
+          inArray(offers.category, ['mfo', 'credit_card', 'refinance']),
+          eq(offers.isActive, true),
+        ),
+      )
+      .orderBy(desc(offers.priorityWeight), desc(offers.epcRub), offers.id);
+
+    const result: PrescoringOfferDto[] = [];
+
+    for (const row of rows) {
+      const partner = partners.get(row.slug);
+      if (!partner) continue;
+
+      if (row.category === 'mfo') {
+        const mfo = getPublicMfoOffer(row, partner);
+        if (!mfo) continue;
+        result.push({
+          ...mfo,
+          slug: mfo.slug,
+          isActive: mfo.isActive,
+          priorityWeight: mfo.priorityWeight,
+          epcRub: mfo.epcRub,
+        });
+      } else {
+        const pub = getOfferForPublication(row, partner);
+        if (!pub || pub.offer.category === 'bfl') continue;
+        result.push({
+          ...pub.offer,
+          slug: row.slug,
+          isActive: row.isActive,
+          priorityWeight: row.priorityWeight,
+          epcRub: Number(row.epcRub) || 0,
+          minTermDays: row.minTermDays,
+          maxTermDays: row.maxTermDays,
+          acceptsBadCredit: row.acceptsBadCredit,
+          isZeroPercentFirstLoan: row.isZeroPercentFirstLoan,
+          payoutMethods: row.payoutMethods,
+        });
+      }
+    }
+
+    return result;
+  } catch {
+    return [];
+  }
+}
