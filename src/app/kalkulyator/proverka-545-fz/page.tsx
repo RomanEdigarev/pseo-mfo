@@ -37,6 +37,8 @@ export default async function EligibilityPage({
       <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">Проверьте ограничения по полной стоимости займа, биометрии, самозапрету и базе ЦБ. Ответы обрабатываются в браузере.</p>
       <EligibilityCheck today={today} initialState={initialState} />
       <p className="mt-5 text-sm text-slate-700">
+        <Link className="font-medium text-teal-800 underline" href={calculatorPaths.mfo_scoring}>Онлайн-прескоринг и подбор займа без паспорта</Link>
+        {' · '}
         <Link className="font-medium text-teal-800 underline" href={calculatorPaths.mfo_checker}>Проверить МФО по реестру и чёрному списку ЦБ РФ</Link>
         {' · '}
         <a className="underline" href="https://www.cbr.ru/press/event/?id=32884">Банк России об ограничении дорогих займов</a>

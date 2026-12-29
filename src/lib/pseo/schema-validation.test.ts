@@ -2,6 +2,7 @@ import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
+import { LoanPrescoring } from '@/components/calculators/loan-prescoring';
 import { MfoChecker } from '@/components/calculators/mfo-checker';
 import { LegalDocumentBuilder } from '@/components/documents/document-builder';
 import { ProvenanceBadge } from '@/components/provenance-badge';
@@ -242,5 +243,28 @@ describe('Schema.org JSON-LD validation (SEO-02)', () => {
     expect(builderHtml).toContain('Скачать PDF (.pdf)');
     expect(builderHtml).toContain('не отправляются на сервер');
     expect(builderHtml).toContain('ВОЗРАЖЕНИЯ');
+  });
+
+  it('рендерит WebApplication JSON-LD и SSR-разметку прескоринга /kalkulyator/podbor-zaima с дисклеймером 38-ФЗ', () => {
+    const schemaHtml = renderToStaticMarkup(
+      createElement(SchemaWebApplication, {
+        name: 'Подбор займа и онлайн-оценка шансов на одобрение (прескоринг)',
+        description: 'Бесплатный прескоринг без паспорта и запросов в БКИ',
+        path: calculatorPaths.mfo_scoring,
+      }),
+    );
+    const [webApp] = extractJsonLdScripts(schemaHtml);
+    expect(webApp?.['@type']).toBe('WebApplication');
+    expect(webApp?.url).toContain(calculatorPaths.mfo_scoring);
+
+    const prescoreHtml = renderToStaticMarkup(
+      createElement(LoanPrescoring, {
+        todayIso: '2026-12-29',
+        metrikaCounterId: null,
+      }),
+    );
+    expect(prescoreHtml).toContain('Без ФИО, паспорта и запросов в БКИ');
+    expect(prescoreHtml).toContain('оценивает исключительно сама МФО, МКК или банк');
+    expect(prescoreHtml).toContain('What-if');
   });
 });

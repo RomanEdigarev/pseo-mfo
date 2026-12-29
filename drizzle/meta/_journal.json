@@ -71,6 +71,13 @@
       "when": 1798535973988,
       "tag": "0009_doc_builder_events",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798536936634,
+      "tag": "0010_prescoring_events",
+      "breakpoints": true
     }
   ]
 }

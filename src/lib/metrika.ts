@@ -6,7 +6,10 @@ type Goal =
   | 'doc_form_started'
   | 'doc_docx_downloaded'
   | 'doc_pdf_downloaded'
-  | 'doc_text_copied';
+  | 'doc_text_copied'
+  | 'prescoring_calculated'
+  | 'prescoring_whatif_used'
+  | 'prescoring_route_clicked';
 
 const counterOptions = {
   defer: true,

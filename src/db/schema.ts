@@ -383,3 +383,23 @@ export const docBuilderEvents = pgTable(
     ),
   ]
 );
+
+export const prescoringEvents = pgTable(
+  'prescoring_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    pagePath: text('page_path').default('/kalkulyator/podbor-zaima').notNull(),
+    eventType: text('event_type').notNull(),
+    scoreBand: text('score_band').notNull(),
+    routeCode: text('route_code').notNull(),
+    stopFactorCode: text('stop_factor_code'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('prescoring_events_type_band_created_idx').on(
+      table.eventType,
+      table.scoreBand,
+      table.createdAt,
+    ),
+  ]
+);

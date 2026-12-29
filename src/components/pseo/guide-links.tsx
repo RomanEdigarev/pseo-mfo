@@ -70,7 +70,16 @@ export async function guideContext(page: PublishedPage, cluster: 'scenario' | 'c
     }
   }
 
+  const showPrescoringLink =
+    cluster === 'calculator' &&
+    (slug === 'raschet-pdn' ||
+      slug === 'proverka-samozapreta-i-ebs' ||
+      slug === 'proverka-bazy-cb-161-fz');
+
   const links = [
+    ...(showPrescoringLink
+      ? [{ href: calculatorPaths.mfo_scoring, label: 'Подбор займа и онлайн-прескоринг шансов (без паспорта и БКИ)' }]
+      : []),
     ...(showMfoCheckerLink
       ? [{ href: calculatorPaths.mfo_checker, label: 'Проверить МФО по реестру и чёрному списку ЦБ РФ' }]
       : []),

@@ -5,7 +5,7 @@ import { PseoTextLink } from './pseo-page';
 const calculators = [
   { href: calculatorPaths.bfl, label: 'Калькулятор банкротства' },
   { href: calculatorPaths.mfo_cap, label: 'Переплата по займу' },
-  { href: calculatorPaths.mfo_scoring, label: 'Подбор займа' },
+  { href: calculatorPaths.mfo_scoring, label: 'Подбор займа и онлайн-прескоринг шансов без паспорта' },
   { href: calculatorPaths.mfo_eligibility, label: 'Проверка условий онлайн-займа' },
   { href: calculatorPaths.fssp_pm, label: 'Калькулятор удержаний ФССП и сохранения ПМ (2027)' },
   { href: calculatorPaths.mfo_checker, label: 'Проверка МФО по реестру и чёрному списку ЦБ РФ' },
