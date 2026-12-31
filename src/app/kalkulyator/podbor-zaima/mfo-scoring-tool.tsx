@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { VitrinaNavChip } from '@/components/mfo/vitrina-filter-bar';
 import { getMetrikaCounterId } from '@/lib/env';
 import type { HybridReferenceMfoItem } from '@/lib/mfo/hybrid-catalog';
 import { filterIntentCatalog, targetsNonResidents, usesPaymentSchedule, type MfoIntentPreset } from '@/lib/mfo/intent';
@@ -24,6 +25,7 @@ export async function MfoScoringTool({
   locale,
   emptyContext,
   hybridReferenceItems = [],
+  navChips = [],
   isBankruptcyFlagship = false,
 }: {
   pageSlug?: string;
@@ -36,6 +38,7 @@ export async function MfoScoringTool({
   locale?: 'ru' | 'uz' | 'tg' | 'ky';
   emptyContext?: 'non_resident';
   hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  navChips?: readonly VitrinaNavChip[];
   isBankruptcyFlagship?: boolean;
 }) {
   const [available, alternatives] = await Promise.all([
@@ -60,6 +63,7 @@ export async function MfoScoringTool({
       locale={locale}
       emptyContext={emptyContext}
       hybridReferenceItems={hybridReferenceItems}
+      navChips={navChips}
       isBankruptcyFlagship={isBankruptcyFlagship}
     />
   );

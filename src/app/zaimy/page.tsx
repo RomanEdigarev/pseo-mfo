@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { CollapsibleIntro } from '@/components/mfo/collapsible-intro';
 import { ZaimyHubShowcase } from '@/components/mfo/zaimy-hub-showcase';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs } from '@/components/pseo/schema-page';
@@ -18,7 +19,7 @@ import {
 
 const title = 'Займы онлайн по сумме, сроку и способу получения';
 const description =
-  'Подборки микрозаймов по сумме и сроку, с переводом по СБП, акцией 0%, картами с грейс-периодом, рефинансированием и для нерезидентов СНГ.';
+  'Подборки микрозаймов по сумме и сроку, с переводом по СБП, акцией 0%, картами с грейс-периодом, рефинансированием и для нерезидентов СНГ. Все организации проверяются по реестру ЦБ РФ и показателю жалоб без звонков и платных подписок.';
 const path = clusterPaths.mfo_intent;
 
 const QUICK_CHIPS = [
@@ -33,7 +34,12 @@ const QUICK_CHIPS = [
 
 export async function generateMetadata() {
   await connection();
-  return { title: `${title} — Опора`, description, ...canonicalMetadata(path) };
+  return {
+    title: `${title} — Опора`,
+    description:
+      'Подборки микрозаймов по сумме и сроку, с переводом по СБП, акцией 0%, картами с грейс-периодом, рефинансированием и для нерезидентов СНГ.',
+    ...canonicalMetadata(path),
+  };
 }
 
 function renderLinksList(items: readonly LoanDirectoryItem[]) {
@@ -67,7 +73,7 @@ export default async function LoanDirectoryPage() {
   const formattedDate = formatVerifiedDate(directoryStats.lastVerifiedAt) ?? directoryStats.lastVerifiedAt;
 
   return (
-    <main id="main" data-loan-intent className="page-container pt-4 pb-8 sm:py-10">
+    <main id="main" data-loan-intent className="page-container pt-3 pb-8 sm:py-8">
       <SchemaBreadcrumbs
         items={[
           { name: 'Главная', path: '/' },
@@ -75,50 +81,38 @@ export default async function LoanDirectoryPage() {
         ]}
       />
 
-      <header className="mt-2">
-        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+      <header className="mt-1.5">
+        <h1 className="text-xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
           {title}
         </h1>
         <p
           data-zaimy-hub-freshness
-          className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm"
+          className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm"
         >
-          Сверено с реестром ЦБ РФ и BlackList: <strong>{formattedDate}</strong>
+          Сверено с реестром ЦБ РФ: <strong>{formattedDate}</strong>
           {mfoOffers.length > 0 && (
             <>
-              {' '}· <strong>{mfoOffers.length}</strong> онлайн-программ МФО
+              {' '}· <strong>{mfoOffers.length}</strong> онлайн-программ
             </>
           )}
           {creditCards.length > 0 && (
             <>
-              {' '}· <strong>{creditCards.length}</strong> кредитных карт
+              {' '}· <strong>{creditCards.length}</strong> карт
             </>
           )}{' '}
-          · <strong>{directoryStats.activeTotal.toLocaleString('ru-RU')}</strong> действующих МФО в реестре ЦБ
+          · <strong>{directoryStats.activeTotal.toLocaleString('ru-RU')}</strong> МФО в реестре ЦБ
         </p>
 
-        {/* Компактная полоса быстрых чипсов-подборок */}
-        <nav aria-label="Популярные подборки займов" className="mt-3 max-w-full min-w-0">
-          <ul className="flex flex-nowrap gap-2 overflow-x-auto py-1 sm:flex-wrap">
-            {QUICK_CHIPS.map((chip) => (
-              <li key={chip.href} className="shrink-0">
-                <Link
-                  href={chip.href}
-                  className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-teal-800/25 bg-white px-3.5 text-xs font-semibold text-teal-950 transition hover:border-teal-800 hover:bg-teal-50/70 sm:min-h-11 sm:text-sm"
-                >
-                  {chip.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {/* Свёрнутый вводный SEO-абзац (полный текст в сыром SSR HTML, line-clamp-2 на мобильном) */}
+        <CollapsibleIntro text={description} />
       </header>
 
-      {/* Полная рабочая витрина офферов сразу под чипсами */}
+      {/* Полная рабочая витрина с трёхрядной панелью фильтров сразу под интро */}
       <ZaimyHubShowcase
         mfoOffers={mfoOffers}
         creditCards={creditCards}
         metrikaCounterId={metrikaCounterId}
+        navChips={QUICK_CHIPS}
       />
 
       <ProvenanceBadge verifiedAt={directoryStats.lastVerifiedAt} className="mt-6 max-w-3xl" />
@@ -135,9 +129,6 @@ export default async function LoanDirectoryPage() {
         >
           Подборки по сумме, сроку, способу получения и требованиям
         </h2>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-          {description}
-        </p>
 
         {groups.length > 0 ? (
           <div className="mt-5 grid items-start gap-4 md:grid-cols-2">

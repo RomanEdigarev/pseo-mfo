@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { ArrowRight, Check, ChevronDown } from 'lucide-react';
+import type { VitrinaNavChip } from '@/components/mfo/vitrina-filter-bar';
 import { IntentOffers } from '@/components/pseo/intent-offers';
 import type { EmptyOffersLocale } from '@/components/pseo/empty-offers-fallback';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
@@ -56,6 +57,7 @@ export function MfoScoringForm({
   locale,
   emptyContext,
   hybridReferenceItems = [],
+  navChips = [],
   isBankruptcyFlagship = false,
 }: {
   catalog: PublicMfoOffer[] | null;
@@ -69,6 +71,7 @@ export function MfoScoringForm({
   locale?: EmptyOffersLocale;
   emptyContext?: 'non_resident';
   hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  navChips?: readonly VitrinaNavChip[];
   isBankruptcyFlagship?: boolean;
 }) {
   const { amountRub, termDays } = preset ?? defaultMfoScoringParams;
@@ -94,12 +97,14 @@ export function MfoScoringForm({
     sbp: preset?.payoutMethod === 'sbp',
     noCalls: Boolean(preset?.noPhoneCallsOnly),
   };
-  const isHybridLayout = Boolean(preset && hybridReferenceItems.length > 0);
+  // На всех коммерческих витринах `/zaimy/[slug]` (compactOnMobile + preset) выносим витрину с
+  // компактной трёхрядной панелью фильтров сразу вверх, а подробную анкету скоринга — под витрину.
+  const isVitrinaFirstLayout = Boolean(preset && compactOnMobile);
   const showPreview = Boolean(preset && !calculation);
   const selectedTerms = summaryAmount === null || summaryTerm === null
     ? null : { amountRub: summaryAmount, termDays: summaryTerm };
   const updateFilter = { zeroPercent: setZeroPercent, sbp: setSbp, noCalls: setNoCalls };
-  const rightColumn = isHybridLayout
+  const rightColumn = isVitrinaFirstLayout
     ? 'min-w-0'
     : 'min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1';
   const showPresetLabels = preset && (preset.payoutMethod && preset.payoutMethod !== 'sbp' ||
@@ -185,17 +190,14 @@ export function MfoScoringForm({
       onChange={(event) => calculate(event, false)}
       onReset={reset}
       autoComplete="off" aria-labelledby="scoring-form-title"
-      className={`ym-hide-content ym-disable-submit mt-6 grid items-start ${
-        isHybridLayout
-          ? 'grid-cols-1 gap-y-4'
-          : 'lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8'
-      } ${compactOnMobile ? 'max-md:mt-3' : ''}`}
+      className={`ym-hide-content ym-disable-submit grid items-start ${
+        isVitrinaFirstLayout
+          ? 'mt-2 grid-cols-1 gap-y-5'
+          : `mt-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 ${compactOnMobile ? 'max-md:mt-3' : ''}`
+      }`}
     >
-      <div className={`min-w-0 rounded-t-2xl border border-slate-200 bg-white ${
-        isHybridLayout
-          ? 'rounded-2xl p-3 sm:p-4'
-          : `lg:col-start-1 lg:row-start-1 ${showPreview ? 'rounded-b-2xl lg:rounded-b-none lg:border-b-0' : 'border-b-0'} ${compactOnMobile ? 'group/parameters px-3 py-1.5 md:p-6' : 'p-4 sm:p-6'}`
-      }`}>
+      {!isVitrinaFirstLayout && (
+      <div className={`min-w-0 rounded-t-2xl border border-slate-200 bg-white lg:col-start-1 lg:row-start-1 ${showPreview ? 'rounded-b-2xl lg:rounded-b-none lg:border-b-0' : 'border-b-0'} ${compactOnMobile ? 'group/parameters px-3 py-1.5 md:p-6' : 'p-4 sm:p-6'}`}>
         <h2 id="scoring-form-title" ref={formHeading} tabIndex={-1} className={`text-xl font-semibold sm:text-2xl ${compactOnMobile ? 'max-md:sr-only' : ''}`}>Параметры займа</h2>
         {compactOnMobile && (
           <details ref={parametersDisclosure} className="group/disclosure md:hidden">
@@ -258,10 +260,11 @@ export function MfoScoringForm({
           </fieldset>
         </fieldset>
       </div>
+      )}
 
       {preset && showPreview && (
-        <div className={`${rightColumn} ${isHybridLayout ? 'my-0' : `my-4 lg:my-0 ${compactOnMobile ? 'max-md:my-3' : ''}`}`}>
-          {!isHybridLayout && (
+        <div className={`${rightColumn} ${isVitrinaFirstLayout ? 'my-0' : `my-4 lg:my-0 ${compactOnMobile ? 'max-md:my-3' : ''}`}`}>
+          {!isVitrinaFirstLayout && (
             <a href="#scoring-personal-data" className={`${assessmentLink} mb-2 lg:hidden ${compactOnMobile ? 'max-md:hidden' : ''}`}>Перейти к данным для оценки</a>
           )}
           <IntentOffers
@@ -270,25 +273,93 @@ export function MfoScoringForm({
             pageSlug={pageSlug}
             metrikaCounterId={metrikaCounterId}
             compactOnMobile={compactOnMobile}
-            loanTerms={compactOnMobile ? selectedTerms : undefined}
-            preferences={compactOnMobile ? { zeroPercent, sbp, noCalls } : undefined}
+            loanTerms={isVitrinaFirstLayout ? undefined : compactOnMobile ? selectedTerms : undefined}
+            preferences={isVitrinaFirstLayout ? undefined : compactOnMobile ? { zeroPercent, sbp, noCalls } : undefined}
             emptyContext={emptyContext}
             locale={locale}
             hybridReferenceItems={hybridReferenceItems}
+            navChips={navChips}
             isBankruptcyFlagship={isBankruptcyFlagship}
           />
           {afterOffers}
-          {!isHybridLayout && compactOnMobile && (
+          {!isVitrinaFirstLayout && compactOnMobile && (
             <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>
           )}
         </div>
       )}
 
-      <div className={`min-w-0 rounded-b-2xl border border-slate-200 bg-white p-4 sm:p-6 ${
-        isHybridLayout
-          ? 'rounded-2xl max-w-3xl'
-          : `lg:col-start-1 lg:row-start-2 ${showPreview ? 'rounded-t-2xl lg:rounded-t-none lg:border-t-0 lg:pt-0' : 'border-t-0 pt-0 sm:pt-0'}`
-      }`}>
+      {isVitrinaFirstLayout ? (
+        <details className="min-w-0 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          <summary className="min-h-11 cursor-pointer py-1 text-base font-semibold text-teal-900 sm:text-lg">
+            Подобрать займ с персональной оценкой по анкете (без БКИ)
+          </summary>
+          <div className="mt-4 space-y-5">
+            <div className="grid min-w-0 grid-cols-2 gap-3">
+              <Field name="amountRub" label="Сумма займа, ₽" defaultValue={amountRub} required {...moneyField} />
+              <Field id={preset ? 'scoring-term-days' : undefined} name="termDays" label="Срок, дней" defaultValue={termDays} required {...countField} min={1} max={365} />
+            </div>
+            <fieldset disabled={!ready} className="min-w-0 space-y-5">
+              <fieldset id="scoring-personal-data" className="min-w-0 border-t border-slate-200">
+                <legend className="pr-3 font-semibold">Данные для оценки</legend>
+                <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+                  <Field name="age" label="Возраст, лет" required {...countField} min={1} max={120} />
+                  <div className="min-w-0">
+                    <label htmlFor="incomeStability" className="block text-sm font-semibold">Вид дохода</label>
+                    <select id="incomeStability" name="incomeStability" className={control} defaultValue="" required>
+                      <option value="" disabled>Выберите ответ</option>
+                      {Object.entries(incomeStabilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <label htmlFor="creditHistory" className="block text-sm font-semibold">Кредитная история</label>
+                    <select id="creditHistory" name="creditHistory" className={control} defaultValue="" required>
+                      <option value="" disabled>Выберите ответ</option>
+                      {Object.entries(creditHistoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <Field name="existingMfoCount" label="Действующих займов в МФО" defaultValue="0" required {...countField} />
+                  <Field name="overdueMfoCount" label="Из них с просрочкой" defaultValue="0" required {...countField} />
+                  <Field name="totalExistingDebtRub" label="Общий долг, ₽" defaultValue="0" required {...moneyField} />
+                </div>
+              </fieldset>
+              <details className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold">Дата договора и кредиты с высокой ПСК</summary>
+                <div className="mt-2 space-y-3">
+                  <Field name="applicationDate" label="Дата нового договора" type="date"
+                    min={MFO_LEGAL_LIMITS.CURRENT_ACCRUAL_CAP_START_DATE} max="9999-12-31" required
+                    value={applicationDate}
+                    onChange={(event) => setApplicationDate(event.target.value)}
+                    onInvalid={(event) => event.currentTarget.closest('details')?.setAttribute('open', '')}
+                  />
+                  <div hidden={expensiveThreshold === null}>
+                    <Field name="expensiveCount" label={`Действующих договоров с ПСК выше ${expensiveThreshold}%`}
+                      key={expensiveThreshold} disabled={expensiveThreshold === null} {...countField}
+                      hint="Считайте займы МФО и потребительские кредиты банков. Если не знаете, оставьте поле пустым."
+                    />
+                  </div>
+                  <div hidden={expensiveThreshold !== 100}>
+                    <label htmlFor="lastExpensiveSettlement" className="block text-sm font-semibold">Последнее погашение договора с ПСК выше 100%</label>
+                    <select key={applicationDate} id="lastExpensiveSettlement" name="lastExpensiveSettlement" className={control} defaultValue="" disabled={expensiveThreshold !== 100}>
+                      <option value="">Не знаю</option>
+                      <option value="within_three_days">Сегодня или 1–3 дня назад</option>
+                      <option value="at_least_four_days">4 календарных дня назад или раньше</option>
+                      <option value="none">Таких погашений не было</option>
+                    </select>
+                  </div>
+                </div>
+              </details>
+              {error && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-950">{error}</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="submit" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 font-semibold text-white hover:bg-teal-900 disabled:opacity-60 sm:w-auto">
+                  Рассчитать шансы <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                </button>
+                {hasCompleted && <button type="reset" className="min-h-12 px-3 text-sm font-semibold text-teal-800 hover:underline">Начать заново</button>}
+              </div>
+            </fieldset>
+          </div>
+        </details>
+      ) : (
+      <div className={`min-w-0 rounded-b-2xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-start-1 lg:row-start-2 ${showPreview ? 'rounded-t-2xl lg:rounded-t-none lg:border-t-0 lg:pt-0' : 'border-t-0 pt-0 sm:pt-0'}`}>
         <fieldset disabled={!ready} className="min-w-0 space-y-5">
           <fieldset id="scoring-personal-data" className="min-w-0 border-t border-slate-200">
             <legend className="pr-3 font-semibold">Данные для оценки</legend>
@@ -352,6 +423,7 @@ export function MfoScoringForm({
           </div>
         </fieldset>
       </div>
+      )}
       {!showPreview && <div className={`${rightColumn} mt-5 lg:mt-0`}>
         {calculation ? (
           <MfoScoringResultView {...calculation} heading={resultHeading} catalog={catalog} alternatives={alternatives} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId} showRepaymentEstimate={compactOnMobile} />

@@ -1,33 +1,53 @@
 import type { MfoOfferRepayment } from '@/lib/finance/mfo-offer-repayment';
 
 const rub = new Intl.NumberFormat('ru-RU', {
-  style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
+  style: 'currency',
+  currency: 'RUB',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
-const pct = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 
-export function MfoRepaymentEstimate({ estimate, zeroPercent, availableForRepeat }: {
+/**
+ * Компактный расчётный итог в рублях (строго БЕЗ упоминания % ставки до блока ПСК — ч. 3 ст. 28 38-ФЗ).
+ */
+export function MfoRepaymentEstimate({
+  estimate,
+  zeroPercent,
+  availableForRepeat,
+}: {
   estimate: MfoOfferRepayment | null;
   zeroPercent: boolean;
   availableForRepeat?: boolean;
 }) {
+  if (!estimate) {
+    return (
+      <p className="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+        Укажите сумму и срок для расчёта.
+      </p>
+    );
+  }
+
   return (
-    <div className={`mb-1 rounded-lg bg-slate-50 text-xs leading-[14px] text-slate-600 ${estimate && !zeroPercent ? 'px-3 py-1.5' : 'px-2 py-0.5'}`}>
-      {estimate ? (
-        <>
-          <p className="text-sm font-semibold leading-4 text-slate-900">
-            {zeroPercent
-              ? `К возврату: ${rub.format(estimate.amountRub)} · переплата 0\u00a0₽*`
-              : `К возврату за ${estimate.termDays} дн.: до ${rub.format(estimate.totalReturnRub)}`}
-          </p>
-          <p className={zeroPercent ? undefined : 'text-[0.6875rem] leading-[0.875rem]'}>
-            {zeroPercent
-              ? `Без акции до ${rub.format(estimate.totalReturnRub)} (+${rub.format(estimate.overpaymentRub)})`
-              : `Переплата до ${rub.format(estimate.overpaymentRub)} · ${pct.format(estimate.dailyRatePct)}%/день`}
-          </p>
-          {zeroPercent && <p>*{availableForRepeat ? 'Для новых и повторных клиентов' : 'На первый заём'} при возврате в срок.</p>}
-          {estimate.adjusted && <p className="mt-0.5">Для {rub.format(estimate.amountRub)} на {estimate.termDays} дн.</p>}
-        </>
-      ) : <p>Укажите сумму и срок для расчёта.</p>}
+    <div
+      data-repayment-estimate
+      className="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs leading-snug text-slate-700"
+    >
+      <p className="font-semibold text-slate-900">
+        {zeroPercent
+          ? `К возврату за ${estimate.termDays} дн.: ${rub.format(estimate.amountRub)} (переплата 0\u00a0₽*)`
+          : `К возврату за ${estimate.termDays} дн.: до ${rub.format(estimate.totalReturnRub)} (переплата до ${rub.format(estimate.overpaymentRub)})`}
+      </p>
+      {zeroPercent && (
+        <p className="mt-0.5 text-[11px] text-slate-600">
+          Без акции до {rub.format(estimate.totalReturnRub)} (переплата до {rub.format(estimate.overpaymentRub)}). *
+          {availableForRepeat ? 'Для новых и повторных клиентов' : 'На первый заём'} при возврате в срок.
+        </p>
+      )}
+      {estimate.adjusted && (
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          Расчёт для {rub.format(estimate.amountRub)} на {estimate.termDays} дн.
+        </p>
+      )}
     </div>
   );
 }

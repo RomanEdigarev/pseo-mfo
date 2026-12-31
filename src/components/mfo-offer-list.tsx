@@ -2,29 +2,36 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpDown, Building2, Info, Scale, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, Building2, Scale, ShieldCheck, X } from 'lucide-react';
 import { z } from 'zod';
 import { CbrComplaintsBadge } from '@/components/mfo/cbr-complaints-badge';
+import {
+  VitrinaFilterBar,
+  type VitrinaNavChip,
+} from '@/components/mfo/vitrina-filter-bar';
 import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
 import { OfferCard } from '@/components/offer-card';
 import { PartnerGoLink } from '@/components/partner-go-link';
-import type { MfoOfferRepayment } from '@/lib/finance/mfo-offer-repayment';
+import {
+  estimateMfoOfferRepayment,
+  type MfoOfferRepayment,
+} from '@/lib/finance/mfo-offer-repayment';
 import { sendMetrikaGoal } from '@/lib/metrika';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { formatMarketAgeLabel } from '@/lib/mfo/content';
 import {
+  applyVitrinaFiltersAndSort,
+  createDefaultVitrinaFilterState,
+  type VitrinaFilterState,
+  type VitrinaSortKey,
+} from '@/lib/mfo/filter-engine';
+import {
   SSR_INITIAL_REFERENCE_CARDS,
-  sortHybridReferenceMfo,
   type HybridReferenceMfoItem,
 } from '@/lib/mfo/hybrid-types';
+import { isPresetZeroPercentEligible } from '@/lib/mfo/intent';
 import { getOfferMatchFacts } from '@/lib/mfo/offer-match-facts';
-import {
-  isPartnerMkkNoEbsNow,
-  MAX_COMPARE_OFFERS,
-  MFO_SORT_OPTIONS,
-  sortMfoOfferItems,
-  type MfoSortKey,
-} from '@/lib/mfo/offer-sorting';
+import { MAX_COMPARE_OFFERS, type MfoSortKey } from '@/lib/mfo/offer-sorting';
 import { partnerGoHref } from '@/lib/partner-tracking';
 import { sitePaths } from '@/lib/pseo/urls';
 
@@ -33,8 +40,6 @@ const dismissedKey = 'opora_offer_bar_dismissed';
 const offerIds = z.array(z.number().int().positive());
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const intRub = new Intl.NumberFormat('ru-RU');
-
-export type HybridViewFilter = 'all' | 'partners_only' | 'mkk_no_ebs';
 
 export type MfoOfferListItem = {
   offer: PublicMfoOffer;
@@ -139,6 +144,8 @@ function HybridReferenceCard({ item }: { item: HybridReferenceMfoItem }) {
 export function MfoOfferList({
   items,
   referenceItems = [],
+  navChips = [],
+  expressPrescoringSlot,
   pageSlug,
   calcSegment,
   metrikaCounterId,
@@ -147,10 +154,14 @@ export function MfoOfferList({
   updating = false,
   showTermsMatch = false,
   defaultSortKey = 'complaints_asc',
+  defaultCalcAmountRub = 10_000,
+  defaultCalcTermDays = 14,
   forceNoEbsMkk = false,
 }: {
   items: readonly MfoOfferListItem[];
   referenceItems?: readonly HybridReferenceMfoItem[];
+  navChips?: readonly VitrinaNavChip[];
+  expressPrescoringSlot?: ReactNode;
   pageSlug: string;
   calcSegment: string;
   metrikaCounterId?: number | null;
@@ -159,14 +170,17 @@ export function MfoOfferList({
   updating?: boolean;
   showTermsMatch?: boolean;
   defaultSortKey?: MfoSortKey;
+  defaultCalcAmountRub?: number;
+  defaultCalcTermDays?: number;
   forceNoEbsMkk?: boolean;
 }) {
   const [clicked, setClicked] = useState<number[]>([]);
   const [dismissed, setDismissed] = useState(false);
   const [pastFirstCta, setPastFirstCta] = useState(false);
   const [activated, setActivated] = useState(false);
-  const [sortKey, setSortKey] = useState<MfoSortKey>(defaultSortKey);
-  const [viewFilter, setViewFilter] = useState<HybridViewFilter>('all');
+  const [filterState, setFilterState] = useState<VitrinaFilterState>(() =>
+    createDefaultVitrinaFilterState({ sort: defaultSortKey }),
+  );
   const [showAllReferences, setShowAllReferences] = useState(false);
   const [comparedIds, setComparedIds] = useState<number[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -175,50 +189,61 @@ export function MfoOfferList({
   const List = ordered ? 'ol' : 'ul';
 
   useEffect(() => {
-    if (forceNoEbsMkk) {
-      setViewFilter('mkk_no_ebs');
-    } else {
-      setViewFilter((prev) => (prev === 'mkk_no_ebs' ? 'all' : prev));
-    }
+    setFilterState((prev) => {
+      if (prev.quick.mkkNoEbs === forceNoEbsMkk) return prev;
+      return {
+        ...prev,
+        quick: {
+          ...prev.quick,
+          mkkNoEbs: forceNoEbsMkk,
+        },
+      };
+    });
   }, [forceNoEbsMkk]);
 
   const hasHybrid = referenceItems.length > 0;
-  const effectiveFilter: HybridViewFilter = forceNoEbsMkk ? 'mkk_no_ebs' : viewFilter;
 
-  const filteredPartnerItems = useMemo(() => {
-    if (effectiveFilter === 'mkk_no_ebs') {
-      return items.filter(({ offer }) => isPartnerMkkNoEbsNow(offer));
-    }
-    return items;
-  }, [items, effectiveFilter]);
-
-  const sortedItems = useMemo(
-    () => sortMfoOfferItems(filteredPartnerItems, sortKey),
-    [filteredPartnerItems, sortKey],
+  const filterResult = useMemo(
+    () =>
+      applyVitrinaFiltersAndSort({
+        partners: items,
+        references: referenceItems,
+        state: filterState,
+        defaultCalcAmountRub,
+        defaultCalcTermDays,
+      }),
+    [items, referenceItems, filterState, defaultCalcAmountRub, defaultCalcTermDays],
   );
 
-  const sortedReferenceItems = useMemo(() => {
-    if (!hasHybrid || effectiveFilter === 'partners_only') return [];
-    const base =
-      effectiveFilter === 'mkk_no_ebs'
-        ? referenceItems.filter((item) => item.type === 'MKK' && !item.ebsRequiredNow)
-        : referenceItems;
-    return sortHybridReferenceMfo(base);
-  }, [hasHybrid, referenceItems, effectiveFilter]);
+  const hasCustomTerms = filterState.amount !== null || filterState.termDays !== null;
 
+  const renderedPartnerItems = useMemo(() => {
+    if (!hasCustomTerms) return filterResult.partners;
+    const targetTerms = filterResult.effectiveTerms;
+    return filterResult.partners.map((entry) => {
+      const clampedTerms = {
+        amountRub: Math.min(Math.max(targetTerms.amountRub, entry.offer.minAmountRub), entry.offer.maxAmountRub),
+        termDays: Math.min(Math.max(targetTerms.termDays, entry.offer.minTermDays), entry.offer.maxTermDays),
+      };
+      const repayment = estimateMfoOfferRepayment(entry.offer, clampedTerms);
+      const zeroPercentApplied = isPresetZeroPercentEligible(entry.offer, repayment ?? clampedTerms);
+      return {
+        ...entry,
+        repayment,
+        zeroPercentApplied,
+      };
+    });
+  }, [filterResult.partners, filterResult.effectiveTerms, hasCustomTerms]);
+
+  const sortedReferenceItems = filterResult.references;
   const visibleReferenceItems = showAllReferences
     ? sortedReferenceItems
     : sortedReferenceItems.slice(0, SSR_INITIAL_REFERENCE_CARDS);
   const hiddenReferenceCount = Math.max(0, sortedReferenceItems.length - visibleReferenceItems.length);
 
-  const mkkNoEbsTotal = useMemo(() => {
-    const pCount = items.filter(({ offer }) => isPartnerMkkNoEbsNow(offer)).length;
-    const rCount = referenceItems.filter((r) => r.type === 'MKK' && !r.ebsRequiredNow).length;
-    return pCount + rCount;
-  }, [items, referenceItems]);
+  const firstOfferId = renderedPartnerItems[0]?.offer.id;
 
-  const firstOfferId = sortedItems[0]?.offer.id;
-
+  // Переключение фильтров и сортировки НЕ сбрасывает выбранные карточки в сравнении (резолвим из полного `items`).
   const comparedItems = useMemo(() => {
     const byId = new Map(items.map((item) => [item.offer.id, item]));
     return comparedIds
@@ -297,10 +322,14 @@ export function MfoOfferList({
     }
   }
 
-  function handleSortChange(nextKey: MfoSortKey) {
-    if (nextKey === sortKey) return;
-    setSortKey(nextKey);
+  function handleSortChange(nextSort: VitrinaSortKey) {
+    if (nextSort === filterState.sort) return;
+    setFilterState((prev) => ({ ...prev, sort: nextSort }));
     sendMetrikaGoal(metrikaCounterId ?? null, 'offer_sort_changed');
+  }
+
+  function handleResetFilters() {
+    setFilterState(createDefaultVitrinaFilterState({ sort: filterState.sort }));
   }
 
   function toggleCompare(offerId: number) {
@@ -321,126 +350,54 @@ export function MfoOfferList({
     sendMetrikaGoal(metrikaCounterId ?? null, 'offer_compare_opened');
   }
 
-  const totalAll = items.length + referenceItems.length;
-  const shownPartnersCount = sortedItems.length;
-  const shownReferencesCount = sortedReferenceItems.length;
-  const shownTotalCount = shownPartnersCount + shownReferencesCount;
-  const showControls = items.length > 1 || hasHybrid;
+  const showControls = items.length > 1 || hasHybrid || navChips.length > 0;
   const compareSegment = `${calcSegment}_compare`;
 
   const nextOffer = loanIntent && (activated || pastFirstCta) && !dismissed && !updating && comparedItems.length === 0
-    ? sortedItems.find(({ offer, repayment }) => repayment && !clicked.includes(offer.id))
+    ? renderedPartnerItems.find(({ offer, repayment }) => repayment && !clicked.includes(offer.id))
     : undefined;
 
   return (
     <>
       {showControls && (
+        <VitrinaFilterBar
+          state={filterState}
+          onChange={setFilterState}
+          onSortChange={handleSortChange}
+          onReset={handleResetFilters}
+          matchedCount={filterResult.totalMatchedCount}
+          partnersCount={renderedPartnerItems.length}
+          referencesCount={sortedReferenceItems.length}
+          activeFilterCount={filterResult.activeFilterCount}
+          hasReferences={hasHybrid}
+          navChips={navChips}
+          expressPrescoringSlot={expressPrescoringSlot}
+        />
+      )}
+
+      {/* Защита от пустой выдачи (Zero-Results Fallback) */}
+      {filterResult.isFallback && (
         <div
-          data-offer-sort-toolbar
-          className="mt-3 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3"
+          role="status"
+          data-zero-results-fallback
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-950"
         >
-          {hasHybrid && (
-            <div className="space-y-2 border-b border-slate-200/80 pb-2.5">
-              <p
-                data-hybrid-catalog-counter
-                className="text-xs font-medium leading-relaxed text-slate-700"
-              >
-                Показано: <strong>{shownPartnersCount}</strong> партнёрских предложений и{' '}
-                <strong>{shownReferencesCount}</strong> МФО из реестра ЦБ РФ (всего{' '}
-                <strong>{shownTotalCount}</strong>)
-              </p>
-              <div
-                role="group"
-                aria-label="Фильтр отображения каталога МФО"
-                className="flex flex-wrap gap-1.5"
-              >
-                {(
-                  [
-                    { key: 'all', label: `Все МФО (${totalAll})` },
-                    { key: 'partners_only', label: `Только с онлайн-условиями (${items.length})` },
-                    { key: 'mkk_no_ebs', label: `Без ЕБС до 2027 (МКК · ${mkkNoEbsTotal})` },
-                  ] as const
-                ).map((tab) => {
-                  const active = effectiveFilter === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setViewFilter(tab.key)}
-                      className={`min-h-11 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition sm:min-h-9 ${
-                        active
-                          ? 'border-teal-800 bg-teal-50 text-teal-950'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-teal-600 hover:text-teal-900'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <ArrowUpDown aria-hidden="true" className="size-3.5 text-teal-800" />
-              <span>Сортировка:</span>
-            </div>
-            <details className="group text-xs">
-              <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 font-medium text-teal-900 underline decoration-teal-700/40 underline-offset-2 hover:text-teal-800">
-                <Info aria-hidden="true" className="size-3.5 shrink-0" />
-                Что влияет на порядок
-              </summary>
-              <div className="mt-2 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700 shadow-xs">
-                <p className="font-medium text-slate-900">
-                  Порядок предложений зависит от параметров подбора и партнёрских условий.
-                </p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4">
-                  <li>Показатель обоснованных жалоб ЦБ РФ, полнота раскрытия ПСК и стаж в реестре.</li>
-                  <li>Совпадение суммы, срока и выбранных фильтров (акция 0%, СБП, без звонков).</li>
-                  <li>Партнёрские предложения отмечены тегом «Реклама»; итоговое решение принимает МФО.</li>
-                </ul>
-                <a
-                  href={sitePaths.methodology}
-                  className="mt-2 inline-flex min-h-9 items-center font-semibold text-teal-800 underline underline-offset-2"
-                >
-                  Методология подбора и источников →
-                </a>
-              </div>
-            </details>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Сортировка предложений МФО"
-            className="flex flex-wrap gap-1.5"
+          <p className="font-medium">
+            Точных совпадений по выбранным параметрам нет — показали ближайшие доступные предложения.
+          </p>
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="min-h-9 shrink-0 rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-950"
           >
-            {MFO_SORT_OPTIONS.map((option) => {
-              const active = sortKey === option.key;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleSortChange(option.key)}
-                  className={`min-h-11 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition sm:min-h-9 ${
-                    active
-                      ? 'border-teal-800 bg-teal-800 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-teal-600 hover:text-teal-900'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+            Сбросить фильтры
+          </button>
         </div>
       )}
 
-      {sortedItems.length > 0 ? (
+      {renderedPartnerItems.length > 0 && (
         <List inert={updating || undefined} className={`mt-3 space-y-3 ${loanIntent && !ordered ? 'max-md:mt-2' : ''}`}>
-          {sortedItems.map(({ offer, position, zeroPercentApplied, repayment, children }, index) => {
+          {renderedPartnerItems.map(({ offer, position, zeroPercentApplied, repayment, children }, index) => {
             const isCompared = comparedIds.includes(offer.id);
             return (
               <li key={offer.id} ref={loanIntent && index === 0 ? firstItem : undefined}>
@@ -452,7 +409,7 @@ export function MfoOfferList({
                   zeroPercentApplied={zeroPercentApplied}
                   metrikaCounterId={metrikaCounterId}
                   compactOnMobile={loanIntent && !ordered}
-                  showTermsMatch={showTermsMatch}
+                  showTermsMatch={showTermsMatch || hasCustomTerms}
                   adMarkingInFooter={loanIntent}
                   updating={updating}
                   compareControl={showControls ? {
@@ -475,12 +432,6 @@ export function MfoOfferList({
             );
           })}
         </List>
-      ) : (
-        hasHybrid && (
-          <p className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
-            По фильтру «Без ЕБС до 2027 (МКК)» среди партнёрских предложений совпадений нет — смотрите действующие МКК из реестра ЦБ РФ ниже.
-          </p>
-        )
       )}
 
       {loanIntent && items.length > 0 && (
@@ -628,18 +579,25 @@ export function MfoOfferList({
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   <tr>
-                    <th scope="row" className="p-2.5 font-semibold text-slate-700">Ставка и ПСК</th>
-                    {comparedItems.map(({ offer, repayment, zeroPercentApplied }) => (
-                      <td key={offer.id} className="p-2.5 align-top">
-                        <p className="font-semibold text-slate-900">{offer.rateText}</p>
-                        <p className="mt-0.5 text-xs text-slate-600">{offer.pskText}</p>
-                        {repayment && (
-                          <p className="mt-1 text-xs font-medium text-teal-900">
-                            К возврату: {rub.format(zeroPercentApplied ? repayment.amountRub : repayment.totalReturnRub)}
+                    <th scope="row" className="p-2.5 font-semibold text-slate-700">ПСК и ставка</th>
+                    {comparedItems.map(({ offer, repayment, zeroPercentApplied }) => {
+                      const cleanPsk = offer.pskText
+                        .replace(/^(?:ПСК|полная стоимость кредита \(займа\))\s*[·:–-]?\s*/i, '')
+                        .replace(/\.+$/, '');
+                      const cleanRate = offer.rateText.replace(/^ставка\s+/i, '').replace(/\.+$/, '');
+                      return (
+                        <td key={offer.id} className="p-2.5 align-top">
+                          <p className="text-xs font-medium text-slate-900">
+                            Полная стоимость кредита (займа) {cleanPsk}. Ставка {cleanRate}.
                           </p>
-                        )}
-                      </td>
-                    ))}
+                          {repayment && (
+                            <p className="mt-1 text-xs font-medium text-teal-900">
+                              К возврату: {rub.format(zeroPercentApplied ? repayment.amountRub : repayment.totalReturnRub)}
+                            </p>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                   <tr>
                     <th scope="row" className="p-2.5 font-semibold text-slate-700">Жалобы ЦБ РФ</th>

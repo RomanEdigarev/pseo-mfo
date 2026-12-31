@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, ShieldCheck } from 'lucide-react';
 import { BankruptcyExpressPrescoring } from '@/components/mfo/bankruptcy-express-prescoring';
+import type { VitrinaNavChip } from '@/components/mfo/vitrina-filter-bar';
 import { MfoOfferList } from '@/components/mfo-offer-list';
 import { estimateMfoOfferRepayment, type MfoLoanTerms } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
@@ -22,6 +23,7 @@ export function IntentOffers({
   emptyContext,
   locale = 'ru',
   hybridReferenceItems = [],
+  navChips = [],
   isBankruptcyFlagship = false,
 }: {
   catalog: PublicMfoOffer[] | null;
@@ -34,6 +36,7 @@ export function IntentOffers({
   emptyContext?: EmptyOffersContext;
   locale?: EmptyOffersLocale;
   hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  navChips?: readonly VitrinaNavChip[];
   isBankruptcyFlagship?: boolean;
 }) {
   const { amountRub, termDays } = (loanTerms === undefined ? preset : loanTerms) ?? {};
@@ -63,7 +66,7 @@ export function IntentOffers({
 
   return (
     <section aria-labelledby="intent-offers-title" className="relative min-w-0">
-      <h2 id="intent-offers-title" className={`text-xl font-semibold ${compactOnMobile ? 'max-md:text-base max-md:leading-tight' : ''}`}>
+      <h2 id="intent-offers-title" className={compactOnMobile ? 'sr-only' : 'text-xl font-semibold'}>
         {hasHybrid ? 'Каталог МФО: партнёрские программы и реестр ЦБ РФ' : 'Предложения МФО'}
       </h2>
       {compactOnMobile && (
@@ -74,16 +77,17 @@ export function IntentOffers({
           </>}
         </div>
       )}
-      {(displayTerms || status) && (
-        <p className={`mt-1 text-sm text-slate-700 ${compactOnMobile && !status ? 'max-md:hidden' : ''}`}>
-          {displayTerms && <span className={compactOnMobile ? 'max-md:hidden' : undefined}>
-            {rub.format(displayTerms.amountRub)} · {displayTerms.termDays} дн.{status && ' · '}
-          </span>}
-          {status}
-        </p>
+      {status && (
+        <p className="mt-1 text-sm text-slate-700">{status}</p>
       )}
       {isBankruptcyFlagship && (
-        <BankruptcyExpressPrescoring onRequireNoEbsMkkChange={setRequireNoEbsMkk} />
+        <details className="mt-2 rounded-xl border border-teal-800/20 bg-teal-50/50 px-3 py-2">
+          <summary className="flex min-h-9 cursor-pointer items-center gap-2 text-xs font-semibold text-teal-950 sm:text-sm">
+            <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-teal-800" />
+            <span>Экспресс-проверка 127-ФЗ / 31-ФЗ / ЕБС в 3 клика (0 ПДн)</span>
+          </summary>
+          <BankruptcyExpressPrescoring onRequireNoEbsMkkChange={setRequireNoEbsMkk} />
+        </details>
       )}
       {showFallback && emptyContext && <div className="mt-3"><EmptyOffersFallback context={emptyContext} locale={locale} /></div>}
       {!shouldRenderList && (
@@ -100,6 +104,9 @@ export function IntentOffers({
           updating={updating}
           showTermsMatch={compactOnMobile}
           referenceItems={hybridReferenceItems}
+          navChips={navChips}
+          defaultCalcAmountRub={preset.amountRub}
+          defaultCalcTermDays={preset.termDays}
           forceNoEbsMkk={requireNoEbsMkk}
           items={(offers ?? []).map((offer, index) => {
             const repayment = compactOnMobile && displayTerms ? estimateMfoOfferRepayment(offer, displayTerms) : undefined;

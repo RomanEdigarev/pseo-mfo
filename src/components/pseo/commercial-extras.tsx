@@ -93,6 +93,41 @@ export function selectCommercialChips(cohort: IntentCohort, published: ReadonlyS
   return COHORT_CHIPS[cohort].filter(([slug]) => published.has(slug));
 }
 
+export async function resolveCommercialNavChips({
+  current,
+  page,
+  cohort,
+  publishedSlugs,
+}: {
+  current: string;
+  page?: Pick<PublishedPage, 'slug' | 'filterRulesJson'>;
+  cohort?: IntentCohort;
+  publishedSlugs?: ReadonlySet<string>;
+}): Promise<Array<{ href: string; label: string }>> {
+  const resolvedCohort = cohort ?? (page ? classifyIntentCohort(page.filterRulesJson, page.slug) : 'mfo_core');
+  const published = publishedSlugs ?? new Set((await listPublishedPages('mfo_intent')).map(({ slug }) => slug));
+  const chips = selectCommercialChips(resolvedCohort, published);
+  const extraChips = current === 'posle-bankrotstva' ? BANKRUPTCY_EXTRA_CHIPS : [];
+  const seen = new Set<string>();
+  const result: Array<{ href: string; label: string }> = [];
+
+  for (const item of extraChips) {
+    if (seen.has(item.href)) continue;
+    seen.add(item.href);
+    result.push(item);
+  }
+
+  for (const [slug, label] of chips) {
+    if (slug === current) continue;
+    const href = pseoPath('mfo_intent', slug);
+    if (seen.has(href)) continue;
+    seen.add(href);
+    result.push({ href, label });
+  }
+
+  return result;
+}
+
 export async function CommercialChips({
   current,
   page,

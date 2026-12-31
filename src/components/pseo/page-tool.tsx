@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { CardVitrinaShowcase } from '@/components/mfo/card-vitrina-showcase';
+import type { VitrinaNavChip } from '@/components/mfo/vitrina-filter-bar';
 import { MfoOfferList } from '@/components/mfo-offer-list';
-import { OfferCard } from '@/components/offer-card';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { BankruptcyQuiz } from '@/app/kalkulyator/bankrotstvo/bankruptcy-quiz';
 import { MfoCalculator } from '@/app/kalkulyator/pereplata-mfo/mfo-calculator';
@@ -27,6 +28,7 @@ function PresetScoring({
   catalog,
   emptyContext,
   hybridReferenceItems = [],
+  navChips = [],
   isBankruptcyFlagship = false,
 }: {
   page: PublishedPage;
@@ -36,6 +38,7 @@ function PresetScoring({
   catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
   emptyContext?: 'non_resident' | null;
   hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  navChips?: readonly VitrinaNavChip[];
   isBankruptcyFlagship?: boolean;
 }) {
   const { slug, contentJson, filterRulesJson: rules } = page;
@@ -55,6 +58,7 @@ function PresetScoring({
       locale={pageLocale(page)}
       emptyContext={context}
       hybridReferenceItems={hybridReferenceItems}
+      navChips={navChips}
       isBankruptcyFlagship={isBankruptcyFlagship}
     />
   );
@@ -66,6 +70,7 @@ export async function LoanIntentTools({
   catalog,
   partnerOffers,
   hybridReferenceItems = [],
+  navChips = [],
   isBankruptcyFlagship = false,
   deferOverdueSimulator = false,
 }: {
@@ -74,6 +79,7 @@ export async function LoanIntentTools({
   catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
   partnerOffers?: readonly PublicOffer[] | null;
   hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  navChips?: readonly VitrinaNavChip[];
   isBankruptcyFlagship?: boolean;
   deferOverdueSimulator?: boolean;
 }) {
@@ -87,14 +93,19 @@ export async function LoanIntentTools({
     const contexts = (['credit_card', 'refinance'] as const).filter((category) => alternatives.includes(category));
     return (
       <section className="mt-3 min-w-0 space-y-3">
-        <h2 className="text-xl font-semibold">Подходящие предложения</h2>
+        <h2 className="sr-only">Подходящие предложения</h2>
         {offers === null && <p className="text-sm text-slate-700">Подборка временно недоступна.</p>}
         {offers !== null && offers.length === 0 && contexts.map((context) => (
           <EmptyOffersFallback key={context} context={context} />
         ))}
-        {offers?.map((offer, index) => (
-          <OfferCard key={offer.id} offer={offer} pageSlug={page.slug} position={index + 1} calcSegment="direct" metrikaCounterId={metrikaCounterId} />
-        ))}
+        {offers && offers.length > 0 && (
+          <CardVitrinaShowcase
+            offers={offers}
+            pageSlug={page.slug}
+            metrikaCounterId={metrikaCounterId}
+            navChips={navChips}
+          />
+        )}
         {afterOffers}
       </section>
     );
@@ -112,6 +123,7 @@ export async function LoanIntentTools({
         compactOnMobile
         emptyContext={nonResident && installmentOffers.length === 0 ? 'non_resident' : null}
         hybridReferenceItems={hybridReferenceItems}
+        navChips={navChips}
         isBankruptcyFlagship={isBankruptcyFlagship}
       />
       {installmentOffers.length > 0 && (

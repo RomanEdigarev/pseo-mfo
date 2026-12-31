@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { CollapsibleIntro } from '@/components/mfo/collapsible-intro';
 import { HybridComparisonTable } from '@/components/mfo/hybrid-comparison-table';
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 import { getMetrikaCounterId } from '@/lib/env';
@@ -17,9 +18,9 @@ import { formatVerifiedDate } from '@/lib/mfo/offer-match-facts';
 import { BankruptcyAftermathGuide } from './bankruptcy-aftermath-guide';
 import { CbrReferenceDirectory } from './cbr-reference-directory';
 import {
-  CommercialChips,
   getAlternativeOfferCategories,
   LoanCollectionSchema,
+  resolveCommercialNavChips,
   visibleIntentOffers,
 } from './commercial-extras';
 import { DualPrescoringTeaser } from './dual-prescoring-teaser';
@@ -176,6 +177,10 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
       : null;
   const partnerOffers = loanIntent && alternatives.length > 0
     ? await loadPartnerOffers(alternatives) : undefined;
+  const navChips =
+    loanIntent && routeSlug
+      ? await resolveCommercialNavChips({ current: routeSlug, page })
+      : [];
   const metrikaCounterId = loanIntent && locale === 'ru' ? getMetrikaCounterId() : null;
   const teaserPreset = loanIntent && locale === 'ru'
     ? getMfoIntentPreset(
@@ -256,14 +261,17 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
         {isHybridPage && (
           <p
             data-hybrid-freshness-line
-            className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm"
+            className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm"
           >
             Сверено с реестром ЦБ РФ и BlackList: <strong>{formattedDirectoryDate}</strong> · В каталоге:{' '}
             <strong>{totalHybridCount} МФО</strong> (фильтры 545-ФЗ и жалоб ЦБ)
           </p>
         )}
-        {!scoring && !guide && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
-        {!guide && !isHybridPage && <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />}
+        {loanIntent && (
+          <CollapsibleIntro text={content.introLead} lang={locale} />
+        )}
+        {!scoring && !guide && !loanIntent && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
+        {!guide && !loanIntent && <ScoringPrivacyNote className="mt-3" />}
       </header>
       {notice}
       {loanIntent ? (
@@ -272,9 +280,9 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
           catalog={catalog}
           partnerOffers={partnerOffers}
           hybridReferenceItems={hybridReferenceItems}
+          navChips={navChips}
           isBankruptcyFlagship={isBankruptcyFlagship}
           deferOverdueSimulator={isBankruptcyFlagship}
-          afterOffers={routeSlug && <CommercialChips current={routeSlug} page={page} />}
         />
       ) : guide ? tool : <PageTool page={page} />}
       {isHybridPage && routeSlug && (

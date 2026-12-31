@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MfoOfferList } from '@/components/mfo-offer-list';
+import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
+import { OfferAdPopover } from '@/components/offer-ad-popover';
 import { OfferCard } from '@/components/offer-card';
 import { BankruptcyAftermathGuide } from '@/components/pseo/bankruptcy-aftermath-guide';
 import { CbrReferenceDirectory } from '@/components/pseo/cbr-reference-directory';
@@ -9,6 +11,7 @@ import { assertNoBlockedBrands, isBlockedBrandText, isMisleadingPromiseText } fr
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { OfferCbrProfile } from '@/lib/mfo/cbr-enrichment';
 import { buildOfferFeedbackSummary } from '@/lib/mfo/offer-feedback';
+import type { OfferCardOffer } from '@/components/offer-card';
 
 const offer: PublicMfoOffer = {
   id: 17,
@@ -103,11 +106,15 @@ describe('OfferCard and MfoOfferList regression (SEO-02 + SEO-CARD-01)', () => {
     expect(listHtml).toContain('Порядок предложений зависит от параметров подбора и партнёрских условий');
   });
 
-  it('отображает регномер ЦБ, стаж, бейдж МКК, плашку ЕБС, телефон и обе даты свежести при cbrProfile', () => {
+  it('отображает регномер ЦБ, стаж, бейдж МКК, плашку ЕБС и обе даты свежести при cbrProfile и НЕ выводит телефон ЦБ внутри OfferCard', () => {
     const enrichedOffer: PublicMfoOffer = {
       ...offer,
       termsVerifiedAt: '2026-12-18',
-      cbrProfile: enrichedCbrProfile,
+      cbrProfile: {
+        ...enrichedCbrProfile,
+        phone: '8 (800) 700-77-06, 8 (800) 700-91-15',
+        dossierSlug: 'bystryy-servis',
+      },
     };
 
     const html = renderToStaticMarkup(
@@ -125,9 +132,149 @@ describe('OfferCard and MfoOfferList regression (SEO-02 + SEO-CARD-01)', () => {
     expect(html).toContain('в реестре 13 лет');
     expect(html).toContain('ЕБС для МКК через 62 дн. (с 01.03.2027)');
     expect(html).toContain('/kalkulyator/proverit-mfo');
-    expect(html).toContain('+7 (800) 555-35-35');
+    expect(html).toContain('/mfo/bystryy-servis');
     expect(html).toContain('Условия проверены: 18.12.2026');
     expect(html).toContain('Реестр ЦБ: 29.12.2026');
+    // Телефон ЦБ полностью убран из OfferCard (UX-OFFER-CARD-01)
+    expect(html).not.toContain('8 (800) 700-77-06');
+    expect(html).not.toContain('8 (800) 700-91-15');
+    expect(html).not.toContain('+7 (800) 555-35-35');
+    expect(html).not.toContain('Тел. ЦБ');
+  });
+
+  it('UX-OFFER-CARD-01: соблюдает порядок 38-ФЗ (ПСК строго до Ставки, 0 %/день выше ПСК) и держит оба предупреждения вне спойлера', () => {
+    const enrichedOffer: PublicMfoOffer = {
+      ...offer,
+      termsVerifiedAt: '2026-12-18',
+      cbrProfile: {
+        ...enrichedCbrProfile,
+        phone: '8 (800) 700-77-06',
+        dossierSlug: 'bystryy-servis',
+      },
+      feedbackSummary: buildOfferFeedbackSummary(6, 2),
+    };
+
+    const html = renderToStaticMarkup(
+      <OfferCard
+        offer={enrichedOffer}
+        pageSlug="posle-bankrotstva"
+        calcSegment="direct"
+        position={1}
+        compareControl={{ selected: false, disabled: false, onToggle: () => {} }}
+        repaymentEstimate={
+          <MfoRepaymentEstimate
+            estimate={{
+              amountRub: 15000,
+              termDays: 14,
+              dailyRatePct: 0.8,
+              overpaymentRub: 1680,
+              totalReturnRub: 16680,
+              adjusted: false,
+            }}
+            zeroPercent={false}
+          />
+        }
+      />,
+    );
+
+    const pskIdx = html.indexOf('Полная стоимость кредита (займа)');
+    const rateIdx = html.indexOf('Ставка');
+    const spoilerIdx = html.indexOf('data-offer-details-panel');
+    const termsLinkIdx = html.indexOf('Изучите все условия кредита (займа)');
+    const riskWarningIdx = html.indexOf('Оценивайте свои финансовые возможности и риски');
+
+    expect(pskIdx).toBeGreaterThan(-1);
+    expect(rateIdx).toBeGreaterThan(-1);
+    expect(pskIdx).toBeLessThan(rateIdx);
+
+    // В верхнем расчётном блоке выше ПСК нет упоминаний %/день и «Ставка»
+    const beforePsk = html.slice(0, pskIdx);
+    expect(beforePsk).toContain('К возврату за 14 дн.:');
+    expect(beforePsk).not.toMatch(/%\s*\/\s*день/i);
+    expect(beforePsk).not.toContain('Ставка');
+    expect(beforePsk).not.toContain('0,8%');
+
+    // Оба обязательных предупреждения 38-ФЗ строго видимы (до закрытого спойлера)
+    expect(spoilerIdx).toBeGreaterThan(-1);
+    expect(termsLinkIdx).toBeGreaterThan(pskIdx);
+    expect(termsLinkIdx).toBeLessThan(spoilerIdx);
+    expect(riskWarningIdx).toBeGreaterThan(pskIdx);
+    expect(riskWarningIdx).toBeLessThan(spoilerIdx);
+
+    // Спойлер свёрнут по умолчанию (hidden), но его контент присутствует в SSR HTML
+    const spoilerHtml = html.slice(spoilerIdx);
+    expect(html).toContain('data-offer-details-toggle');
+    expect(html).toContain('Показать всё');
+    expect(html).toContain('data-offer-compare-checkbox');
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('data-offer-ad-popover-trigger');
+    expect(html).toContain('hidden=""');
+    expect(spoilerHtml).toContain('рег. ЦБ №2110177000440');
+    expect(spoilerHtml).toContain('ЕБС для МКК через 62 дн.');
+    expect(spoilerHtml).toContain('Условия проверены: 18.12.2026');
+    expect(spoilerHtml).toContain('Реестр ЦБ: 29.12.2026');
+    expect(spoilerHtml).toContain(`ИНН ${offer.inn}`);
+    expect(spoilerHtml).toContain(`erid: ${offer.erid}`);
+    expect(spoilerHtml).toContain('Одобрили (6)');
+    expect(spoilerHtml).toContain('Отказали (2)');
+    expect(spoilerHtml).toContain('Открыть полное досье в реестре ЦБ');
+    expect(html).not.toContain('8 (800) 700-77-06');
+  });
+
+  it('UX-OFFER-CARD-01: OfferAdPopover рендерит кнопку «Реклама», а в открытом состоянии показывает юрлицо, ИНН, erid и копирование', () => {
+    const closedHtml = renderToStaticMarkup(
+      <OfferAdPopover legalEntity={offer.legalEntity} inn={offer.inn} erid={offer.erid} />,
+    );
+    expect(closedHtml).toContain('data-offer-ad-popover-trigger');
+    expect(closedHtml).toContain('aria-expanded="false"');
+    expect(closedHtml).toContain('Реклама');
+    expect(closedHtml).not.toContain('data-offer-ad-popover=""');
+
+    const openHtml = renderToStaticMarkup(
+      <OfferAdPopover legalEntity={offer.legalEntity} inn={offer.inn} erid={offer.erid} defaultOpen />,
+    );
+    expect(openHtml).toContain('aria-expanded="true"');
+    expect(openHtml).toContain('data-offer-ad-popover');
+    expect(openHtml).toContain(offer.legalEntity);
+    expect(openHtml).toContain(`ИНН ${offer.inn}`);
+    expect(openHtml).toContain(`erid: ${offer.erid}`);
+    expect(openHtml).toContain('Скопировать erid');
+  });
+
+  it('UX-OFFER-CARD-01: корректно отображает кредитную карту с лимитом, ПСК до ставки и предупреждениями 38-ФЗ', () => {
+    const creditCardOffer: OfferCardOffer = {
+      id: 42,
+      slug: 'bank-credit-card',
+      category: 'credit_card',
+      title: 'Кредитная карта 120 дней',
+      legalEntity: 'ПАО «Тестовый Банк»',
+      inn: '7707083893',
+      erid: 'erid-card-42',
+      minAmountRub: 10000,
+      maxAmountRub: 1000000,
+      rateText: 'от 29,9% годовых',
+      pskText: 'ПСК 29,900% – 49,900% годовых',
+      officialTermsUrl: 'https://example-bank.ru/card-terms',
+      isRoundTheClock: true,
+      hasSbp: true,
+      features: ['Льготный период до 120 дней', 'Бесплатное обслуживание'],
+    };
+
+    const html = renderToStaticMarkup(
+      <OfferCard offer={creditCardOffer} pageSlug="kreditnye-karty-posle-bankrotstva" calcSegment="direct" position={1} />,
+    );
+
+    const pskIdx = html.indexOf('Полная стоимость кредита (займа)');
+    const rateIdx = html.indexOf('Ставка');
+    const spoilerIdx = html.indexOf('data-offer-details-panel');
+    expect(html).toContain('Кредитная карта');
+    expect(html).toContain('Лимит');
+    expect(pskIdx).toBeGreaterThan(-1);
+    expect(pskIdx).toBeLessThan(rateIdx);
+    expect(html.indexOf('Изучите все условия кредита (займа)')).toBeLessThan(spoilerIdx);
+    expect(html.indexOf('Оценивайте свои финансовые возможности и риски')).toBeLessThan(spoilerIdx);
+    expect(html.slice(spoilerIdx)).toContain('Льготный период до 120 дней');
+    expect(html).toContain('rel="noopener noreferrer nofollow sponsored"');
   });
 
   it('рендерит панель сортировки, поповер «Что влияет на порядок» со ссылкой на /metodologiya и кнопки «Сравнить»', () => {
