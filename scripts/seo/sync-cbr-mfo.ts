@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { cbrMfoRegistry, cbrSyncRuns, cbrWarningList } from '../../src/db/schema';
+import { cbrMfoRegistry, cbrRegistryEvents, cbrSyncRuns, cbrWarningList } from '../../src/db/schema';
 import { parseBlacklistXmlBuffer } from '../../src/lib/cbr/parse-blacklist-xml';
 import { parseMfoXlsxBuffer } from '../../src/lib/cbr/parse-mfo-xlsx';
+import { computeMfoRegistryDiff, computeWarningListDiff } from '../../src/lib/cbr/registry-diff';
+import { getAllMfoEntities } from '../../src/lib/mfo/directory-store';
 
 export const CBR_MFO_XLSX_URL = 'https://cbr.ru/vfs/finmarkets/files/supervision/list_MFO.xlsx';
 export const CBR_BLACKLIST_XML_URL = 'https://www.cbr.ru/ref/blacklist/BlackList.xml';
@@ -200,9 +202,40 @@ async function main() {
 
   const { db } = await import('../../src/db');
   const syncedAt = new Date();
+  let detectedMfoEvents = 0;
+  let detectedWarningEvents = 0;
 
   try {
     await db.transaction(async (tx) => {
+      const [prevMfoRows, prevWarningRows] = await Promise.all([
+        tx
+          .select({
+            regNumber: cbrMfoRegistry.regNumber,
+            status: cbrMfoRegistry.status,
+            mfoType: cbrMfoRegistry.mfoType,
+            inn: cbrMfoRegistry.inn,
+            fullName: cbrMfoRegistry.fullName,
+            shortName: cbrMfoRegistry.shortName,
+            registeredAt: cbrMfoRegistry.registeredAt,
+            excludedAt: cbrMfoRegistry.excludedAt,
+          })
+          .from(cbrMfoRegistry),
+        tx
+          .select({
+            externalId: cbrWarningList.externalId,
+            name: cbrWarningList.name,
+            inn: cbrWarningList.inn,
+            signs: cbrWarningList.signs,
+            region: cbrWarningList.region,
+            isLiquidated: cbrWarningList.isLiquidated,
+            addedAt: cbrWarningList.addedAt,
+          })
+          .from(cbrWarningList),
+      ]);
+
+      const mfoDiffEvents = computeMfoRegistryDiff(prevMfoRows, parsedMfo.rows);
+      const warningDiffEvents = computeWarningListDiff(prevWarningRows, parsedBlacklist.rows);
+
       await tx.delete(cbrMfoRegistry);
       for (let i = 0; i < parsedMfo.rows.length; i += INSERT_BATCH_SIZE) {
         const chunk = parsedMfo.rows.slice(i, i + INSERT_BATCH_SIZE);
@@ -251,30 +284,73 @@ async function main() {
       }
 
       const finishedAt = new Date();
-      await tx.insert(cbrSyncRuns).values([
-        {
-          source: 'mfo_registry',
-          status: 'SUCCESS',
-          rowsTotal: parsedMfo.rows.length,
-          rowsActive: parsedMfo.activeCount,
-          rowsExcluded: parsedMfo.excludedCount,
-          checksum: mfoChecksum,
-          startedAt,
-          finishedAt,
-          errorMessage: null,
-        },
-        {
-          source: 'warning_list',
-          status: 'SUCCESS',
-          rowsTotal: parsedBlacklist.rows.length,
-          rowsActive: 0,
-          rowsExcluded: parsedBlacklist.liquidatedCount,
-          checksum: blacklistChecksum,
-          startedAt,
-          finishedAt,
-          errorMessage: null,
-        },
-      ]);
+      const insertedRuns = await tx
+        .insert(cbrSyncRuns)
+        .values([
+          {
+            source: 'mfo_registry',
+            status: 'SUCCESS',
+            rowsTotal: parsedMfo.rows.length,
+            rowsActive: parsedMfo.activeCount,
+            rowsExcluded: parsedMfo.excludedCount,
+            checksum: mfoChecksum,
+            startedAt,
+            finishedAt,
+            errorMessage: null,
+          },
+          {
+            source: 'warning_list',
+            status: 'SUCCESS',
+            rowsTotal: parsedBlacklist.rows.length,
+            rowsActive: 0,
+            rowsExcluded: parsedBlacklist.liquidatedCount,
+            checksum: blacklistChecksum,
+            startedAt,
+            finishedAt,
+            errorMessage: null,
+          },
+        ])
+        .returning({ id: cbrSyncRuns.id, source: cbrSyncRuns.source });
+
+      const mfoRunId = insertedRuns.find((r) => r.source === 'mfo_registry')?.id ?? null;
+      const warningRunId = insertedRuns.find((r) => r.source === 'warning_list')?.id ?? null;
+
+      const allDiffs = [...mfoDiffEvents, ...warningDiffEvents];
+      if (allDiffs.length > 0) {
+        const entities = getAllMfoEntities();
+        const slugByReg = new Map<string, string>();
+        const slugByInn = new Map<string, string>();
+        for (const entity of entities) {
+          if (entity.regNumber) slugByReg.set(entity.regNumber, entity.slug);
+          if (entity.inn) slugByInn.set(entity.inn, entity.slug);
+        }
+
+        for (let i = 0; i < allDiffs.length; i += INSERT_BATCH_SIZE) {
+          const chunk = allDiffs.slice(i, i + INSERT_BATCH_SIZE);
+          await tx
+            .insert(cbrRegistryEvents)
+            .values(
+              chunk.map((ev) => ({
+                syncRunId: ev.source === 'mfo_registry' ? mfoRunId : warningRunId,
+                source: ev.source,
+                eventType: ev.eventType,
+                entityKey: ev.entityKey,
+                inn: ev.inn,
+                entityName: ev.entityName,
+                mfoSlug:
+                  ev.source === 'mfo_registry'
+                    ? (slugByReg.get(ev.entityKey) ?? (ev.inn ? slugByInn.get(ev.inn) ?? null : null))
+                    : null,
+                eventDate: ev.eventDate,
+                payloadJson: ev.payloadJson,
+                detectedAt: finishedAt,
+              })),
+            )
+            .onConflictDoNothing();
+        }
+        detectedMfoEvents = mfoDiffEvents.length;
+        detectedWarningEvents = warningDiffEvents.length;
+      }
     });
 
     console.log(
@@ -289,11 +365,13 @@ async function main() {
             activeMkk: parsedMfo.activeMkkCount,
             excluded: parsedMfo.excludedCount,
             checksum: mfoChecksum.slice(0, 16),
+            diffEventsDetected: detectedMfoEvents,
           },
           warningList: {
             total: parsedBlacklist.rows.length,
             liquidated: parsedBlacklist.liquidatedCount,
             checksum: blacklistChecksum.slice(0, 16),
+            diffEventsDetected: detectedWarningEvents,
           },
         },
         null,

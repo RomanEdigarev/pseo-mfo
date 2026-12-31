@@ -17,6 +17,7 @@ import {
   comparisonPath,
   documentBuilderPath,
   documentBuilderPaths,
+  newsHubPath,
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
@@ -269,6 +270,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
       ...Object.values(clusterPaths),
       ...Object.values(calculatorPaths),
       comparisonPath,
+      newsHubPath,
       documentBuilderPath,
       ...Object.values(documentBuilderPaths),
       ...indexableLocalPages.map(({ row }) => row.canonicalPath),

@@ -4,6 +4,7 @@ import {
   pgEnum,
   serial,
   bigserial,
+  bigint,
   text,
   integer,
   numeric,
@@ -17,6 +18,11 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import type {
+  NewsArticleContent,
+  NewsMatchedMetadata,
+  NewsQualityReport,
+} from '../lib/news/types';
 import type { OfferMetadata } from '../lib/offer-metadata';
 import { partnerNetworks } from '../lib/partner-networks';
 
@@ -420,5 +426,106 @@ export const offerFeedbackEvents = pgTable(
       table.outcome,
       table.createdAt,
     ),
+  ]
+);
+
+export const newsStatusEnum = pgEnum('news_status', [
+  'draft',
+  'published',
+  'archived',
+  'rejected',
+]);
+
+export const newsStreamEnum = pgEnum('news_stream', [
+  'cbr_diff',
+  'official_feed',
+]);
+
+export const cbrRegistryEvents = pgTable(
+  'cbr_registry_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    syncRunId: integer('sync_run_id').references(() => cbrSyncRuns.id, { onDelete: 'set null' }),
+    source: text('source').notNull(), // 'mfo_registry' | 'warning_list'
+    eventType: text('event_type').notNull(), // 'mfo_excluded' | 'mfo_added' | 'mfo_type_changed' | 'warning_added'
+    entityKey: text('entity_key').notNull(),
+    inn: text('inn'),
+    entityName: text('entity_name').notNull(),
+    mfoSlug: text('mfo_slug'),
+    eventDate: date('event_date'),
+    payloadJson: jsonb('payload_json').notNull(),
+    detectedAt: timestamp('detected_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique('cbr_registry_events_dedup_idx')
+      .on(table.source, table.eventType, table.entityKey, table.eventDate)
+      .nullsNotDistinct(),
+    index('cbr_registry_events_detected_idx').on(table.source, table.detectedAt),
+  ]
+);
+
+export const newsSourcesRaw = pgTable(
+  'news_sources_raw',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    stream: newsStreamEnum('stream').notNull(),
+    sourceKey: text('source_key').notNull(),
+    externalId: text('external_id').notNull(),
+    externalUrl: text('external_url').notNull(),
+    titleRaw: text('title_raw').notNull(),
+    summaryRaw: text('summary_raw').default('').notNull(),
+    bodyRaw: text('body_raw').default('').notNull(),
+    documentNumber: text('document_number'),
+    sourcePublishedAt: timestamp('source_published_at', { withTimezone: true }).notNull(),
+    contentHash: text('content_hash').notNull(),
+    triageScore: integer('triage_score').default(0).notNull(),
+    triageCategory: text('triage_category'),
+    triageStatus: text('triage_status').default('new').notNull(),
+    triageReason: text('triage_reason'),
+    matchedMetadataJson: jsonb('matched_metadata_json').$type<NewsMatchedMetadata>(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('news_sources_raw_source_ext_idx').on(table.sourceKey, table.externalId),
+    index('news_sources_raw_status_score_idx').on(table.triageStatus, table.triageScore),
+    index('news_sources_raw_doc_num_idx').on(table.documentNumber),
+  ]
+);
+
+export const newsArticles = pgTable(
+  'news_articles',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    stream: newsStreamEnum('stream').notNull(),
+    category: text('category').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    h1: text('h1').notNull(),
+    lead: text('lead').notNull(),
+    contentJson: jsonb('content_json').$type<NewsArticleContent>().notNull(),
+    effectiveDate: date('effective_date'),
+    readingTimeMin: integer('reading_time_min').default(2).notNull(),
+    linkedMfoSlugs: text('linked_mfo_slugs').array().default(sql`'{}'::text[]`).notNull(),
+    linkedToolPaths: text('linked_tool_paths').array().default(sql`'{}'::text[]`).notNull(),
+    linkedIntentSlugs: text('linked_intent_slugs').array().default(sql`'{}'::text[]`).notNull(),
+    evidenceFactIds: text('evidence_fact_ids').array().default(sql`'{}'::text[]`).notNull(),
+    sourceRawId: bigint('source_raw_id', { mode: 'number' }).references(() => newsSourcesRaw.id, {
+      onDelete: 'set null',
+    }),
+    sourceLabel: text('source_label').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    qualityReportJson: jsonb('quality_report_json').$type<NewsQualityReport>(),
+    contentHash: text('content_hash').notNull(),
+    status: newsStatusEnum('status').default('draft').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('news_articles_slug_idx').on(table.slug),
+    index('news_articles_status_pub_idx').on(table.status, table.publishedAt),
+    index('news_articles_cat_status_pub_idx').on(table.category, table.status, table.publishedAt),
+    index('news_articles_mfo_slugs_gin_idx').using('gin', table.linkedMfoSlugs),
   ]
 );

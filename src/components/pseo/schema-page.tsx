@@ -92,6 +92,64 @@ export function SchemaArticle({
   );
 }
 
+export function SchemaNewsArticle({
+  headline,
+  description,
+  path,
+  articleSection,
+  datePublished,
+  dateModified,
+  imageUrl,
+  citationUrl,
+}: {
+  headline: string;
+  description: string;
+  path: string;
+  articleSection: string;
+  datePublished: string;
+  dateModified: string;
+  imageUrl: string;
+  citationUrl?: string;
+}) {
+  const origin = getSiteOrigin();
+  const url = path.startsWith('http') ? path : `${origin}${path}`;
+  const fullImageUrl = imageUrl.startsWith('http') ? imageUrl : `${origin}${imageUrl}`;
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'NewsArticle',
+        headline: headline.slice(0, 110),
+        description,
+        articleSection,
+        inLanguage: 'ru',
+        isAccessibleForFree: true,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': url,
+        },
+        url,
+        image: [fullImageUrl],
+        datePublished,
+        dateModified,
+        author: {
+          '@type': 'Organization',
+          '@id': `${origin}/#organization`,
+          name: 'Опора',
+          url: origin,
+        },
+        publisher: {
+          '@type': 'Organization',
+          '@id': `${origin}/#organization`,
+          name: 'Опора',
+          url: origin,
+        },
+        ...(citationUrl && { citation: citationUrl }),
+      }}
+    />
+  );
+}
+
 export function SchemaWebApplication({
   name,
   description,

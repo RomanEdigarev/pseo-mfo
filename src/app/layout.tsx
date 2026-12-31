@@ -11,6 +11,7 @@ import {
   clusterPaths,
   creditCardsHubPath,
   documentBuilderPath,
+  newsHubPath,
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
                 <Link href={clusterPaths.mfo_intent} className="font-semibold text-teal-900 hover:text-teal-700">Займы</Link>
                 <Link href={creditCardsHubPath} className="font-semibold text-teal-900 hover:text-teal-700">Карты</Link>
                 <Link href="/mfo" className="hover:text-teal-800 max-sm:hidden">Реестр МФО</Link>
+                <Link href={newsHubPath} className="hover:text-teal-800 max-lg:hidden">Новости</Link>
                 <Link href={clusterPaths.calculator} className="hover:text-teal-800 max-sm:hidden">Инструменты</Link>
                 <Link href={clusterPaths.bfl_city} className="hover:text-teal-800 max-sm:hidden">Банкротство</Link>
                 <Link href={sitePaths.about} className="site-navigation-about hover:text-teal-800 max-md:hidden">О сервисе</Link>
@@ -64,6 +66,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
                 { href: creditCardsHubPath, label: 'Карты' },
                 { href: pseoPath('mfo_intent', 'posle-bankrotstva'), label: 'После БФЛ' },
                 { href: '/mfo', label: 'Реестр ЦБ' },
+                { href: newsHubPath, label: 'Новости' },
                 { href: clusterPaths.calculator, label: 'Калькуляторы' },
               ].map((item) => (
                 <li key={item.href} className="shrink-0">
@@ -86,6 +89,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               <Link href={calculatorPaths.fssp_pm} className="hover:underline">Калькулятор ФССП и ПМ</Link>
               <Link href={calculatorPaths.mfo_checker} className="hover:underline">Проверка МФО ЦБ</Link>
               <Link href="/mfo" className="hover:underline">Реестр МФО</Link>
+              <Link href={newsHubPath} className="hover:underline">Новости</Link>
               <Link href={documentBuilderPath} className="hover:underline">Конструктор заявлений</Link>
               <Link href={sitePaths.researchReform2027} className="hover:underline">Реформа МФО 2027</Link>
               <Link href={clusterPaths.mfo_intent} className="hover:underline">Займы</Link>

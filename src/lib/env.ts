@@ -167,6 +167,25 @@ export function getRevalidateSecret(): string | null {
   return secret && secret.length >= 16 ? secret : null;
 }
 
+export interface NewsPipelineConfig {
+  autoPublishCbrDigest: boolean;
+  minCategoryIndexCount: number;
+  telegram: { botToken: string; chatId: string } | null;
+}
+
+export function getNewsPipelineConfig(): NewsPipelineConfig {
+  const autoPublishCbrDigest = process.env.NEWS_AUTO_PUBLISH_CBR_DIGEST?.trim() === 'true';
+  const rawMin = process.env.NEWS_MIN_CATEGORY_INDEX_COUNT?.trim();
+  const parsedMin = rawMin && /^[1-9]\d{0,2}$/.test(rawMin) ? Number.parseInt(rawMin, 10) : 5;
+  const botToken = process.env.NEWS_TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.NEWS_TELEGRAM_CHAT_ID?.trim();
+  return {
+    autoPublishCbrDigest,
+    minCategoryIndexCount: parsedMin,
+    telegram: botToken && chatId ? { botToken, chatId } : null,
+  };
+}
+
 export function getSiteOrigin(): string {
   const { NEXT_PUBLIC_SITE_URL } = process.env;
   const result = siteOrigin.safeParse(NEXT_PUBLIC_SITE_URL || undefined);

@@ -12,6 +12,7 @@ import {
   comparisonPath,
   documentBuilderPath,
   documentBuilderPaths,
+  newsHubPath,
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
@@ -50,7 +51,7 @@ export const INDEX_HEALTH_STATUSES = [
 
 export type IndexHealthStatus = (typeof INDEX_HEALTH_STATUSES)[number];
 
-export type InventoryCluster = 'site' | 'calculator' | 'bfl_city' | 'scenario' | 'mfo_intent' | 'other';
+export type InventoryCluster = 'site' | 'calculator' | 'bfl_city' | 'scenario' | 'mfo_intent' | 'news' | 'other';
 export type InventoryWave = 'static' | 'existing_55' | 'T5-18' | 'other';
 
 export interface UrlInventoryInputItem {
@@ -242,6 +243,7 @@ export function getStaticInventoryPaths(): Array<{ canonicalPath: string; cluste
     { canonicalPath: clusterPaths.calculator, cluster: 'calculator' as const },
     ...Object.values(calculatorPaths).map((canonicalPath) => ({ canonicalPath, cluster: 'calculator' as const })),
     { canonicalPath: comparisonPath, cluster: 'calculator' as const },
+    { canonicalPath: newsHubPath, cluster: 'news' as const },
     { canonicalPath: documentBuilderPath, cluster: 'calculator' as const },
     ...Object.values(documentBuilderPaths).map((canonicalPath) => ({ canonicalPath, cluster: 'calculator' as const })),
   ];
@@ -315,6 +317,7 @@ export function resolveWave(
   if (
     cluster === 'site' ||
     canonicalPath === comparisonPath ||
+    canonicalPath === newsHubPath ||
     canonicalPath === documentBuilderPath ||
     Object.values(documentBuilderPaths).includes(canonicalPath as (typeof documentBuilderPaths)[keyof typeof documentBuilderPaths]) ||
     Object.values(clusterPaths).includes(canonicalPath as (typeof clusterPaths)[keyof typeof clusterPaths]) ||

@@ -38,6 +38,15 @@ export const documentBuilderPaths = {
 export function documentBuilderTemplatePath(slug: DocumentBuilderSlug): string {
   return documentBuilderPaths[slug];
 }
+export const newsHubPath = '/novosti';
+export const newsRssPath = '/novosti/rss.xml';
+export const newsSitemapPath = '/sitemap-novosti.xml';
+export function newsArticlePath(slug: string): string {
+  return `${newsHubPath}/${slug}`;
+}
+export function newsCategoryPath(category: string): string {
+  return `${newsHubPath}/rubrika/${category}`;
+}
 export const sitemapIndexPath = '/sitemap.xml';
 export const calculatorPaths = {
   bfl: '/kalkulyator/bankrotstvo',

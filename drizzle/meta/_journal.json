@@ -92,6 +92,13 @@
       "when": 1798556253371,
       "tag": "0012_offer_feedback_events",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798740811712,
+      "tag": "0013_news_pipeline",
+      "breakpoints": true
     }
   ]
 }

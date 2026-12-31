@@ -37,6 +37,9 @@
     "seo:check-metadata": "tsx scripts/seo/check-metadata.ts",
     "seo:report": "tsx scripts/seo/weekly-report.ts",
     "seo:report:vps": "bash scripts/seo/vps-report.sh",
+    "news:ingest": "tsx scripts/news/ingest.ts",
+    "news:draft": "tsx scripts/news/draft.ts",
+    "news:publish": "tsx scripts/news/publish.ts",
     "release:preflight": "tsx scripts/release/preflight.ts"
   },
   "dependencies": {

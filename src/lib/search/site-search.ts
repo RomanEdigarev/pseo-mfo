@@ -5,6 +5,7 @@ import {
   creditCardsHubPath,
   documentBuilderPath,
   documentBuilderPaths,
+  newsHubPath,
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
@@ -225,6 +226,14 @@ export const SITE_SEARCH_SHORTCUTS: readonly SiteSearchShortcut[] = [
     subtitle: 'Календарь ограничений 545-ФЗ, ЕБС и предельной переплаты',
     href: sitePaths.researchReform2027,
     keywords: ['реформа мфо', 'законы 2027', 'биометрия 2027', 'исследование'],
+  },
+  {
+    id: 'site-news',
+    kind: 'showcase',
+    title: 'Новости рынка займов, МФО и законов',
+    subtitle: 'Решения Банка России, изменения 545-ФЗ и 353-ФЗ, сводки реестра ЦБ',
+    href: newsHubPath,
+    keywords: ['новости', 'новости мфо', 'новости цб', 'исключенные мфо', 'черный список цб', 'законы'],
   },
 ];
 

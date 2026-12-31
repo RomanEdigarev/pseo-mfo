@@ -35,11 +35,15 @@ import {
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { loadOfferFeedbackBySlugs } from '@/lib/mfo/offer-feedback';
 import { formatVerifiedDate } from '@/lib/mfo/offer-match-facts';
+import { listNewsForMfoSlug } from '@/lib/news/store';
+import { formatRuDate } from '@/lib/news/utils';
 import { partnerGoHref } from '@/lib/partner-tracking';
 import {
   calculatorPaths,
   documentBuilderPath,
   documentBuilderPaths,
+  newsArticlePath,
+  newsHubPath,
   pseoPath,
 } from '@/lib/pseo/urls';
 
@@ -95,9 +99,10 @@ export default async function MfoEntityPage({ params }: Props) {
   const jsonLdGraph = buildMfoEntityJsonLdGraph(entity, faq, origin);
   const relatedEntities = getRelatedMfoEntities(entity, 6);
 
-  const [catalog, feedbackMap] = await Promise.all([
+  const [catalog, feedbackMap, relatedNews] = await Promise.all([
     loadMfoCatalog(false),
     loadOfferFeedbackBySlugs([entity.slug]),
+    listNewsForMfoSlug(entity.slug, 3),
   ]);
 
   const entityFeedback = feedbackMap.get(entity.slug) ?? null;
@@ -617,6 +622,41 @@ export default async function MfoEntityPage({ params }: Props) {
           summary={entityFeedback}
           metrikaCounterId={metrikaCounterId}
         />
+
+        {/* 8b. Связанные новости и сводки ЦБ РФ по этой МФО */}
+        {relatedNews.length > 0 && (
+          <section
+            aria-labelledby="mfo-news-heading"
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="mfo-news-heading" className="text-lg font-semibold text-slate-900">
+                Упоминания в новостях и сводках ЦБ РФ
+              </h2>
+              <Link
+                href={newsHubPath}
+                className="text-xs font-semibold text-teal-800 hover:underline sm:text-sm"
+              >
+                Все новости →
+              </Link>
+            </div>
+            <ul className="mt-3 divide-y divide-slate-100">
+              {relatedNews.map((item) => (
+                <li key={item.slug} className="py-2.5 first:pt-0 last:pb-0">
+                  <Link
+                    href={newsArticlePath(item.slug)}
+                    className="block text-sm font-semibold text-slate-900 hover:text-teal-800 hover:underline"
+                  >
+                    {item.h1}
+                  </Link>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {formatRuDate(item.publishedAt)} · {item.sourceLabel}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* 9. Cross-linking & related MFOs */}
         <section

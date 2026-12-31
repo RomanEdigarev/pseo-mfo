@@ -17,9 +17,14 @@ import {
   clusterPaths,
   documentBuilderPath,
   documentBuilderPaths,
+  newsArticlePath,
+  newsCategoryPath,
+  newsHubPath,
+  newsSitemapPath,
   pseoPath,
   sitePaths,
 } from './urls';
+import { getNewsCategoryStats, listAllPublishedNewsForIndex } from '@/lib/news/store';
 
 export const sitemaps = [
   { cluster: 'site', path: '/sitemap-site.xml' },
@@ -156,8 +161,17 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
 }
 
 export async function getAllSitemapPaths(): Promise<string[]> {
-  const sections = await Promise.all(sitemaps.map(({ cluster }) => getSitemapEntries(cluster)));
-  return [...new Set(sections.flat().map((entry) => entry.path))].sort();
+  const [sections, newsArticlesList, newsCategoryStats] = await Promise.all([
+    Promise.all(sitemaps.map(({ cluster }) => getSitemapEntries(cluster))),
+    listAllPublishedNewsForIndex(500),
+    getNewsCategoryStats(),
+  ]);
+  const newsPaths = [
+    newsHubPath,
+    ...newsCategoryStats.filter((c) => c.indexable).map((c) => newsCategoryPath(c.category)),
+    ...newsArticlesList.map((a) => newsArticlePath(a.slug)),
+  ];
+  return [...new Set([...sections.flat().map((entry) => entry.path), ...newsPaths])].sort();
 }
 
 function xmlResponse(root: 'sitemapindex' | 'urlset', entries: SitemapEntry[]) {
@@ -183,7 +197,11 @@ export async function serveSitemapIndex() {
   const sections = await Promise.all(
     sitemaps.map(async ({ cluster, path }) => ({ path, entries: await getSitemapEntries(cluster) })),
   );
-  return xmlResponse('sitemapindex', sections.filter(({ entries }) => entries.length > 0).map(({ path }) => ({ path })));
+  const indexEntries: SitemapEntry[] = [
+    ...sections.filter(({ entries }) => entries.length > 0).map(({ path }) => ({ path })),
+    { path: newsSitemapPath },
+  ];
+  return xmlResponse('sitemapindex', indexEntries);
 }
 
 export async function serveSitemap(cluster: SitemapCluster) {

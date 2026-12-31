@@ -3,13 +3,25 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnvConfig } from '@next/env';
-import { eq, gte } from 'drizzle-orm';
-import { offers, seoSearchDaily } from '@/db/schema';
+import { and, eq, gte } from 'drizzle-orm';
+import { newsArticles, offers, seoSearchDaily } from '@/db/schema';
 import { getOfferPartners, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
 import { isEvidenceExpired, LEGAL_EVIDENCE_REGISTRY, type EvidenceFact } from '@/lib/content/evidence';
 
-export type RefreshTrigger = 'STALE_TERMS' | 'BROKEN_TERMS_URL' | 'TRAFFIC_DECAY' | 'UNCOVERED_QUERY';
+export type RefreshTrigger =
+  | 'STALE_TERMS'
+  | 'BROKEN_TERMS_URL'
+  | 'TRAFFIC_DECAY'
+  | 'UNCOVERED_QUERY'
+  | 'LAW_UPDATE_NEWS';
+
+export interface FreshnessLawNewsInput {
+  slug: string;
+  h1: string;
+  publishedAt: string;
+  evidenceFactIds: readonly string[];
+}
 
 export interface RefreshQueueItem {
   target: string;
@@ -53,6 +65,7 @@ export function evaluateRefreshQueue(input: {
   urlCheckResults?: ReadonlyMap<string, number | 'timeout' | 'error'>;
   trafficComparisons?: readonly FreshnessTrafficInput[];
   uncoveredQueries?: readonly FreshnessQueryInput[];
+  lawUpdateNews?: readonly FreshnessLawNewsInput[];
   previousStateHash?: string | null;
   now?: Date;
 }): FreshnessEvaluationResult {
@@ -128,6 +141,17 @@ export function evaluateRefreshQueue(input: {
     }
   }
 
+  for (const article of input.lawUpdateNews ?? []) {
+    for (const factId of article.evidenceFactIds) {
+      items.push({
+        target: `evidence:${factId}`,
+        trigger: 'LAW_UPDATE_NEWS',
+        detail: `Published news /novosti/${article.slug} (${article.publishedAt.slice(0, 10)}) references ${factId}: "${article.h1}"`,
+        requiresHumanApproval: true,
+      });
+    }
+  }
+
   items.sort((a, b) => a.target.localeCompare(b.target) || a.trigger.localeCompare(b.trigger));
   const stateHash = createHash('sha256').update(JSON.stringify(items)).digest('hex');
   const diffCount = input.previousStateHash && input.previousStateHash === stateHash ? 0 : items.length;
@@ -182,6 +206,7 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
   const args = parseFreshnessArgs(argv);
   const offersInput: FreshnessOfferInput[] = [];
   const trafficComparisons: FreshnessTrafficInput[] = [];
+  const lawUpdateNews: FreshnessLawNewsInput[] = [];
 
   if (hasDatabaseUrl()) {
     const { db } = await import('@/db');
@@ -224,6 +249,32 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
           curr28dImpressions: stats.curr,
           prev28dImpressions: stats.prev,
         });
+      }
+
+      try {
+        const d14 = new Date(now);
+        d14.setUTCDate(d14.getUTCDate() - 14);
+        const recentNews = await db
+          .select({
+            slug: newsArticles.slug,
+            h1: newsArticles.h1,
+            publishedAt: newsArticles.publishedAt,
+            evidenceFactIds: newsArticles.evidenceFactIds,
+          })
+          .from(newsArticles)
+          .where(and(eq(newsArticles.status, 'published'), gte(newsArticles.publishedAt, d14)));
+        for (const item of recentNews) {
+          if (item.evidenceFactIds.length > 0 && item.publishedAt) {
+            lawUpdateNews.push({
+              slug: item.slug,
+              h1: item.h1,
+              publishedAt: item.publishedAt.toISOString(),
+              evidenceFactIds: item.evidenceFactIds,
+            });
+          }
+        }
+      } catch {
+        // news_articles table may not exist before migration 0013
       }
     } finally {
       await db.$client.end();
@@ -291,6 +342,7 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
     offers: offersInput,
     urlCheckResults,
     trafficComparisons,
+    lawUpdateNews,
     previousStateHash,
   });
 

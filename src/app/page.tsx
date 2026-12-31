@@ -16,12 +16,17 @@ import { HomeOffersShowcase } from '@/components/home/home-offers-showcase';
 import { getMetrikaCounterId } from '@/lib/env';
 import { getMfoDirectoryStats } from '@/lib/mfo/directory-store';
 import { loadShowcaseOffers, selectTopHomeMfoOffers } from '@/lib/mfo/load-showcase-offers';
+import { listPublishedNews } from '@/lib/news/store';
+import { NEWS_CATEGORY_META } from '@/lib/news/types';
+import { formatRuDate } from '@/lib/news/utils';
 import {
   calculatorPaths,
   canonicalMetadata,
   clusterPaths,
   creditCardsHubPath,
   documentBuilderPath,
+  newsArticlePath,
+  newsHubPath,
   pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
@@ -109,9 +114,10 @@ const tools = [
 
 export default async function HomePage() {
   await connection();
-  const [{ mfoOffers, creditCards }, directoryStats] = await Promise.all([
+  const [{ mfoOffers, creditCards }, directoryStats, latestNews] = await Promise.all([
     loadShowcaseOffers(),
     Promise.resolve(getMfoDirectoryStats()),
+    listPublishedNews({ page: 1, pageSize: 3 }),
   ]);
 
   const metrikaCounterId = getMetrikaCounterId();
@@ -283,6 +289,67 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {latestNews.items.length > 0 && (
+        <section
+          aria-labelledby="home-news-title"
+          className="mt-12 border-t border-slate-200 pt-8"
+        >
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                Регуляторные обзоры и реестр ЦБ
+              </p>
+              <h2 id="home-news-title" className="text-2xl font-semibold tracking-tight text-slate-900">
+                Свежие новости рынка займов и законов
+              </h2>
+            </div>
+            <Link
+              href={newsHubPath}
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-800 hover:underline"
+            >
+              Все новости <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {latestNews.items.map((item) => {
+              const cat = NEWS_CATEGORY_META[item.category];
+              return (
+                <article
+                  key={item.slug}
+                  className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className={`rounded-full border px-2 py-0.5 font-semibold ${cat.badgeClass}`}>
+                        {cat.shortName}
+                      </span>
+                      <time dateTime={item.publishedAt}>{formatRuDate(item.publishedAt)}</time>
+                    </div>
+                    <h3 className="mt-2.5 text-base font-semibold leading-snug text-slate-900">
+                      <Link
+                        href={newsArticlePath(item.slug)}
+                        className="hover:text-teal-800 hover:underline"
+                      >
+                        {item.h1}
+                      </Link>
+                    </h3>
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">
+                      {item.lead}
+                    </p>
+                  </div>
+                  <Link
+                    href={newsArticlePath(item.slug)}
+                    className="mt-4 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-teal-800 hover:underline"
+                  >
+                    Читать разбор <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section id="approach" aria-labelledby="approach-title" className="mt-12 grid scroll-mt-6 gap-4 border-t border-slate-200 pt-8 sm:grid-cols-[1fr_2fr] sm:gap-10">
         <h2 id="approach-title" className="text-xl font-semibold text-slate-900">Помогаем понять,<br />чтобы вы могли решить</h2>
