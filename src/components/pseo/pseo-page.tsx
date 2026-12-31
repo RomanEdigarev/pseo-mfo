@@ -1,13 +1,27 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { HybridComparisonTable } from '@/components/mfo/hybrid-comparison-table';
+import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import { loadCbrReferenceDirectory } from '@/lib/mfo/cbr-reference-directory';
+import { getMfoDirectoryLastVerifiedAt } from '@/lib/mfo/directory-store';
+import {
+  getHybridCategoryShortTitle,
+  getHybridReferenceMfo,
+  isHybridCatalogSlug,
+} from '@/lib/mfo/hybrid-catalog';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { getMfoIntentPreset, targetsNonResidents } from '@/lib/mfo/intent';
+import { formatVerifiedDate } from '@/lib/mfo/offer-match-facts';
 import { BankruptcyAftermathGuide } from './bankruptcy-aftermath-guide';
 import { CbrReferenceDirectory } from './cbr-reference-directory';
-import { CommercialChips, getAlternativeOfferCategories, LoanCollectionSchema } from './commercial-extras';
+import {
+  CommercialChips,
+  getAlternativeOfferCategories,
+  LoanCollectionSchema,
+  visibleIntentOffers,
+} from './commercial-extras';
 import { DualPrescoringTeaser } from './dual-prescoring-teaser';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { ScoringPrivacyNote } from '@/components/scoring-privacy-note';
@@ -135,12 +149,31 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
   const alternatives = loanIntent ? getAlternativeOfferCategories(page) : [];
   const catalog = loanIntent && showMfoCost
     ? await loadMfoCatalog(targetsNonResidents(filterRulesJson, page.slug)) : undefined;
-  const cbrReferenceDirectory = loanIntent && showMfoCost && alternatives.length === 0
-    ? await loadCbrReferenceDirectory({
-        excludeInns: (catalog ?? []).map((offer) => offer.inn),
-        limit: 24,
-      })
-    : null;
+  const isHybridPage = Boolean(
+    loanIntent &&
+      showMfoCost &&
+      alternatives.length === 0 &&
+      locale === 'ru' &&
+      routeSlug &&
+      isHybridCatalogSlug(routeSlug),
+  );
+  const isBankruptcyFlagship = routeSlug === 'posle-bankrotstva';
+  const visiblePartners =
+    isHybridPage && catalog ? visibleIntentOffers(page, catalog) : [];
+  const hybridReferenceItems =
+    isHybridPage && routeSlug
+      ? getHybridReferenceMfo(routeSlug, visiblePartners)
+      : [];
+  const totalHybridCount = visiblePartners.length + hybridReferenceItems.length;
+  const directoryVerifiedAt = getMfoDirectoryLastVerifiedAt();
+  const formattedDirectoryDate = formatVerifiedDate(directoryVerifiedAt) ?? directoryVerifiedAt;
+  const cbrReferenceDirectory =
+    loanIntent && showMfoCost && alternatives.length === 0 && !isHybridPage
+      ? await loadCbrReferenceDirectory({
+          excludeInns: (catalog ?? []).map((offer) => offer.inn),
+          limit: 24,
+        })
+      : null;
   const partnerOffers = loanIntent && alternatives.length > 0
     ? await loadPartnerOffers(alternatives) : undefined;
   const metrikaCounterId = loanIntent && locale === 'ru' ? getMetrikaCounterId() : null;
@@ -174,8 +207,19 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
     .filter((date): date is string => Boolean(date))
     .sort()
     .at(-1) ?? null;
-  const provenanceDate = loanIntent ? (latestOfferVerifiedAt ?? page.updatedAt ?? null) : (page.updatedAt ?? null);
+  const provenanceCandidates = loanIntent
+    ? [directoryVerifiedAt, latestOfferVerifiedAt, page.updatedAt ?? null]
+    : [page.updatedAt ?? null];
+  const provenanceDate =
+    provenanceCandidates
+      .filter((date): date is string => Boolean(date))
+      .sort()
+      .at(-1) ?? null;
   const showProvenance = loanIntent || guide;
+  const flagshipPreset =
+    isBankruptcyFlagship && content.kind === 'mfo_intent'
+      ? getMfoIntentPreset(filterRulesJson, content.costExample)
+      : null;
   const quickHeading = { ru: 'Главное за 15 секунд', uz: '15 soniyada asosiy ma’lumot', tg: 'Маълумоти асосӣ дар 15 сония', ky: '15 секундда негизги маалымат' }[locale];
   const sectionNames = {
     ru: ['Главное', 'Рекомендации', 'Частые вопросы'],
@@ -198,16 +242,49 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
           dateModified={page.updatedAt}
         />
       )}
-      {loanIntent && <LoanCollectionSchema page={page} catalog={catalog} partnerOffers={partnerOffers} routeSlug={routeSlug} />}
+      {loanIntent && (
+        <LoanCollectionSchema
+          page={page}
+          catalog={catalog}
+          partnerOffers={partnerOffers}
+          hybridReferenceItems={hybridReferenceItems}
+          routeSlug={routeSlug}
+        />
+      )}
       <header>
         <h1 lang={locale} className={`font-semibold tracking-tight ${loanIntent ? 'text-xl leading-tight md:text-5xl' : 'text-3xl sm:text-5xl'}`}>{h1}</h1>
+        {isHybridPage && (
+          <p
+            data-hybrid-freshness-line
+            className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm"
+          >
+            Сверено с реестром ЦБ РФ и BlackList: <strong>{formattedDirectoryDate}</strong> · В каталоге:{' '}
+            <strong>{totalHybridCount} МФО</strong> (фильтры 545-ФЗ и жалоб ЦБ)
+          </p>
+        )}
         {!scoring && !guide && <p className="mt-3 max-w-3xl leading-relaxed text-slate-700">{content.introLead}</p>}
-        {!guide && <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />}
+        {!guide && !isHybridPage && <ScoringPrivacyNote className={loanIntent ? 'mt-3 max-md:hidden' : 'mt-3'} />}
       </header>
       {notice}
-      {loanIntent ? <LoanIntentTools page={page} catalog={catalog} partnerOffers={partnerOffers}
-        afterOffers={routeSlug && <CommercialChips current={routeSlug} page={page} />} />
-        : guide ? tool : <PageTool page={page} />}
+      {loanIntent ? (
+        <LoanIntentTools
+          page={page}
+          catalog={catalog}
+          partnerOffers={partnerOffers}
+          hybridReferenceItems={hybridReferenceItems}
+          isBankruptcyFlagship={isBankruptcyFlagship}
+          deferOverdueSimulator={isBankruptcyFlagship}
+          afterOffers={routeSlug && <CommercialChips current={routeSlug} page={page} />}
+        />
+      ) : guide ? tool : <PageTool page={page} />}
+      {isHybridPage && routeSlug && (
+        <HybridComparisonTable
+          categoryShortTitle={getHybridCategoryShortTitle(routeSlug, h1)}
+          partnerOffers={visiblePartners}
+          referenceItems={hybridReferenceItems}
+          lastVerifiedAt={directoryVerifiedAt}
+        />
+      )}
       {loanIntent && locale === 'ru' && routeSlug && teaserPreset && (
         <DualPrescoringTeaser
           routeSlug={routeSlug}
@@ -230,6 +307,17 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
           </nav>
         )}
         <div className="min-w-0 max-w-3xl space-y-8 lg:col-start-1 lg:row-start-1">
+          {isBankruptcyFlagship && bankruptcyGuideSlug && (
+            <BankruptcyAftermathGuide routeSlug={bankruptcyGuideSlug} />
+          )}
+          {isBankruptcyFlagship && flagshipPreset && (
+            <OverdueSimulator
+              contractDate={new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)}
+              amountRub={flagshipPreset.amountRub}
+              termDays={flagshipPreset.termDays}
+              zeroPercent={flagshipPreset.zeroPercentOnly ?? false}
+            />
+          )}
           {(scoring || guide) && <section id="main-answer" className="scroll-mt-20 rounded-xl bg-teal-50 p-4">
             <h2 className="font-semibold text-teal-950">{quickHeading}</h2>
             <p className="mt-1 leading-relaxed text-slate-700">{content.introLead}</p>
@@ -250,7 +338,9 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
             {contextLink && <p><PseoTextLink href={contextLink.href}>{contextLink.label}</PseoTextLink></p>}
             <TextList heading="Что учесть" items={content.cautions} />
           </>}
-          {bankruptcyGuideSlug && <BankruptcyAftermathGuide routeSlug={bankruptcyGuideSlug} />}
+          {!isBankruptcyFlagship && bankruptcyGuideSlug && (
+            <BankruptcyAftermathGuide routeSlug={bankruptcyGuideSlug} />
+          )}
           <section aria-labelledby="page-faq">
             <h2 id="page-faq" className="scroll-mt-20 text-2xl font-semibold">{sectionNames[2]}</h2>
             <div className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">

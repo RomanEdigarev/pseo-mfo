@@ -262,12 +262,45 @@ describe('Schema.org JSON-LD validation (SEO-02)', () => {
       createElement(LoanPrescoring, {
         todayIso: '2026-12-29',
         metrikaCounterId: null,
+        offers: [
+          {
+            id: 77,
+            slug: 'ekapusta',
+            category: 'mfo',
+            title: 'Екапуста',
+            legalEntity: 'ООО МКК «Русинтерфинанс»',
+            inn: '5408292849',
+            erid: 'erid-77',
+            rateText: 'от 0% до 0,8% в день',
+            pskText: 'ПСК 0–292% годовых',
+            minAmountRub: 1000,
+            maxAmountRub: 30000,
+            minTermDays: 7,
+            maxTermDays: 30,
+            officialTermsUrl: 'https://ekapusta.com/docs',
+            hasSbp: true,
+            isRoundTheClock: true,
+            isZeroPercentFirstLoan: true,
+            acceptsBadCredit: true,
+            intentTags: [],
+            priorityWeight: 100,
+            epcRub: 120,
+            isActive: true,
+          },
+        ],
       }),
     );
     expect(prescoreHtml).toContain('Без ФИО, паспорта и запросов в БКИ');
     expect(prescoreHtml).toContain('оценивает исключительно сама МФО, МКК или банк');
     expect(prescoreHtml).toContain('Двойная шкала: Онлайн-МФО vs Кредитные карты банков');
     expect(prescoreHtml).toContain('What-if');
+
+    const detailsIdx = prescoreHtml.indexOf('Детализация по онлайн-МФО');
+    const offersIdx = prescoreHtml.indexOf('data-prescoring-offers');
+    const whatIfIdx = prescoreHtml.indexOf('Подберите комфортные параметры');
+    expect(detailsIdx).toBeGreaterThan(-1);
+    expect(offersIdx).toBeGreaterThan(detailsIdx);
+    expect(whatIfIdx).toBeGreaterThan(offersIdx);
   });
 
   it('рендерит SSR-разметку прескоринга кредитных карт с двойной шкалой и дисклеймером 38-ФЗ', () => {

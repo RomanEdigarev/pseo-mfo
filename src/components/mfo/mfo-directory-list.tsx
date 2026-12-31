@@ -1,19 +1,13 @@
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { CbrComplaintsBadge } from '@/components/mfo/cbr-complaints-badge';
 import {
-  formatComplaintsSummary,
   formatMarketAgeLabel,
   getMfoDisplayName,
 } from '@/lib/mfo/content';
 import type { MfoEntity } from '@/lib/mfo/types';
 
 export const MFO_HUB_PAGE_SIZE = 30;
-
-const TONE_BADGE_CLASSES = {
-  emerald: 'border-emerald-200 bg-emerald-50 text-emerald-950',
-  amber: 'border-amber-200 bg-amber-50 text-amber-950',
-  rose: 'border-rose-200 bg-rose-50 text-rose-950',
-} as const;
 
 export function MfoDirectoryCards({ entities }: { entities: readonly MfoEntity[] }) {
   if (entities.length === 0) {
@@ -28,7 +22,6 @@ export function MfoDirectoryCards({ entities }: { entities: readonly MfoEntity[]
     <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {entities.map((entity) => {
         const displayName = getMfoDisplayName(entity);
-        const complaints = formatComplaintsSummary(entity);
         const ageLabel = formatMarketAgeLabel(entity.marketAgeYears);
 
         return (
@@ -90,11 +83,11 @@ export function MfoDirectoryCards({ entities }: { entities: readonly MfoEntity[]
               </div>
 
               <div className="mt-3">
-                <span
-                  className={`inline-block rounded-lg border px-2 py-1 text-[11px] font-medium leading-snug ${TONE_BADGE_CLASSES[complaints.tone]}`}
-                >
-                  {complaints.shortMetaText}
-                </span>
+                <CbrComplaintsBadge
+                  indexValue={entity.complaints.indexValue}
+                  periodLabel={entity.complaints.periodLabel}
+                  size="sm"
+                />
               </div>
 
               <div className="mt-4 border-t border-slate-100 pt-2">

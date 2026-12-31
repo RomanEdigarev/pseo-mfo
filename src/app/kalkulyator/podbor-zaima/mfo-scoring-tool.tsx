@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { getMetrikaCounterId } from '@/lib/env';
+import type { HybridReferenceMfoItem } from '@/lib/mfo/hybrid-catalog';
 import { filterIntentCatalog, targetsNonResidents, usesPaymentSchedule, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
@@ -13,8 +14,17 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
 });
 
 export async function MfoScoringTool({
-  pageSlug = 'podbor-zaima', preset, showOffers = true, metrikaCounterId = getMetrikaCounterId(), compactOnMobile, afterOffers, preparedCatalog,
-  locale, emptyContext,
+  pageSlug = 'podbor-zaima',
+  preset,
+  showOffers = true,
+  metrikaCounterId = getMetrikaCounterId(),
+  compactOnMobile,
+  afterOffers,
+  preparedCatalog,
+  locale,
+  emptyContext,
+  hybridReferenceItems = [],
+  isBankruptcyFlagship = false,
 }: {
   pageSlug?: string;
   preset?: MfoIntentPreset;
@@ -25,6 +35,8 @@ export async function MfoScoringTool({
   preparedCatalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
   locale?: 'ru' | 'uz' | 'tg' | 'ky';
   emptyContext?: 'non_resident';
+  hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  isBankruptcyFlagship?: boolean;
 }) {
   const [available, alternatives] = await Promise.all([
     preparedCatalog !== undefined ? preparedCatalog
@@ -47,6 +59,8 @@ export async function MfoScoringTool({
       afterOffers={afterOffers}
       locale={locale}
       emptyContext={emptyContext}
+      hybridReferenceItems={hybridReferenceItems}
+      isBankruptcyFlagship={isBankruptcyFlagship}
     />
   );
 }

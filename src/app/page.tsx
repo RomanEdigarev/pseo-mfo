@@ -1,27 +1,43 @@
 import {
-  ArrowDown,
   ArrowRight,
   Calculator,
   ChartNoAxesCombined,
+  CreditCard,
   FileText,
   Landmark,
   Scale,
   SearchCheck,
   ShieldCheck,
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { HomeOffersShowcase } from '@/components/home/home-offers-showcase';
+import { getMetrikaCounterId } from '@/lib/env';
+import { getMfoDirectoryStats } from '@/lib/mfo/directory-store';
+import { loadShowcaseOffers, selectTopHomeMfoOffers } from '@/lib/mfo/load-showcase-offers';
 import {
   calculatorPaths,
   canonicalMetadata,
   clusterPaths,
+  creditCardsHubPath,
   documentBuilderPath,
+  pseoPath,
   sitePaths,
 } from '@/lib/pseo/urls';
 
 export async function generateMetadata() {
   await connection();
   return canonicalMetadata(sitePaths.home);
+}
+
+function pluralizeRu(count: number, one: string, few: string, many: string): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
 }
 
 const tools = [
@@ -55,6 +71,7 @@ const tools = [
     label: 'Реестр и чёрный список',
     href: calculatorPaths.mfo_checker,
     cta: 'Проверить МФО',
+    secondary: { href: '/mfo', label: 'Справочник реестра МФО' },
   },
   {
     number: '04',
@@ -90,33 +107,138 @@ const tools = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  await connection();
+  const [{ mfoOffers, creditCards }, directoryStats] = await Promise.all([
+    loadShowcaseOffers(),
+    Promise.resolve(getMfoDirectoryStats()),
+  ]);
+
+  const metrikaCounterId = getMetrikaCounterId();
+  const topMfoOffers = selectTopHomeMfoOffers(mfoOffers, 6);
+  const topCreditCards = creditCards.slice(0, 4);
+  const partnerMfoCount = mfoOffers.length;
+  const partnerCardsCount = creditCards.length;
+  const activeCbrMfoCount = directoryStats.activeTotal;
+
+  const mfoTileStat =
+    partnerMfoCount > 0
+      ? `${partnerMfoCount} ${pluralizeRu(partnerMfoCount, 'программа', 'программы', 'программ')} · ${activeCbrMfoCount.toLocaleString('ru-RU')} МФО в реестре ЦБ`
+      : `${activeCbrMfoCount.toLocaleString('ru-RU')} действующих МФО в реестре ЦБ`;
+
+  const cardsTileStat =
+    partnerCardsCount > 0
+      ? `${partnerCardsCount} ${pluralizeRu(partnerCardsCount, 'карта', 'карты', 'карт')} банков`
+      : 'Карты банков с грейс-периодом';
+
+  const categoryTiles = [
+    {
+      key: 'mfo',
+      icon: Wallet,
+      title: 'Микрозаймы',
+      stat: mfoTileStat,
+      cta: 'Подобрать займ',
+      href: clusterPaths.mfo_intent,
+      accent: 'border-teal-800/25 bg-white hover:border-teal-800',
+    },
+    {
+      key: 'cards',
+      icon: CreditCard,
+      title: 'Кредитные карты',
+      stat: cardsTileStat,
+      cta: 'Выбрать карту',
+      href: creditCardsHubPath,
+      accent: 'border-slate-200 bg-white hover:border-teal-800',
+    },
+    {
+      key: 'bankruptcy',
+      icon: Scale,
+      title: 'После банкротства',
+      stat: 'Проверенные МФО и правила 127-ФЗ',
+      cta: 'Смотреть варианты',
+      href: pseoPath('mfo_intent', 'posle-bankrotstva'),
+      accent: 'border-slate-200 bg-white hover:border-teal-800',
+    },
+    {
+      key: 'tools',
+      icon: Calculator,
+      title: 'Калькуляторы и реестр ЦБ',
+      stat: '545-ФЗ, ЕБС-2027, ФССП, проверка МФО',
+      cta: 'Открыть сервисы',
+      href: '#tools',
+      accent: 'border-teal-900/15 bg-[#e8efea]/70 hover:border-teal-800',
+    },
+  ] as const;
+
   return (
     <main id="main" className="page-container">
-      <section aria-labelledby="hero-title" className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.5fr_1fr] lg:gap-20">
-        <div>
-          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Финансы без лишнего давления</p>
-          <h1 id="hero-title" className="max-w-3xl text-4xl font-semibold leading-[1.12] tracking-tight text-slate-900 sm:text-6xl">
-            Разобраться с долгами.<br /><span className="text-teal-800">Начать с цифр.</span>
+      {/* 1-й экран: компактный hero + сетка из 4 плиток-категорий (2x2 mobile, 4-col desktop) */}
+      <section aria-labelledby="hero-title" className="pt-5 pb-4 sm:pt-9 sm:pb-6">
+        <div className="max-w-3xl">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-teal-800">
+            <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+            Бесплатный подбор без анкет, звонков и подписок
+          </p>
+          <h1
+            id="hero-title"
+            className="mt-2 text-2xl font-semibold leading-[1.15] tracking-tight text-slate-900 sm:text-4xl lg:text-5xl"
+          >
+            Займы, кредитные карты и проверка МФО <span className="text-teal-800">по реестру ЦБ РФ</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">Понять стоимость займа, оценить долговую нагрузку и узнать о вариантах решения — спокойно, шаг за шагом.</p>
-          <a href="#tools" className="mt-8 inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-teal-800 px-6 py-3 font-medium text-white transition-colors hover:bg-teal-900">
-            Посмотреть инструменты <ArrowDown aria-hidden="true" className="h-4 w-4" />
-          </a>
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+            Сравните легальные МФО и банковские карты по ПСК и уровню жалоб Банка России без ввода телефона, паспорта и платных посредников.
+          </p>
         </div>
-        <aside className="rounded-3xl border border-teal-900/10 bg-[#e8efea] p-7 sm:p-9" aria-labelledby="privacy-title">
-          <ShieldCheck aria-hidden="true" className="mb-6 h-10 w-10 text-teal-800" strokeWidth={1.5} />
-          <h2 id="privacy-title" className="text-2xl font-semibold tracking-tight text-slate-900">Сначала ваша ситуация.<br />Личные данные не нужны.</h2>
-          <p className="mt-4 leading-relaxed text-slate-600">Здесь не нужно указывать имя, телефон или паспорт. Мы строим сервис, в котором можно начать с простых вопросов о финансах.</p>
-          <div className="mt-7 border-t border-teal-900/15 pt-5 text-sm font-medium text-teal-900">Без регистрации и звонков</div>
-        </aside>
+
+        <nav
+          aria-label="Основные разделы подбора"
+          data-home-category-tiles
+          className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4"
+        >
+          {categoryTiles.map(({ key, icon: Icon, title, stat, cta, href, accent }) => (
+            <Link
+              key={key}
+              href={href}
+              data-home-tile={key}
+              className={`group flex min-w-0 flex-col justify-between rounded-2xl border p-3.5 shadow-xs transition sm:p-5 ${accent}`}
+            >
+              <div>
+                <div className="flex size-9 items-center justify-center rounded-xl bg-teal-50 text-teal-800 sm:size-10">
+                  <Icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                </div>
+                <h2 className="mt-3 text-base font-bold leading-snug text-slate-900 sm:text-lg">
+                  {title}
+                </h2>
+                <p className="mt-1 text-xs leading-snug text-slate-600 sm:text-sm">{stat}</p>
+              </div>
+              <span className="mt-3 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-teal-800 group-hover:underline sm:text-sm">
+                {cta}
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                />
+              </span>
+            </Link>
+          ))}
+        </nav>
       </section>
 
-      <section id="tools" aria-labelledby="tools-title" className="scroll-mt-6">
+      {/* 2-й экран: Проверенные предложения с вкладками (1 клик до /api/go/...) */}
+      <HomeOffersShowcase
+        topMfoOffers={topMfoOffers}
+        totalPartnerMfoCount={partnerMfoCount}
+        topCreditCards={topCreditCards}
+        totalCreditCardsCount={partnerCardsCount}
+        lastVerifiedAt={directoryStats.lastVerifiedAt}
+        metrikaCounterId={metrikaCounterId}
+      />
+
+      {/* 3-й экран: калькуляторы, проверка МФО по ЦБ и сценарии */}
+      <section id="tools" aria-labelledby="tools-title" className="mt-12 scroll-mt-6 border-t border-slate-200 pt-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">Ключевые инструменты 2027</p>
-            <h2 id="tools-title" className="text-3xl font-semibold tracking-tight text-slate-900">Для разных ситуаций</h2>
+            <h2 id="tools-title" className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Калькуляторы, реестр ЦБ и защита прав</h2>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
             <Link
@@ -124,6 +246,12 @@ export default function HomePage() {
               className="inline-flex min-h-11 items-center text-slate-700 hover:text-teal-800 hover:underline"
             >
               Реформа МФО 2026–2027
+            </Link>
+            <Link
+              href={clusterPaths.scenario}
+              className="inline-flex min-h-11 items-center text-slate-700 hover:text-teal-800 hover:underline"
+            >
+              Инструкции и сценарии
             </Link>
             <Link
               href={clusterPaths.calculator}

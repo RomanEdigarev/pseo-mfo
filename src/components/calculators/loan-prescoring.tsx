@@ -676,6 +676,22 @@ export function LoanPrescoring({
             </div>
           </div>
 
+          {/* Conditional 2-4 Real Offer Cards with Factual Match Badges (STRICTLY 0 on universal stops) */}
+          <DualOfferShowcaseSection
+            selectedOffers={selectedOffers}
+            activeTab={activeTab}
+            bothTabsAllowed={bothTabsAllowed}
+            onSelectTab={handleSelectDualTab}
+            pageSlug="podbor-zaima"
+            metrikaCounterId={metrikaCounterId}
+            paramsSummary={
+              activeTab === 'card'
+                ? `кредитные карты · лимит от ${rubFmt.format(dual.cardInput.requestedLimitRub)}`
+                : `${rubFmt.format(activeInput.requestedAmountRub)} на ${activeInput.termDays} дн.`
+            }
+            onOfferClick={handleOfferClick}
+          />
+
           {/* Interactive What-if Simulator with Green-Zone Lift */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -686,7 +702,7 @@ export function LoanPrescoring({
             </div>
             <p className="mt-1 text-xs text-slate-600">
               Сдвиньте сумму или срок, чтобы увидеть живой прирост балла и снижение ПДН. Подборка
-              предложений ниже перефильтруется автоматически.
+              предложений выше перефильтруется автоматически.
             </p>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -817,22 +833,6 @@ export function LoanPrescoring({
               )}
             </div>
           </div>
-
-          {/* Conditional 2-4 Real Offer Cards with Factual Match Badges (STRICTLY 0 on universal stops) */}
-          <DualOfferShowcaseSection
-            selectedOffers={selectedOffers}
-            activeTab={activeTab}
-            bothTabsAllowed={bothTabsAllowed}
-            onSelectTab={handleSelectDualTab}
-            pageSlug="podbor-zaima"
-            metrikaCounterId={metrikaCounterId}
-            paramsSummary={
-              activeTab === 'card'
-                ? `кредитные карты · лимит от ${rubFmt.format(dual.cardInput.requestedLimitRub)}`
-                : `${rubFmt.format(activeInput.requestedAmountRub)} на ${activeInput.termDays} дн.`
-            }
-            onOfferClick={handleOfferClick}
-          />
 
           {/* Smart Routing Links */}
           <SmartRoutingLinksCard

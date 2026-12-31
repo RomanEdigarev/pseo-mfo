@@ -34,7 +34,8 @@ export async function LoanIntentLinks({
 
   const showComparison = cohort === 'credit_card' || cohort === 'refinance';
   const showFsspCalculator = /fssp|prosrochk|bankrotstv/u.test(slug);
-  const showPrescoring = /plohoy-ki|bez-otkaza|prosrochk/u.test(slug);
+  const showPrescoring = /plohoy-ki|bez-otkaza|prosrochk|bankrotstv/u.test(slug);
+  const isBankruptcyLoans = slug === 'posle-bankrotstva';
 
   return (
     <nav aria-label="Связанные страницы" className="mt-10 max-w-3xl space-y-6 border-t border-slate-200 pt-6">
@@ -62,6 +63,14 @@ export async function LoanIntentLinks({
           )}
           <li><Link href={documentBuilderPath} className={links}>Конструктор заявлений в МФО и ЦБ РФ</Link></li>
           <li><Link href={calculatorPaths.bfl} className={links}>Проверить основания для банкротства</Link></li>
+          {isBankruptcyLoans && (
+            <>
+              <li><Link href={pseoPath('mfo_intent', 'kreditnye-karty-posle-bankrotstva')} className={links}>Кредитные карты после банкротства</Link></li>
+              <li><Link href={pseoPath('mfo_intent', 's-vysokim-odobreniem')} className={links}>Займы с высоким одобрением</Link></li>
+              <li><Link href="/mfo/bez-zhalob" className={links}>Справочник МФО без жалоб в ЦБ РФ</Link></li>
+              <li><Link href="/mfo/mkk" className={links}>Реестр МКК без обязательной ЕБС до 2027</Link></li>
+            </>
+          )}
           {showComparison && (
             <li><Link href={comparisonPath} className={links}>Сравнить микрозайм и кредитную карту</Link></li>
           )}

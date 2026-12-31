@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Check, LoaderCircle, Phone, Scale, ShieldCheck } from 'lucide-react';
+import { CbrComplaintsBadge } from '@/components/mfo/cbr-complaints-badge';
 import { OfferFeedbackControl } from '@/components/offer-feedback-control';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import { PartnerOfferArticle } from '@/components/partner-offer-article';
@@ -19,7 +20,6 @@ const categoryLabels = {
 } satisfies Record<PublicOffer['category'], string>;
 
 const rub = new Intl.NumberFormat('ru-RU');
-const complaintColors = { green: 'bg-green-600', amber: 'bg-amber-500', red: 'bg-red-600' };
 
 export type OfferCardOffer = PublicOffer & Partial<Pick<
   PublicMfoOffer,
@@ -311,10 +311,16 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
               {formattedCbrSyncedDate && <span>Реестр ЦБ: {formattedCbrSyncedDate}</span>}
             </div>
           )}
-          {complaints && <a href={complaints.url} className="flex min-h-6 items-center gap-1.5 px-2 py-1 text-[11px] leading-tight text-slate-700 underline decoration-slate-400 underline-offset-2">
-            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${complaintColors[complaints.tone]}`} />
-            {complaints.label}
-          </a>}
+          {complaints && (
+            <div className={showFooterMarking ? 'px-2 py-1' : 'border-t border-slate-200/80 px-4 py-2'}>
+              <CbrComplaintsBadge
+                indexValue={complaints.indexValue}
+                periodLabel={complaints.periodLabel}
+                href={complaints.url}
+                size="sm"
+              />
+            </div>
+          )}
           {offer.slug && (
             <OfferFeedbackControl
               offerSlug={offer.slug}

@@ -1,15 +1,29 @@
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { BankruptcyExpressPrescoring } from '@/components/mfo/bankruptcy-express-prescoring';
 import { MfoOfferList } from '@/components/mfo-offer-list';
 import { estimateMfoOfferRepayment, type MfoLoanTerms } from '@/lib/finance/mfo-offer-repayment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { HybridReferenceMfoItem } from '@/lib/mfo/hybrid-types';
 import { getIntentPreview, isPresetZeroPercentEligible, maxIntentOffers, type MfoIntentPreferences, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { EmptyOffersFallback, type EmptyOffersContext, type EmptyOffersLocale } from './empty-offers-fallback';
 
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const previewDelayMs = 800;
 
-export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, compactOnMobile, loanTerms, preferences, emptyContext, locale = 'ru' }: {
+export function IntentOffers({
+  catalog,
+  preset,
+  pageSlug,
+  metrikaCounterId,
+  compactOnMobile,
+  loanTerms,
+  preferences,
+  emptyContext,
+  locale = 'ru',
+  hybridReferenceItems = [],
+  isBankruptcyFlagship = false,
+}: {
   catalog: PublicMfoOffer[] | null;
   preset: MfoIntentPreset;
   pageSlug: string;
@@ -19,10 +33,14 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
   preferences?: MfoIntentPreferences;
   emptyContext?: EmptyOffersContext;
   locale?: EmptyOffersLocale;
+  hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  isBankruptcyFlagship?: boolean;
 }) {
   const { amountRub, termDays } = (loanTerms === undefined ? preset : loanTerms) ?? {};
   const { zeroPercent = false, sbp = false, noCalls = false } = preferences ?? {};
   const [applied, setApplied] = useState({ amountRub, termDays, zeroPercent, sbp, noCalls });
+  const [requireNoEbsMkk, setRequireNoEbsMkk] = useState(false);
+
   const updating = Boolean(compactOnMobile && (
     applied.amountRub !== amountRub || applied.termDays !== termDays ||
     applied.zeroPercent !== zeroPercent || applied.sbp !== sbp || applied.noCalls !== noCalls
@@ -37,13 +55,17 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
   const displayTerms = applied.amountRub && applied.termDays && applied.termDays >= 1 && applied.termDays <= 365
     ? { amountRub: applied.amountRub, termDays: applied.termDays } : null;
   const offers = catalog && (displayTerms ? getIntentPreview(catalog, { ...preset, ...displayTerms }, applied, pageSlug).slice(0, maxIntentOffers) : []);
-  const showFallback = Boolean(emptyContext && catalog && displayTerms && offers?.length === 0);
+  const hasHybrid = hybridReferenceItems.length > 0;
+  const showFallback = Boolean(emptyContext && catalog && displayTerms && offers?.length === 0 && !hasHybrid);
   const emptyStatus = displayTerms ? 'Сейчас подходящих предложений нет.' : 'Укажите сумму и срок займа.';
-  const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 && !showFallback ? emptyStatus : '';
+  const status = !catalog ? 'Каталог временно недоступен.' : offers?.length === 0 && !showFallback && !hasHybrid ? emptyStatus : '';
+  const shouldRenderList = Boolean((offers && offers.length > 0) || hasHybrid);
 
   return (
     <section aria-labelledby="intent-offers-title" className="relative min-w-0">
-      <h2 id="intent-offers-title" className={`text-xl font-semibold ${compactOnMobile ? 'max-md:text-base max-md:leading-tight' : ''}`}>Предложения МФО</h2>
+      <h2 id="intent-offers-title" className={`text-xl font-semibold ${compactOnMobile ? 'max-md:text-base max-md:leading-tight' : ''}`}>
+        {hasHybrid ? 'Каталог МФО: партнёрские программы и реестр ЦБ РФ' : 'Предложения МФО'}
+      </h2>
       {compactOnMobile && (
         <div role="status" className={updating ? 'pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 rounded-md bg-teal-50 px-2 py-0.5 text-xs leading-4 text-teal-950' : 'sr-only'}>
           {updating && <>
@@ -60,16 +82,26 @@ export function IntentOffers({ catalog, preset, pageSlug, metrikaCounterId, comp
           {status}
         </p>
       )}
+      {isBankruptcyFlagship && (
+        <BankruptcyExpressPrescoring onRequireNoEbsMkkChange={setRequireNoEbsMkk} />
+      )}
       {showFallback && emptyContext && <div className="mt-3"><EmptyOffersFallback context={emptyContext} locale={locale} /></div>}
-      {!offers?.length && (
+      {!shouldRenderList && (
         <a href="#scoring-form-title" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline underline-offset-2">
           Рассчитать условия займа
         </a>
       )}
-      {offers && offers.length > 0 && (
-        <MfoOfferList pageSlug={pageSlug} calcSegment="direct" metrikaCounterId={metrikaCounterId} loanIntent={compactOnMobile}
-          updating={updating} showTermsMatch={compactOnMobile}
-          items={offers.map((offer, index) => {
+      {shouldRenderList && (
+        <MfoOfferList
+          pageSlug={pageSlug}
+          calcSegment="direct"
+          metrikaCounterId={metrikaCounterId}
+          loanIntent={compactOnMobile}
+          updating={updating}
+          showTermsMatch={compactOnMobile}
+          referenceItems={hybridReferenceItems}
+          forceNoEbsMkk={requireNoEbsMkk}
+          items={(offers ?? []).map((offer, index) => {
             const repayment = compactOnMobile && displayTerms ? estimateMfoOfferRepayment(offer, displayTerms) : undefined;
             const offerTerms = repayment ?? displayTerms;
             const zeroPercentApplied = offerTerms !== null && isPresetZeroPercentEligible(offer, offerTerms);

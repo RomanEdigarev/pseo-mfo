@@ -12,6 +12,8 @@ type Transaction = Parameters<Parameters<typeof database.transaction>[0]>[0];
 
 const staticPageSlugs = new Set([
   'direct',
+  'home',
+  'zaimy-hub',
   'bankrotstvo',
   'pereplata-mfo',
   'podbor-zaima',

@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import { CbrComplaintsBadge } from '@/components/mfo/cbr-complaints-badge';
 import { MfoDirectoryFeedback } from '@/components/mfo/mfo-directory-feedback';
 import { MfoOfferList } from '@/components/mfo-offer-list';
 import { PartnerGoLink } from '@/components/partner-go-link';
@@ -46,12 +47,6 @@ export const revalidate = 86400;
 export const dynamicParams = true;
 
 const rubFmt = new Intl.NumberFormat('ru-RU');
-
-const COMPLAINT_TONE_CLASSES = {
-  emerald: 'border-emerald-200 bg-emerald-50 text-emerald-950',
-  amber: 'border-amber-200 bg-amber-50 text-amber-950',
-  rose: 'border-rose-200 bg-rose-50 text-rose-950',
-} as const;
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -183,11 +178,11 @@ export default async function MfoEntityPage({ params }: Props) {
                 : 'Исключена из реестра МФО ЦБ РФ'}
           </span>
 
-          <span
-            className={`inline-flex items-center rounded-lg border px-2.5 py-1 ${COMPLAINT_TONE_CLASSES[complaints.tone]}`}
-          >
-            {complaints.badgeText}
-          </span>
+          <CbrComplaintsBadge
+            indexValue={entity.complaints.indexValue}
+            periodLabel={entity.complaints.periodLabel}
+            size="md"
+          />
 
           <span className={`inline-flex items-center rounded-lg border px-2.5 py-1 ${ebsBadgeClass}`}>
             ЕБС-2027: {entity.regulation.ebsDeadline}

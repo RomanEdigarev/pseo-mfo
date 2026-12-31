@@ -18,6 +18,7 @@ export const sitePaths = {
   researchReform2027: '/issledovaniya/reforma-mfo-2026-2027',
 } as const;
 export const comparisonPath = '/kalkulyator/mfo-ili-kreditnaya-karta';
+export const creditCardsHubPath = '/zaimy/kreditnye-karty-s-lgotnym-periodom';
 export const documentBuilderPath = '/kalkulyator/konstruktor-zayavleniy';
 export const documentBuilderSlugs = [
   'otmena-sudebnogo-prikaza',

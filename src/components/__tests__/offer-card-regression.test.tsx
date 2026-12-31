@@ -144,12 +144,12 @@ describe('OfferCard and MfoOfferList regression (SEO-02 + SEO-CARD-01)', () => {
     );
 
     expect(html).toContain('data-offer-sort-toolbar');
-    expect(html).toContain('По умолчанию');
-    expect(html).toContain('Ставка / ПСК');
-    expect(html).toContain('Макс. сумма');
-    expect(html).toContain('Срок');
-    expect(html).toContain('Первый 0%');
-    expect(html).toContain('Стаж в ЦБ');
+    expect(html).toContain('Минимум жалоб ЦБ');
+    expect(html).toContain('Минимум переплаты');
+    expect(html).toContain('Минимальная ПСК');
+    expect(html).toContain('Ставка от 0%');
+    expect(html).toContain('Максимальная сумма');
+    expect(html).toContain('Максимальный срок');
     expect(html).toContain('Что влияет на порядок');
     expect(html).toContain('Порядок предложений зависит от параметров подбора и партнёрских условий');
     expect(html).toContain('/metodologiya');

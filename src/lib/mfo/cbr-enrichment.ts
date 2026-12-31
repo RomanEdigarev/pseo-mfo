@@ -4,7 +4,7 @@ import { resolveEbsStatus } from '@/lib/cbr/check-mfo';
 import { normalizeInn, toUnicodeDomain } from '@/lib/cbr/normalize';
 import type { MfoStatus, MfoType } from '@/lib/cbr/parse-mfo-xlsx';
 import { hasDatabaseUrl } from '@/lib/env';
-import { getPartnerMfoSlugByInn } from './directory-store';
+import { getMfoEntityByInn, getPartnerMfoSlugByInn } from './directory-store';
 
 export interface OfferCbrProfile {
   regNumber: string;
@@ -20,6 +20,8 @@ export interface OfferCbrProfile {
   ebsPhase: 'mandatory_active' | 'transition_countdown' | 'unknown';
   ebsBadge: string;
   dossierSlug?: string | null;
+  complaintsIndexValue?: number | null;
+  complaintsPeriodLabel?: string;
 }
 
 export interface CbrRegistryRowInput {
@@ -173,6 +175,7 @@ export function buildOfferCbrProfile(
         ? 'transition_countdown'
         : 'unknown';
   const normalizedInn = normalizeInn(registryRow.inn);
+  const directoryEntity = normalizedInn ? getMfoEntityByInn(normalizedInn) : null;
   const dossierSlug = normalizedInn ? getPartnerMfoSlugByInn(normalizedInn) : null;
 
   return {
@@ -189,6 +192,12 @@ export function buildOfferCbrProfile(
     ebsPhase,
     ebsBadge: ebs.badge,
     ...(dossierSlug ? { dossierSlug } : {}),
+    ...(directoryEntity
+      ? {
+          complaintsIndexValue: directoryEntity.complaints.indexValue,
+          complaintsPeriodLabel: directoryEntity.complaints.periodLabel,
+        }
+      : {}),
   };
 }
 

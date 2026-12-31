@@ -8,6 +8,7 @@ import { MfoScoringTool } from '@/app/kalkulyator/podbor-zaima/mfo-scoring-tool'
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
+import type { HybridReferenceMfoItem } from '@/lib/mfo/hybrid-catalog';
 import { filterIntentCatalog, getMfoIntentPreset, targetsNonResidents, usesPaymentSchedule } from '@/lib/mfo/intent';
 import type { PublicOffer } from '@/lib/offer-publication';
 import type { PublishedPage } from '@/lib/pseo/page-record';
@@ -18,13 +19,24 @@ function pageLocale(page: PublishedPage): EmptyOffersLocale {
   return page.contentJson.kind === 'mfo_intent' ? page.contentJson.locale ?? 'ru' : 'ru';
 }
 
-function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, catalog, emptyContext }: {
+function PresetScoring({
+  page,
+  metrikaCounterId,
+  compactOnMobile,
+  afterOffers,
+  catalog,
+  emptyContext,
+  hybridReferenceItems = [],
+  isBankruptcyFlagship = false,
+}: {
   page: PublishedPage;
   metrikaCounterId: number | null;
   compactOnMobile?: boolean;
   afterOffers?: ReactNode;
   catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
   emptyContext?: 'non_resident' | null;
+  hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  isBankruptcyFlagship?: boolean;
 }) {
   const { slug, contentJson, filterRulesJson: rules } = page;
   const example = contentJson.kind === 'mfo_intent' ? contentJson.costExample : undefined;
@@ -42,15 +54,28 @@ function PresetScoring({ page, metrikaCounterId, compactOnMobile, afterOffers, c
       preparedCatalog={catalog}
       locale={pageLocale(page)}
       emptyContext={context}
+      hybridReferenceItems={hybridReferenceItems}
+      isBankruptcyFlagship={isBankruptcyFlagship}
     />
   );
 }
 
-export async function LoanIntentTools({ page, afterOffers, catalog, partnerOffers }: {
+export async function LoanIntentTools({
+  page,
+  afterOffers,
+  catalog,
+  partnerOffers,
+  hybridReferenceItems = [],
+  isBankruptcyFlagship = false,
+  deferOverdueSimulator = false,
+}: {
   page: PublishedPage;
   afterOffers?: ReactNode;
   catalog?: Awaited<ReturnType<typeof loadMfoCatalog>>;
   partnerOffers?: readonly PublicOffer[] | null;
+  hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  isBankruptcyFlagship?: boolean;
+  deferOverdueSimulator?: boolean;
 }) {
   const { defaultCalculator } = page.filterRulesJson;
   const preset = getMfoIntentPreset(page.filterRulesJson, page.contentJson.kind === 'mfo_intent' ? page.contentJson.costExample : undefined);
@@ -79,8 +104,16 @@ export async function LoanIntentTools({ page, afterOffers, catalog, partnerOffer
     ? filterIntentCatalog(catalog, preset, page.slug).filter(usesPaymentSchedule) : [];
   return (
     <>
-      <PresetScoring page={page} metrikaCounterId={metrikaCounterId} catalog={catalog} afterOffers={afterOffers} compactOnMobile
-        emptyContext={nonResident && installmentOffers.length === 0 ? 'non_resident' : null} />
+      <PresetScoring
+        page={page}
+        metrikaCounterId={metrikaCounterId}
+        catalog={catalog}
+        afterOffers={afterOffers}
+        compactOnMobile
+        emptyContext={nonResident && installmentOffers.length === 0 ? 'non_resident' : null}
+        hybridReferenceItems={hybridReferenceItems}
+        isBankruptcyFlagship={isBankruptcyFlagship}
+      />
       {installmentOffers.length > 0 && (
         <section className="mt-4 min-w-0" aria-labelledby="installment-offers-title">
           <h2 id="installment-offers-title" className="text-xl font-semibold">Займы с платежами по графику</h2>
@@ -89,8 +122,10 @@ export async function LoanIntentTools({ page, afterOffers, catalog, partnerOffer
             items={installmentOffers.map((offer, index) => ({ offer, position: index + 1, zeroPercentApplied: false }))} />
         </section>
       )}
-      <OverdueSimulator contractDate={new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)}
-        amountRub={preset.amountRub} termDays={preset.termDays} zeroPercent={preset.zeroPercentOnly ?? false} />
+      {!deferOverdueSimulator && (
+        <OverdueSimulator contractDate={new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)}
+          amountRub={preset.amountRub} termDays={preset.termDays} zeroPercent={preset.zeroPercentOnly ?? false} />
+      )}
       {defaultCalculator !== 'mfo_scoring' && (
         <details className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
           <summary className="min-h-11 cursor-pointer py-2 text-xl font-semibold text-teal-900">

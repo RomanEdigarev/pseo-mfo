@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeInn } from '@/lib/cbr/normalize';
 import { getMfoDirMaxWave } from '@/lib/env';
@@ -10,6 +10,8 @@ import {
 import type { MfoEntity, MfoSearchIndexItem, MfoSliceKey } from './types';
 
 interface DirectoryCache {
+  entitiesMtimeMs: number | null;
+  searchIndexMtimeMs: number | null;
   entities: MfoEntity[];
   searchIndex: MfoSearchIndexItem[];
   bySlug: Map<string, MfoEntity>;
@@ -32,8 +34,16 @@ function resolveDataFile(filename: string): string | null {
   return null;
 }
 
-function loadRawEntities(): MfoEntity[] {
-  const filePath = resolveDataFile('mfo-entities.json');
+function readFileMtimeMs(filePath: string | null): number | null {
+  if (!filePath) return null;
+  try {
+    return statSync(filePath).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+function loadRawEntities(filePath: string | null): MfoEntity[] {
   if (!filePath) return [];
   try {
     const raw = readFileSync(filePath, 'utf8');
@@ -44,8 +54,10 @@ function loadRawEntities(): MfoEntity[] {
   }
 }
 
-function loadRawSearchIndex(fallbackEntities: readonly MfoEntity[]): MfoSearchIndexItem[] {
-  const filePath = resolveDataFile('mfo-search-index.json');
+function loadRawSearchIndex(
+  filePath: string | null,
+  fallbackEntities: readonly MfoEntity[],
+): MfoSearchIndexItem[] {
   if (filePath) {
     try {
       const raw = readFileSync(filePath, 'utf8');
@@ -75,10 +87,21 @@ function loadRawSearchIndex(fallbackEntities: readonly MfoEntity[]): MfoSearchIn
 }
 
 function ensureCache(): DirectoryCache {
-  if (cache) return cache;
+  const entitiesPath = resolveDataFile('mfo-entities.json');
+  const searchIndexPath = resolveDataFile('mfo-search-index.json');
+  const entitiesMtimeMs = readFileMtimeMs(entitiesPath);
+  const searchIndexMtimeMs = readFileMtimeMs(searchIndexPath);
 
-  const entities = sortEntitiesForDirectory(loadRawEntities());
-  const searchIndex = loadRawSearchIndex(entities);
+  if (
+    cache &&
+    cache.entitiesMtimeMs === entitiesMtimeMs &&
+    cache.searchIndexMtimeMs === searchIndexMtimeMs
+  ) {
+    return cache;
+  }
+
+  const entities = sortEntitiesForDirectory(loadRawEntities(entitiesPath));
+  const searchIndex = loadRawSearchIndex(searchIndexPath, entities);
   const bySlug = new Map<string, MfoEntity>();
   const byInn = new Map<string, MfoEntity>();
   const byOgrn = new Map<string, MfoEntity>();
@@ -101,6 +124,8 @@ function ensureCache(): DirectoryCache {
   const lastVerifiedAt = entities[0]?.lastVerifiedAt ?? '2026-12-30';
 
   cache = {
+    entitiesMtimeMs,
+    searchIndexMtimeMs,
     entities,
     searchIndex,
     bySlug,
@@ -164,6 +189,10 @@ export function getPartnerMfoSlugByInn(inn: string): string | null {
 
 export function getMfoMarketMedianAgeYears(): number {
   return ensureCache().marketMedianAgeYears;
+}
+
+export function getMfoDirectoryLastVerifiedAt(): string {
+  return ensureCache().lastVerifiedAt;
 }
 
 export interface MfoDirectoryStats {

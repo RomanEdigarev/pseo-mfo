@@ -5,11 +5,11 @@ import type { PublicOffer } from '@/lib/offer-publication';
 
 const complaintNumber = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 2,
-  maximumFractionDigits: 5,
+  maximumFractionDigits: 2,
 });
 
 export type OfferMatchFactsInput = PublicOffer &
-  Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'firstLoanPromotion'>>;
+  Partial<Pick<PublicMfoOffer, 'minTermDays' | 'maxTermDays' | 'firstLoanPromotion' | 'cbrProfile'>>;
 
 export type OfferMatchFacts = {
   matchesAmount: boolean;
@@ -17,6 +17,8 @@ export type OfferMatchFacts = {
   hasVerifiedZeroPromo: boolean;
   cbrVerifiedLabel: string;
   cbrComplaintsBadge: {
+    indexValue: number | null;
+    periodLabel: string;
     label: string;
     tone: 'green' | 'amber' | 'red';
     url: string;
@@ -54,13 +56,34 @@ export function getOfferMatchFacts(
     : 'Дата сверки не указана';
 
   const indicator = offer.category === 'mfo' ? getCbrComplaintIndicator(offer.inn) : null;
-  const cbrComplaintsBadge = indicator === null
+  const profileComplaints =
+    offer.category === 'mfo' && offer.cbrProfile && 'complaintsIndexValue' in offer.cbrProfile
+      ? {
+          value: offer.cbrProfile.complaintsIndexValue ?? null,
+          periodLabel: offer.cbrProfile.complaintsPeriodLabel ?? String(complaintsReport.year),
+        }
+      : null;
+
+  const resolvedComplaint =
+    indicator !== null
+      ? { value: indicator.value, periodLabel: String(complaintsReport.year) }
+      : profileComplaints;
+
+  const cbrComplaintsBadge = resolvedComplaint === null
     ? null
     : {
-        label: indicator.value === null
-          ? `Вне антирэнкинга жалоб ЦБ (${complaintsReport.year} г.)`
-          : `${complaintNumber.format(indicator.value)} жалоб на 100 тыс. договоров · ЦБ, ${complaintsReport.year}`,
-        tone: indicator.tone,
+        indexValue: resolvedComplaint.value,
+        periodLabel: resolvedComplaint.periodLabel,
+        label: resolvedComplaint.value === null
+          ? `Вне антирэнкинга жалоб ЦБ (${resolvedComplaint.periodLabel} г.)`
+          : `${complaintNumber.format(resolvedComplaint.value)} жалоб на 100 тыс. договоров · ЦБ, ${resolvedComplaint.periodLabel}`,
+        tone: resolvedComplaint.value === null
+          ? ('green' as const)
+          : resolvedComplaint.value <= 1
+            ? ('green' as const)
+            : resolvedComplaint.value <= 3
+              ? ('amber' as const)
+              : ('red' as const),
         url: complaintsReport.url,
       };
 

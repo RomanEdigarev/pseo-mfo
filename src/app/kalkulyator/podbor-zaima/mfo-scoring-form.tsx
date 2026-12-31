@@ -11,6 +11,7 @@ import { getExpensiveCreditThreshold, scorePreparedMfoOffers, type MfoScoringInp
 import { moneyInputPattern, rubInput } from '@/lib/form-values';
 import { sendMetrikaGoal } from '@/lib/metrika';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import type { HybridReferenceMfoItem } from '@/lib/mfo/hybrid-types';
 import type { PublicOffer } from '@/lib/offer-publication';
 import { defaultMfoScoringParams, payoutLabels, type MfoIntentPreset } from '@/lib/mfo/intent';
 import { creditHistoryLabels, incomeStabilityLabels, parseMfoScoringForm } from '@/lib/mfo/scoring-form';
@@ -43,7 +44,20 @@ function Field({ name, id = name, label, hint, ...props }: InputHTMLAttributes<H
 
 type Calculation = { input: MfoScoringInput; result: MfoScoringResult };
 
-export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCounterId, pageSlug = 'podbor-zaima', preset, compactOnMobile = false, afterOffers, locale, emptyContext }: {
+export function MfoScoringForm({
+  catalog,
+  alternatives = [],
+  today,
+  metrikaCounterId,
+  pageSlug = 'podbor-zaima',
+  preset,
+  compactOnMobile = false,
+  afterOffers,
+  locale,
+  emptyContext,
+  hybridReferenceItems = [],
+  isBankruptcyFlagship = false,
+}: {
   catalog: PublicMfoOffer[] | null;
   alternatives?: PublicOffer[];
   afterOffers?: ReactNode;
@@ -54,6 +68,8 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
   compactOnMobile?: boolean;
   locale?: EmptyOffersLocale;
   emptyContext?: 'non_resident';
+  hybridReferenceItems?: readonly HybridReferenceMfoItem[];
+  isBankruptcyFlagship?: boolean;
 }) {
   const { amountRub, termDays } = preset ?? defaultMfoScoringParams;
   const [ready, setReady] = useState(false);
@@ -78,11 +94,14 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
     sbp: preset?.payoutMethod === 'sbp',
     noCalls: Boolean(preset?.noPhoneCallsOnly),
   };
+  const isHybridLayout = Boolean(preset && hybridReferenceItems.length > 0);
   const showPreview = Boolean(preset && !calculation);
   const selectedTerms = summaryAmount === null || summaryTerm === null
     ? null : { amountRub: summaryAmount, termDays: summaryTerm };
   const updateFilter = { zeroPercent: setZeroPercent, sbp: setSbp, noCalls: setNoCalls };
-  const rightColumn = 'min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1';
+  const rightColumn = isHybridLayout
+    ? 'min-w-0'
+    : 'min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1';
   const showPresetLabels = preset && (preset.payoutMethod && preset.payoutMethod !== 'sbp' ||
     preset.roundTheClockOnly || preset.badCreditOk || preset.minAmountRub || preset.maxAmountRub);
   const promoEligibility = (
@@ -166,9 +185,17 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
       onChange={(event) => calculate(event, false)}
       onReset={reset}
       autoComplete="off" aria-labelledby="scoring-form-title"
-      className={`ym-hide-content ym-disable-submit mt-6 grid items-start lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 ${compactOnMobile ? 'max-md:mt-3' : ''}`}
+      className={`ym-hide-content ym-disable-submit mt-6 grid items-start ${
+        isHybridLayout
+          ? 'grid-cols-1 gap-y-4'
+          : 'lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8'
+      } ${compactOnMobile ? 'max-md:mt-3' : ''}`}
     >
-      <div className={`min-w-0 rounded-t-2xl border border-slate-200 bg-white lg:col-start-1 lg:row-start-1 ${showPreview ? 'rounded-b-2xl lg:rounded-b-none lg:border-b-0' : 'border-b-0'} ${compactOnMobile ? 'group/parameters px-3 py-1.5 md:p-6' : 'p-4 sm:p-6'}`}>
+      <div className={`min-w-0 rounded-t-2xl border border-slate-200 bg-white ${
+        isHybridLayout
+          ? 'rounded-2xl p-3 sm:p-4'
+          : `lg:col-start-1 lg:row-start-1 ${showPreview ? 'rounded-b-2xl lg:rounded-b-none lg:border-b-0' : 'border-b-0'} ${compactOnMobile ? 'group/parameters px-3 py-1.5 md:p-6' : 'p-4 sm:p-6'}`
+      }`}>
         <h2 id="scoring-form-title" ref={formHeading} tabIndex={-1} className={`text-xl font-semibold sm:text-2xl ${compactOnMobile ? 'max-md:sr-only' : ''}`}>Параметры займа</h2>
         {compactOnMobile && (
           <details ref={parametersDisclosure} className="group/disclosure md:hidden">
@@ -233,19 +260,35 @@ export function MfoScoringForm({ catalog, alternatives = [], today, metrikaCount
       </div>
 
       {preset && showPreview && (
-        <div className={`${rightColumn} my-4 lg:my-0 ${compactOnMobile ? 'max-md:my-3' : ''}`}>
-          <a href="#scoring-personal-data" className={`${assessmentLink} mb-2 lg:hidden ${compactOnMobile ? 'max-md:hidden' : ''}`}>Перейти к данным для оценки</a>
-          <IntentOffers catalog={catalog} preset={preset} pageSlug={pageSlug} metrikaCounterId={metrikaCounterId}
-            compactOnMobile={compactOnMobile} loanTerms={compactOnMobile ? selectedTerms : undefined}
+        <div className={`${rightColumn} ${isHybridLayout ? 'my-0' : `my-4 lg:my-0 ${compactOnMobile ? 'max-md:my-3' : ''}`}`}>
+          {!isHybridLayout && (
+            <a href="#scoring-personal-data" className={`${assessmentLink} mb-2 lg:hidden ${compactOnMobile ? 'max-md:hidden' : ''}`}>Перейти к данным для оценки</a>
+          )}
+          <IntentOffers
+            catalog={catalog}
+            preset={preset}
+            pageSlug={pageSlug}
+            metrikaCounterId={metrikaCounterId}
+            compactOnMobile={compactOnMobile}
+            loanTerms={compactOnMobile ? selectedTerms : undefined}
             preferences={compactOnMobile ? { zeroPercent, sbp, noCalls } : undefined}
-            emptyContext={emptyContext} locale={locale}
+            emptyContext={emptyContext}
+            locale={locale}
+            hybridReferenceItems={hybridReferenceItems}
+            isBankruptcyFlagship={isBankruptcyFlagship}
           />
           {afterOffers}
-          {compactOnMobile && <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>}
+          {!isHybridLayout && compactOnMobile && (
+            <a href="#scoring-personal-data" className={`${assessmentLink} mt-2 md:hidden`}>Перейти к данным для оценки</a>
+          )}
         </div>
       )}
 
-      <div className={`min-w-0 rounded-b-2xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-start-1 lg:row-start-2 ${showPreview ? 'rounded-t-2xl lg:rounded-t-none lg:border-t-0 lg:pt-0' : 'border-t-0 pt-0 sm:pt-0'}`}>
+      <div className={`min-w-0 rounded-b-2xl border border-slate-200 bg-white p-4 sm:p-6 ${
+        isHybridLayout
+          ? 'rounded-2xl max-w-3xl'
+          : `lg:col-start-1 lg:row-start-2 ${showPreview ? 'rounded-t-2xl lg:rounded-t-none lg:border-t-0 lg:pt-0' : 'border-t-0 pt-0 sm:pt-0'}`
+      }`}>
         <fieldset disabled={!ready} className="min-w-0 space-y-5">
           <fieldset id="scoring-personal-data" className="min-w-0 border-t border-slate-200">
             <legend className="pr-3 font-semibold">Данные для оценки</legend>

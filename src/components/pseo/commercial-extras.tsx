@@ -2,13 +2,17 @@ import Link from 'next/link';
 import { getSiteOrigin } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import {
+  getComplaintsSortWeight,
+  type HybridReferenceMfoItem,
+} from '@/lib/mfo/hybrid-catalog';
 import { getIntentPreview, getMfoIntentPreset, maxIntentOffers, targetsNonResidents } from '@/lib/mfo/intent';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
 import { classifyIntentCohort, type IntentCohort } from '@/lib/mfo/related-intents';
 import type { CreditOffer, PublicOffer } from '@/lib/offer-publication';
 import { listPublishedPages } from '@/lib/pseo/load-page';
 import type { PublishedPage } from '@/lib/pseo/page-record';
-import { pseoPath } from '@/lib/pseo/urls';
+import { calculatorPaths, pseoPath } from '@/lib/pseo/urls';
 import { JsonLd } from './schema-page';
 
 export type AlternativeOfferCategory = 'credit_card' | 'refinance';
@@ -76,6 +80,15 @@ const COHORT_CHIPS: Record<IntentCohort, readonly ChipEntry[]> = {
   ],
 };
 
+const BANKRUPTCY_EXTRA_CHIPS: ReadonlyArray<{ href: string; label: string }> = [
+  { href: pseoPath('mfo_intent', 'kreditnye-karty-posle-bankrotstva'), label: 'Кредитные карты после БФЛ' },
+  { href: pseoPath('mfo_intent', 's-vysokim-odobreniem'), label: 'С высоким одобрением' },
+  { href: '/mfo/bez-zhalob', label: 'МФО без жалоб ЦБ' },
+  { href: '/mfo/mkk', label: 'МКК без ЕБС до 2027' },
+  { href: calculatorPaths.bfl, label: 'Калькулятор банкротства' },
+  { href: calculatorPaths.mfo_scoring, label: 'Прескоринг шансов (0 ПДн)' },
+];
+
 export function selectCommercialChips(cohort: IntentCohort, published: ReadonlySet<string>): ChipEntry[] {
   return COHORT_CHIPS[cohort].filter(([slug]) => published.has(slug));
 }
@@ -94,18 +107,30 @@ export async function CommercialChips({
   const resolvedCohort = cohort ?? (page ? classifyIntentCohort(page.filterRulesJson, page.slug) : 'mfo_core');
   const published = publishedSlugs ?? new Set((await listPublishedPages('mfo_intent')).map(({ slug }) => slug));
   const chips = selectCommercialChips(resolvedCohort, published);
-  if (!chips.length) return null;
+  const extraChips = current === 'posle-bankrotstva' ? BANKRUPTCY_EXTRA_CHIPS : [];
+  if (!chips.length && !extraChips.length) return null;
+  const extraHrefs = new Set(extraChips.map((item) => item.href));
   return (
     <nav aria-label="Популярные подборки" className="mt-3 max-w-full min-w-0">
       <ul className="flex flex-nowrap gap-2 overflow-x-auto p-1">
-        {chips.map(([slug, label]) => (
-          <li key={slug} className="shrink-0">
-            <Link href={pseoPath('mfo_intent', slug)} aria-current={slug === current ? 'page' : undefined}
-              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-teal-800/20 bg-white px-3 text-sm font-medium text-teal-950 aria-[current=page]:bg-teal-100">
+        {extraChips.map(({ href, label }) => (
+          <li key={href} className="shrink-0">
+            <Link href={href}
+              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-teal-800/30 bg-teal-50/70 px-3 text-sm font-medium text-teal-950 hover:bg-teal-100/70">
               {label}
             </Link>
           </li>
         ))}
+        {chips
+          .filter(([slug]) => !extraHrefs.has(pseoPath('mfo_intent', slug)))
+          .map(([slug, label]) => (
+            <li key={slug} className="shrink-0">
+              <Link href={pseoPath('mfo_intent', slug)} aria-current={slug === current ? 'page' : undefined}
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-teal-800/20 bg-white px-3 text-sm font-medium text-teal-950 aria-[current=page]:bg-teal-100">
+                {label}
+              </Link>
+            </li>
+          ))}
       </ul>
     </nav>
   );
@@ -161,11 +186,13 @@ export async function LoanCollectionSchema({
   page,
   catalog,
   partnerOffers,
+  hybridReferenceItems = [],
   routeSlug,
 }: {
   page: PublishedPage;
   catalog?: PublicMfoOffer[] | null;
   partnerOffers?: readonly PublicOffer[] | null;
+  hybridReferenceItems?: readonly HybridReferenceMfoItem[];
   routeSlug?: string;
 }) {
   let offers: SchemaOffer[] = [];
@@ -184,11 +211,66 @@ export async function LoanCollectionSchema({
     offers = visiblePartnerOffers(page, available ?? []);
   }
 
-  // Пустая витрина не получает ItemList: в разметку попадают только видимые активные предложения.
-  if (offers.length === 0) return null;
-
   const origin = getSiteOrigin();
+  const maxSchemaItems = 20;
+  const remainingSlots = Math.max(0, maxSchemaItems - offers.length);
+  const topReferences = [...hybridReferenceItems]
+    .sort((a, b) => {
+      if (a.wave !== b.wave) return a.wave - b.wave;
+      const wDiff = getComplaintsSortWeight(a.complaints.indexValue) - getComplaintsSortWeight(b.complaints.indexValue);
+      if (wDiff !== 0) return wDiff;
+      return a.slug.localeCompare(b.slug);
+    })
+    .slice(0, remainingSlots);
+
+  // Пустая витрина не получает ItemList: в разметку попадают только видимые активные предложения.
+  if (offers.length === 0 && topReferences.length === 0) return null;
+
   const pageUrl = routeSlug ? `${origin}${pseoPath('mfo_intent', routeSlug)}` : undefined;
+
+  const offerItems = offers.map((offer, index) => {
+    const hasAmount = Number.isFinite(offer.minAmountRub)
+      && Number.isFinite(offer.maxAmountRub)
+      && offer.maxAmountRub > 0;
+    return {
+      '@type': 'ListItem',
+      position: index + 1,
+      item: {
+        '@type': offer.category === 'credit_card' ? 'CreditCard' : 'LoanOrCredit',
+        name: offer.title,
+        ...(isValidHttpUrl(offer.officialTermsUrl) && { url: offer.officialTermsUrl }),
+        currency: 'RUB',
+        ...(hasAmount && {
+          amount: {
+            '@type': 'MonetaryAmount',
+            currency: 'RUB',
+            minValue: offer.minAmountRub,
+            maxValue: offer.maxAmountRub,
+          },
+        }),
+        ...(offer.legalEntity && {
+          provider: {
+            '@type': 'Organization',
+            name: offer.legalEntity,
+          },
+        }),
+      },
+    };
+  });
+
+  const referenceItems = topReferences.map((ref, idx) => ({
+    '@type': 'ListItem',
+    position: offerItems.length + idx + 1,
+    item: {
+      '@type': 'FinancialService',
+      name: ref.displayName,
+      legalName: ref.legalName,
+      url: `${origin}/mfo/${ref.slug}`,
+      identifier: ref.regNumber,
+    },
+  }));
+
+  const itemListElement = [...offerItems, ...referenceItems];
 
   return (
     <JsonLd
@@ -200,36 +282,8 @@ export async function LoanCollectionSchema({
         ...(pageUrl && { url: pageUrl }),
         mainEntity: {
           '@type': 'ItemList',
-          numberOfItems: offers.length,
-          itemListElement: offers.map((offer, index) => {
-            const hasAmount = Number.isFinite(offer.minAmountRub)
-              && Number.isFinite(offer.maxAmountRub)
-              && offer.maxAmountRub > 0;
-            return {
-              '@type': 'ListItem',
-              position: index + 1,
-              item: {
-                '@type': offer.category === 'credit_card' ? 'CreditCard' : 'LoanOrCredit',
-                name: offer.title,
-                ...(isValidHttpUrl(offer.officialTermsUrl) && { url: offer.officialTermsUrl }),
-                currency: 'RUB',
-                ...(hasAmount && {
-                  amount: {
-                    '@type': 'MonetaryAmount',
-                    currency: 'RUB',
-                    minValue: offer.minAmountRub,
-                    maxValue: offer.maxAmountRub,
-                  },
-                }),
-                ...(offer.legalEntity && {
-                  provider: {
-                    '@type': 'Organization',
-                    name: offer.legalEntity,
-                  },
-                }),
-              },
-            };
-          }),
+          numberOfItems: itemListElement.length,
+          itemListElement,
         },
       }}
     />
