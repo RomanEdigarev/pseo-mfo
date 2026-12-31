@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Scale } from 'lucide-react';
 import { MetrikaCounter } from '@/components/metrika-counter';
 import { SchemaSiteRoot } from '@/components/pseo/schema-page';
+import { SiteHeaderSearch } from '@/components/site-header-search';
 import { getMetrikaCounterId } from '@/lib/env';
 import {
   calculatorPaths,
@@ -34,20 +35,23 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <SchemaSiteRoot />
         {metrikaCounterId !== null && <MetrikaCounter counterId={metrikaCounterId} />}
         <a href="#main" className="skip-link">Перейти к содержимому</a>
-        <header className="site-header border-b border-slate-200 bg-[#f7f8f5]">
-          <div className="page-container flex flex-wrap items-center justify-between gap-3 py-3.5 sm:gap-4 sm:py-5">
+        <header className="site-header relative border-b border-slate-200 bg-[#f7f8f5]">
+          <div className="page-container flex flex-wrap items-center justify-between gap-2 py-3.5 sm:gap-4 sm:py-5">
             <Link href="/" aria-label="Опора — главная" className="inline-flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900">
               <Scale aria-hidden="true" className="h-7 w-7 text-teal-800" />
               опора<span className="text-teal-700">.</span>
             </Link>
-            <nav aria-label="Основная навигация" className="site-navigation flex flex-wrap gap-x-3 gap-y-2 text-sm font-medium text-slate-700 sm:gap-x-5">
-              <Link href={clusterPaths.mfo_intent} className="font-semibold text-teal-900 hover:text-teal-700">Займы</Link>
-              <Link href={creditCardsHubPath} className="font-semibold text-teal-900 hover:text-teal-700">Карты</Link>
-              <Link href="/mfo" className="hover:text-teal-800 max-sm:hidden">Реестр МФО</Link>
-              <Link href={clusterPaths.calculator} className="hover:text-teal-800">Инструменты</Link>
-              <Link href={clusterPaths.bfl_city} className="hover:text-teal-800 max-sm:hidden">Банкротство</Link>
-              <Link href={sitePaths.about} className="site-navigation-about hover:text-teal-800 max-md:hidden">О сервисе</Link>
-            </nav>
+            <div className="flex items-center gap-2.5 sm:gap-4">
+              <nav aria-label="Основная навигация" className="site-navigation flex flex-wrap gap-x-3 gap-y-2 text-sm font-medium text-slate-700 sm:gap-x-5">
+                <Link href={clusterPaths.mfo_intent} className="font-semibold text-teal-900 hover:text-teal-700">Займы</Link>
+                <Link href={creditCardsHubPath} className="font-semibold text-teal-900 hover:text-teal-700">Карты</Link>
+                <Link href="/mfo" className="hover:text-teal-800 max-sm:hidden">Реестр МФО</Link>
+                <Link href={clusterPaths.calculator} className="hover:text-teal-800 max-sm:hidden">Инструменты</Link>
+                <Link href={clusterPaths.bfl_city} className="hover:text-teal-800 max-sm:hidden">Банкротство</Link>
+                <Link href={sitePaths.about} className="site-navigation-about hover:text-teal-800 max-md:hidden">О сервисе</Link>
+              </nav>
+              <SiteHeaderSearch />
+            </div>
           </div>
           <nav
             aria-label="Быстрые разделы"

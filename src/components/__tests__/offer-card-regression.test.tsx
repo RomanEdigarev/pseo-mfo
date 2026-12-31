@@ -1,9 +1,13 @@
+import { existsSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MfoOfferList } from '@/components/mfo-offer-list';
 import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
 import { OfferAdPopover } from '@/components/offer-ad-popover';
 import { OfferCard } from '@/components/offer-card';
+import type { OfferCardOffer } from '@/components/offer-card';
+import { OfferLogo } from '@/components/offer-logo';
 import { BankruptcyAftermathGuide } from '@/components/pseo/bankruptcy-aftermath-guide';
 import { CbrReferenceDirectory } from '@/components/pseo/cbr-reference-directory';
 import { DualPrescoringTeaser } from '@/components/pseo/dual-prescoring-teaser';
@@ -11,7 +15,7 @@ import { assertNoBlockedBrands, isBlockedBrandText, isMisleadingPromiseText } fr
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { OfferCbrProfile } from '@/lib/mfo/cbr-enrichment';
 import { buildOfferFeedbackSummary } from '@/lib/mfo/offer-feedback';
-import type { OfferCardOffer } from '@/components/offer-card';
+import { OFFER_LOGO_ASSETS, resolveOfferVisual } from '@/lib/mfo/offer-logos';
 
 const offer: PublicMfoOffer = {
   id: 17,
@@ -275,6 +279,55 @@ describe('OfferCard and MfoOfferList regression (SEO-02 + SEO-CARD-01)', () => {
     expect(html.indexOf('Оценивайте свои финансовые возможности и риски')).toBeLessThan(spoilerIdx);
     expect(html.slice(spoilerIdx)).toContain('Льготный период до 120 дней');
     expect(html).toContain('rel="noopener noreferrer nofollow sponsored"');
+  });
+
+  it('OfferLogo и OFFER_LOGO_ASSETS: все локальные логотипы существуют в public/, а бренды без файла получают монограмму', () => {
+    for (const [key, publicUrl] of Object.entries(OFFER_LOGO_ASSETS)) {
+      const diskPath = path.resolve(process.cwd(), 'public', publicUrl.replace(/^\//, ''));
+      expect(existsSync(diskPath), `Missing logo file for ${key}: ${diskPath}`).toBe(true);
+      const size = statSync(diskPath).size;
+      expect(size).toBeGreaterThan(100);
+      expect(size).toBeLessThan(250_000);
+      expect(isBlockedBrandText(publicUrl)).toBe(false);
+    }
+
+    const pigiVisual = resolveOfferVisual({ slug: 'pigi-mfo', title: 'Пиги.ру', category: 'mfo' });
+    expect(pigiVisual.kind).toBe('image');
+    if (pigiVisual.kind === 'image') {
+      expect(pigiVisual.src).toBe('/logos/offers/pigi.webp');
+    }
+
+    const baibolVisual = resolveOfferVisual({ slug: 'baibol-mfo', title: 'Байбол', category: 'mfo' });
+    expect(baibolVisual.kind).toBe('monogram');
+    if (baibolVisual.kind === 'monogram') {
+      expect(baibolVisual.letters).toBe('ББ');
+    }
+
+    const tbankVisual = resolveOfferVisual({ slug: 'tbank-kreditnaya-karta', title: 'Т-Банк — Платинум', category: 'credit_card' });
+    expect(tbankVisual.kind).toBe('monogram');
+    if (tbankVisual.kind === 'monogram') {
+      expect(tbankVisual.letters).toBe('Т');
+    }
+
+    const imgLogoHtml = renderToStaticMarkup(<OfferLogo slug="dobrozaim-mfo" title="Доброзайм" category="mfo" />);
+    expect(imgLogoHtml).toContain('data-offer-logo="image"');
+    expect(imgLogoHtml).toContain('src="/logos/offers/dobrozaim.svg"');
+
+    const cardWithLogoHtml = renderToStaticMarkup(
+      <OfferCard
+        offer={{ ...offer, slug: 'pigi-mfo', title: 'Пиги.ру' }}
+        pageSlug="posle-bankrotstva"
+        calcSegment="direct"
+        position={1}
+      />,
+    );
+    expect(cardWithLogoHtml).toContain('data-offer-logo="image"');
+    expect(cardWithLogoHtml).toContain('/logos/offers/pigi.webp');
+    expect(cardWithLogoHtml).toContain('МИР');
+    expect(cardWithLogoHtml).toContain('СБП');
+    expect(cardWithLogoHtml.indexOf('Полная стоимость кредита (займа)')).toBeLessThan(
+      cardWithLogoHtml.indexOf('Ставка'),
+    );
   });
 
   it('рендерит панель сортировки, поповер «Что влияет на порядок» со ссылкой на /metodologiya и кнопки «Сравнить»', () => {

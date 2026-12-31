@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, LoaderCircle, Search, ShieldAlert, X } from 'lucide-react';
+import { OfferLogo } from '@/components/offer-logo';
 import type { MfoSearchIndexItem } from '@/lib/mfo/types';
+import { formatShortLegalName } from '@/lib/search/site-search';
 
 function statusBadge(item: MfoSearchIndexItem) {
   if (item.status === 'active') {
@@ -135,22 +137,26 @@ export function MfoDirectorySearch({ totalEntities }: { totalEntities: number })
       {items.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200">
           {items.map((item) => {
-            const title = item.brandName || item.legalName;
+            const shortLegal = formatShortLegalName(item.legalName);
+            const title = item.brandName || shortLegal || item.legalName;
             return (
               <li key={item.slug}>
                 <Link
                   href={`/mfo/${item.slug}`}
-                  className="flex min-h-12 flex-wrap items-center justify-between gap-2 px-3.5 py-3 transition hover:bg-teal-50/50"
+                  className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3.5 py-3 transition hover:bg-teal-50/50"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900">{title}</p>
-                    {item.brandName && (
-                      <p className="truncate text-xs text-slate-600">{item.legalName}</p>
-                    )}
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      ИНН {item.inn || '—'} · Рег. ЦБ №{item.regNumber}
-                      {item.region && ` · ${item.region}`}
-                    </p>
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <OfferLogo slug={item.slug} title={title} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900">{title}</p>
+                      {item.brandName && (
+                        <p className="truncate text-xs text-slate-600">{shortLegal}</p>
+                      )}
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        ИНН {item.inn || '—'} · Рег. ЦБ №{item.regNumber}
+                        {item.region && ` · ${item.region}`}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {statusBadge(item)}

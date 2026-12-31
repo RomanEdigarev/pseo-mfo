@@ -1,10 +1,26 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronUp, LoaderCircle, ShieldCheck } from 'lucide-react';
+import {
+  BadgePercent,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  CreditCard,
+  LoaderCircle,
+  RefreshCw,
+  Scale,
+  ShieldCheck,
+  UserCheck,
+  Wallet,
+  Zap,
+} from 'lucide-react';
 import { CbrComplaintsBadge } from '@/components/mfo/cbr-complaints-badge';
 import { OfferAdPopover } from '@/components/offer-ad-popover';
 import { OfferFeedbackControl } from '@/components/offer-feedback-control';
+import { OfferLogo } from '@/components/offer-logo';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
@@ -41,27 +57,82 @@ export interface OfferCompareControl {
   onToggle: () => void;
 }
 
-function payoutText(offer: OfferCardOffer): string {
-  const methods = offer.payoutMethods ?? [];
-  const card = methods.some((method) => method === 'card_mir' || method === 'card_visa_mc');
-  const sbp = methods.includes('sbp');
-  if (card && (sbp || offer.hasSbp)) return 'Карта · СБП';
-  if (card) return 'На карту';
-  if (sbp) return 'СБП';
-  return offer.hasSbp ? 'Карта · СБП' : 'На карту';
+type FactKind = 'amount' | 'term' | 'payout' | 'age';
+
+interface OfferFactItem {
+  kind: FactKind;
+  label: string;
+  value: ReactNode;
 }
 
-function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string }> {
+function renderPayoutValue(offer: OfferCardOffer): ReactNode {
+  const methods = offer.payoutMethods ?? [];
+  const hasMir = methods.includes('card_mir') || methods.length === 0;
+  const hasCard =
+    methods.some((method) => method === 'card_mir' || method === 'card_visa_mc') ||
+    methods.length === 0;
+  const hasSbp = methods.includes('sbp') || offer.hasSbp;
+
+  if (offer.category === 'credit_card') {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <span>Онлайн</span>
+        <span className="rounded border border-emerald-200 bg-emerald-50 px-1 py-px text-[10px] font-bold leading-tight tracking-tight text-emerald-800">
+          МИР
+        </span>
+        {hasSbp && (
+          <span className="rounded border border-indigo-200 bg-indigo-50 px-1 py-px text-[10px] font-bold leading-tight tracking-tight text-indigo-800">
+            СБП
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span>{hasCard ? (hasSbp ? 'Карта' : 'На карту') : 'Перевод'}</span>
+      {hasMir && (
+        <span className="rounded border border-emerald-200 bg-emerald-50 px-1 py-px text-[10px] font-bold leading-tight tracking-tight text-emerald-800">
+          МИР
+        </span>
+      )}
+      {hasSbp && (
+        <span className="rounded border border-indigo-200 bg-indigo-50 px-1 py-px text-[10px] font-bold leading-tight tracking-tight text-indigo-800">
+          СБП
+        </span>
+      )}
+    </span>
+  );
+}
+
+function FactIcon({ kind }: { kind: FactKind }) {
+  const cls = 'size-3 shrink-0 text-slate-400';
+  switch (kind) {
+    case 'amount':
+      return <Wallet aria-hidden="true" className={cls} />;
+    case 'term':
+      return <Calendar aria-hidden="true" className={cls} />;
+    case 'payout':
+      return <CreditCard aria-hidden="true" className={cls} />;
+    case 'age':
+      return <UserCheck aria-hidden="true" className={cls} />;
+  }
+}
+
+function offerFacts(offer: OfferCardOffer): OfferFactItem[] {
   if (offer.category === 'bfl') return [];
-  const facts: Array<{ label: string; value: string }> = [];
+  const facts: OfferFactItem[] = [];
   const amountLabel = offer.category === 'credit_card' ? 'Лимит' : 'Сумма';
   if (offer.minAmountRub > 0) {
     facts.push({
+      kind: 'amount',
       label: amountLabel,
       value: `${rub.format(offer.minAmountRub)} – ${rub.format(offer.maxAmountRub)} ₽`,
     });
   } else if (offer.maxAmountRub > 0) {
     facts.push({
+      kind: 'amount',
       label: amountLabel,
       value: `до ${rub.format(offer.maxAmountRub)} ₽`,
     });
@@ -71,18 +142,15 @@ function offerFacts(offer: OfferCardOffer): Array<{ label: string; value: string
       offer.minTermDays === offer.maxTermDays
         ? `${offer.minTermDays} дн.`
         : `${offer.minTermDays} – ${offer.maxTermDays} дней`;
-    facts.push({ label: 'Срок', value: term });
+    facts.push({ kind: 'term', label: 'Срок', value: term });
   }
-  if (offer.category === 'credit_card') {
-    facts.push({
-      label: 'Оформление',
-      value: offer.hasSbp ? 'Онлайн · переводы СБП' : 'Онлайн на карту',
-    });
-  } else {
-    facts.push({ label: 'Получение', value: payoutText(offer) });
-  }
+  facts.push({
+    kind: 'payout',
+    label: offer.category === 'credit_card' ? 'Оформление' : 'Получение',
+    value: renderPayoutValue(offer),
+  });
   if (offer.ageMin != null && offer.ageMax != null) {
-    facts.push({ label: 'Возраст', value: `${offer.ageMin} – ${offer.ageMax} лет` });
+    facts.push({ kind: 'age', label: 'Возраст', value: `${offer.ageMin} – ${offer.ageMax} лет` });
   }
   return facts;
 }
@@ -130,25 +198,56 @@ export function OfferCard({
   const complaints = matchFacts.cbrComplaintsBadge;
   const profile = offer.approvalProfile;
 
-  // Короткие бейджи шапки (до 3 штук)
-  const headerBadges: Array<{ label: string; tone: 'emerald' | 'teal' | 'slate' }> = [];
+  // Короткие бейджи шапки (до 3 штук) с компактными иконками
+  type BadgeIconKind = 'shield' | 'percent' | 'zap' | 'card' | 'refinance' | 'bfl' | 'clock';
+  const headerBadges: Array<{
+    label: string;
+    tone: 'emerald' | 'teal' | 'slate';
+    icon: BadgeIconKind;
+  }> = [];
   if (offer.category === 'mfo') {
     if (cbrProfile) {
-      headerBadges.push({ label: cbrProfile.mfoTypeLabel, tone: 'emerald' });
+      headerBadges.push({ label: cbrProfile.mfoTypeLabel, tone: 'emerald', icon: 'shield' });
     }
     if (zeroPercentApplied) {
       headerBadges.push({
         label: offer.firstLoanPromotion?.availableForRepeat ? '0% в срок' : '0% первый',
         tone: 'teal',
+        icon: 'percent',
       });
     }
     if (offer.hasSbp) {
-      headerBadges.push({ label: 'СБП', tone: 'slate' });
+      headerBadges.push({ label: 'СБП', tone: 'slate', icon: 'zap' });
     }
   } else {
-    headerBadges.push({ label: categoryLabels[offer.category], tone: 'slate' });
-    if (offer.hasSbp) headerBadges.push({ label: 'СБП', tone: 'teal' });
-    if (offer.isRoundTheClock) headerBadges.push({ label: '24/7', tone: 'slate' });
+    const catIcon: BadgeIconKind =
+      offer.category === 'credit_card'
+        ? 'card'
+        : offer.category === 'refinance'
+          ? 'refinance'
+          : 'bfl';
+    headerBadges.push({ label: categoryLabels[offer.category], tone: 'slate', icon: catIcon });
+    if (offer.hasSbp) headerBadges.push({ label: 'СБП', tone: 'teal', icon: 'zap' });
+    if (offer.isRoundTheClock) headerBadges.push({ label: '24/7', tone: 'slate', icon: 'clock' });
+  }
+
+  function renderBadgeIcon(icon: BadgeIconKind) {
+    switch (icon) {
+      case 'shield':
+        return <ShieldCheck aria-hidden="true" className="size-3 shrink-0 text-emerald-700" />;
+      case 'percent':
+        return <BadgePercent aria-hidden="true" className="size-3 shrink-0 text-teal-700" />;
+      case 'zap':
+        return <Zap aria-hidden="true" className="size-3 shrink-0 text-indigo-600" />;
+      case 'card':
+        return <CreditCard aria-hidden="true" className="size-3 shrink-0 text-slate-500" />;
+      case 'refinance':
+        return <RefreshCw aria-hidden="true" className="size-3 shrink-0 text-slate-500" />;
+      case 'bfl':
+        return <Scale aria-hidden="true" className="size-3 shrink-0 text-slate-500" />;
+      case 'clock':
+        return <Clock aria-hidden="true" className="size-3 shrink-0 text-slate-500" />;
+    }
   }
 
   const facts = offerFacts(offer);
@@ -183,33 +282,34 @@ export function OfferCard({
         data-offer-click-area={Boolean(application) || undefined}
         className={`${compactOnMobile ? 'p-3 sm:p-4' : 'p-4 sm:p-5'} ${application ? 'cursor-pointer' : ''}`}
       >
-        {/* 1. Шапка: Строка 1 — бренд + короткие бейджи слева, «Реклама ⓘ» справа */}
+        {/* 1. Шапка: Строка 1 — логотип + бренд + короткие бейджи слева, «Реклама ⓘ» справа */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h4 className="min-w-0 text-lg font-bold leading-tight text-slate-900 sm:text-xl">
-              {offer.title}
-            </h4>
-            {headerBadges.length > 0 && (
-              <ul className="flex flex-wrap items-center gap-1">
-                {headerBadges.slice(0, 3).map((badge) => (
-                  <li
-                    key={badge.label}
-                    className={
-                      badge.tone === 'emerald'
-                        ? 'inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-950'
-                        : badge.tone === 'teal'
-                          ? 'rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-950'
-                          : 'rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600'
-                    }
-                  >
-                    {badge.tone === 'emerald' && (
-                      <ShieldCheck aria-hidden="true" className="size-3 shrink-0 text-emerald-700" />
-                    )}
-                    {badge.label}
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <OfferLogo slug={offer.slug} title={offer.title} category={offer.category} size="md" />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <h4 className="min-w-0 text-lg font-bold leading-tight text-slate-900 sm:text-xl">
+                {offer.title}
+              </h4>
+              {headerBadges.length > 0 && (
+                <ul className="flex flex-wrap items-center gap-1">
+                  {headerBadges.slice(0, 3).map((badge) => (
+                    <li
+                      key={badge.label}
+                      className={
+                        badge.tone === 'emerald'
+                          ? 'inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-950'
+                          : badge.tone === 'teal'
+                            ? 'inline-flex items-center gap-0.5 rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-950'
+                            : 'inline-flex items-center gap-0.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700'
+                      }
+                    >
+                      {renderBadgeIcon(badge.icon)}
+                      {badge.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
           <OfferAdPopover legalEntity={offer.legalEntity} inn={offer.inn} erid={offer.erid} />
@@ -248,12 +348,13 @@ export function OfferCard({
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50 px-2.5 py-2 sm:px-3 sm:py-2.5">
                 {facts.map((fact) => (
                   <div key={fact.label} className="min-w-0">
-                    <dt className="text-[11px] leading-tight text-slate-500">
-                      {fact.label}
-                      {showTermsMatch && (fact.label === 'Сумма' || fact.label === 'Срок') && (
+                    <dt className="inline-flex items-center gap-1 text-[11px] leading-tight text-slate-500">
+                      <FactIcon kind={fact.kind} />
+                      <span>{fact.label}</span>
+                      {showTermsMatch && (fact.kind === 'amount' || fact.kind === 'term') && (
                         <span
                           data-offer-term-match
-                          className="ml-1 inline-flex rounded bg-teal-100 px-0.5 align-middle text-teal-900"
+                          className="ml-0.5 inline-flex rounded bg-teal-100 px-0.5 align-middle text-teal-900"
                           title="В пределах условий оффера"
                         >
                           <Check aria-hidden="true" className="size-2.5" />

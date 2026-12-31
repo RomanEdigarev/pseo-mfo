@@ -11,6 +11,7 @@ import {
 } from '@/components/mfo/vitrina-filter-bar';
 import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
 import { OfferCard } from '@/components/offer-card';
+import { OfferLogo } from '@/components/offer-logo';
 import { PartnerGoLink } from '@/components/partner-go-link';
 import {
   estimateMfoOfferRepayment,
@@ -563,7 +564,10 @@ export function MfoOfferList({
                     {comparedItems.map(({ offer }) => (
                       <th key={offer.id} scope="col" className="p-2.5 align-top font-bold text-slate-900">
                         <div className="flex items-start justify-between gap-2">
-                          <span>{offer.title}</span>
+                          <span className="inline-flex items-center gap-2">
+                            <OfferLogo slug={offer.slug} title={offer.title} category={offer.category} size="sm" />
+                            <span>{offer.title}</span>
+                          </span>
                           <button
                             type="button"
                             aria-label={`Убрать ${offer.title} из сравнения`}
