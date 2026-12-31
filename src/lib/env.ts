@@ -155,6 +155,18 @@ export function getIndexNowKey(): string | null {
   return key;
 }
 
+export function getMfoDirMaxWave(): 1 | 2 | 3 {
+  const raw = process.env.MFO_DIR_MAX_WAVE?.trim();
+  if (raw === '2') return 2;
+  if (raw === '3') return 3;
+  return 1;
+}
+
+export function getRevalidateSecret(): string | null {
+  const secret = process.env.REVALIDATE_SECRET?.trim();
+  return secret && secret.length >= 16 ? secret : null;
+}
+
 export function getSiteOrigin(): string {
   const { NEXT_PUBLIC_SITE_URL } = process.env;
   const result = siteOrigin.safeParse(NEXT_PUBLIC_SITE_URL || undefined);

@@ -53,6 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               <Link href={clusterPaths.calculator} className="hover:underline">Инструменты</Link>
               <Link href={calculatorPaths.fssp_pm} className="hover:underline">Калькулятор ФССП и ПМ</Link>
               <Link href={calculatorPaths.mfo_checker} className="hover:underline">Проверка МФО ЦБ</Link>
+              <Link href="/mfo" className="hover:underline">Реестр МФО</Link>
               <Link href={documentBuilderPath} className="hover:underline">Конструктор заявлений</Link>
               <Link href={sitePaths.researchReform2027} className="hover:underline">Реформа МФО 2027</Link>
               <Link href={clusterPaths.mfo_intent} className="hover:underline">Займы</Link>

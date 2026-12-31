@@ -28,6 +28,7 @@
     "seo:verify-indexnow": "tsx scripts/seo/verify-indexnow.ts",
     "seo:sync": "tsx scripts/seo/sync.ts",
     "seo:sync-cbr-mfo": "tsx scripts/seo/sync-cbr-mfo.ts",
+    "mfo:build": "tsx scripts/build-mfo-directory.ts",
     "seo:audit-index": "tsx scripts/seo/audit-index.ts",
     "seo:submit-indexnow": "tsx scripts/seo/submit-indexnow.ts",
     "seo:opportunities": "tsx scripts/seo/build-opportunities.ts",

@@ -23,7 +23,10 @@ services:
       retries: 5
 
   web:
-    build: .
+    build:
+      context: .
+      args:
+        MFO_DIR_MAX_WAVE: ${MFO_DIR_MAX_WAVE:-1}
     restart: unless-stopped
     mem_limit: 512m
     logging: *logging

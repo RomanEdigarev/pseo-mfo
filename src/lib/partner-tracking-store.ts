@@ -16,6 +16,7 @@ const staticPageSlugs = new Set([
   'pereplata-mfo',
   'podbor-zaima',
   'kalkulyator-kreditnoy-karty',
+  'mfo-directory',
 ]);
 
 async function updateEpc(tx: Transaction, offerId: number): Promise<void> {

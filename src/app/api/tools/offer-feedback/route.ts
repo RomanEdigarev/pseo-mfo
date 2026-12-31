@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { offerFeedbackEvents, offers } from '@/db/schema';
+import { getMfoEntityBySlug } from '@/lib/mfo/directory-store';
 import { offerFeedbackEventSchema } from '@/lib/mfo/offer-feedback';
 import { createRateLimiter, extractClientIp } from '@/lib/rate-limit';
 
@@ -53,7 +54,8 @@ export async function POST(request: Request) {
       .where(and(eq(offers.slug, parsed.data.offer_slug), eq(offers.isActive, true)))
       .limit(1);
 
-    if (!existing) {
+    const directoryEntity = existing ? null : getMfoEntityBySlug(parsed.data.offer_slug);
+    if (!existing && !directoryEntity) {
       return NextResponse.json(
         { error: 'Offer not found' },
         { status: 404, headers: { 'Cache-Control': 'no-store' } },

@@ -176,6 +176,14 @@ export function OfferCard({ offer, pageSlug, calcSegment, position, zeroPercentA
                     {cbrProfile.ebsBadge}
                   </a>
                 )}
+                {cbrProfile?.dossierSlug && (
+                  <a
+                    href={`/mfo/${cbrProfile.dossierSlug}`}
+                    className="inline-flex items-center font-medium text-teal-800 underline decoration-teal-700/40 underline-offset-2 hover:text-teal-950"
+                  >
+                    Досье в реестре ЦБ →
+                  </a>
+                )}
               </div>
             )}
             {facts.length > 0 && (

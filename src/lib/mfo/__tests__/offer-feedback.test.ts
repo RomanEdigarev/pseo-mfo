@@ -6,22 +6,16 @@ import {
 } from '../offer-feedback';
 
 describe('offerFeedbackEventSchema (zero-PII .strict() contract)', () => {
-  it('accepts valid approved and rejected payloads', () => {
-    expect(
-      offerFeedbackEventSchema.safeParse({
-        offer_slug: 'ekapusta-mfo',
-        page_slug: 'posle-bankrotstva',
-        outcome: 'approved',
-      }).success,
-    ).toBe(true);
-
-    expect(
-      offerFeedbackEventSchema.safeParse({
-        offer_slug: 'tbank-kreditnaya-karta',
-        page_slug: 'kreditnye-karty-posle-bankrotstva',
-        outcome: 'rejected',
-      }).success,
-    ).toBe(true);
+  it('accepts all 4 valid zero-PII outcomes (approved, rejected, approved_after_bfl, upsell_imposed)', () => {
+    for (const outcome of ['approved', 'rejected', 'approved_after_bfl', 'upsell_imposed']) {
+      expect(
+        offerFeedbackEventSchema.safeParse({
+          offer_slug: 'ekapusta-mfo',
+          page_slug: 'posle-bankrotstva',
+          outcome,
+        }).success,
+      ).toBe(true);
+    }
   });
 
   it('rejects invalid outcome, malformed slugs, and any extra PII fields', () => {
@@ -62,34 +56,42 @@ describe('offerFeedbackEventSchema (zero-PII .strict() contract)', () => {
 });
 
 describe('buildOfferFeedbackSummary', () => {
-  it('enforces MIN_FEEDBACK_DISPLAY_COUNT = 5 threshold cleanly', () => {
+  it('enforces MIN_FEEDBACK_DISPLAY_COUNT = 5 threshold cleanly across all 4 counters', () => {
     expect(MIN_FEEDBACK_DISPLAY_COUNT).toBe(5);
 
     expect(buildOfferFeedbackSummary(0, 0)).toEqual({
       approvedCount: 0,
       rejectedCount: 0,
+      approvedAfterBflCount: 0,
+      upsellImposedCount: 0,
       totalCount: 0,
       showCounts: false,
     });
 
-    expect(buildOfferFeedbackSummary(3, 1)).toEqual({
-      approvedCount: 3,
+    expect(buildOfferFeedbackSummary(2, 1, 1, 0)).toEqual({
+      approvedCount: 2,
       rejectedCount: 1,
+      approvedAfterBflCount: 1,
+      upsellImposedCount: 0,
       totalCount: 4,
       showCounts: false,
     });
 
-    expect(buildOfferFeedbackSummary(3, 2)).toEqual({
-      approvedCount: 3,
-      rejectedCount: 2,
+    expect(buildOfferFeedbackSummary(2, 1, 1, 1)).toEqual({
+      approvedCount: 2,
+      rejectedCount: 1,
+      approvedAfterBflCount: 1,
+      upsellImposedCount: 1,
       totalCount: 5,
       showCounts: true,
     });
 
-    expect(buildOfferFeedbackSummary(-4, 7)).toEqual({
+    expect(buildOfferFeedbackSummary(-4, 7, -1, 2)).toEqual({
       approvedCount: 0,
       rejectedCount: 7,
-      totalCount: 7,
+      approvedAfterBflCount: 0,
+      upsellImposedCount: 2,
+      totalCount: 9,
       showCounts: true,
     });
   });

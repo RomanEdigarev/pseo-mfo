@@ -4,6 +4,7 @@ import { resolveEbsStatus } from '@/lib/cbr/check-mfo';
 import { normalizeInn, toUnicodeDomain } from '@/lib/cbr/normalize';
 import type { MfoStatus, MfoType } from '@/lib/cbr/parse-mfo-xlsx';
 import { hasDatabaseUrl } from '@/lib/env';
+import { getPartnerMfoSlugByInn } from './directory-store';
 
 export interface OfferCbrProfile {
   regNumber: string;
@@ -18,6 +19,7 @@ export interface OfferCbrProfile {
   cbrSyncedAt: string;
   ebsPhase: 'mandatory_active' | 'transition_countdown' | 'unknown';
   ebsBadge: string;
+  dossierSlug?: string | null;
 }
 
 export interface CbrRegistryRowInput {
@@ -170,6 +172,8 @@ export function buildOfferCbrProfile(
       : ebs.phase === 'transition_countdown'
         ? 'transition_countdown'
         : 'unknown';
+  const normalizedInn = normalizeInn(registryRow.inn);
+  const dossierSlug = normalizedInn ? getPartnerMfoSlugByInn(normalizedInn) : null;
 
   return {
     regNumber: registryRow.regNumber.trim(),
@@ -184,6 +188,7 @@ export function buildOfferCbrProfile(
     cbrSyncedAt,
     ebsPhase,
     ebsBadge: ebs.badge,
+    ...(dossierSlug ? { dossierSlug } : {}),
   };
 }
 
