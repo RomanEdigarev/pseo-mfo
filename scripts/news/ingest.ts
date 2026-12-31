@@ -3,7 +3,7 @@ import { loadEnvConfig } from '@next/env';
 import { desc, gte } from 'drizzle-orm';
 import { cbrMfoRegistry, cbrRegistryEvents, cbrWarningList, newsSourcesRaw } from '@/db/schema';
 import { isIllegalLenderWarning } from '@/lib/cbr/registry-diff';
-import { hasDatabaseUrl } from '@/lib/env';
+import { getEnv, getNewsPipelineConfig, hasDatabaseUrl, resolveLlmProvider } from '@/lib/env';
 import { getAllMfoEntities } from '@/lib/mfo/directory-store';
 import {
   CBR_MFO_REGISTRY_PAGE_URL,
@@ -14,8 +14,9 @@ import {
 import { fetchOfficialArticleBody, fetchOfficialFeedItems } from '@/lib/news/sources';
 import { triageRawNewsItem, type ExistingNewsRef } from '@/lib/news/triage';
 import { computeSha256, getIsoWeekKey } from '@/lib/news/utils';
+import { discoverOfficialNewsViaWebSearch } from '@/lib/news/web-search-discovery';
 
-export type IngestStreamOption = 'all' | 'cbr-diff' | 'official-feeds';
+export type IngestStreamOption = 'all' | 'cbr-diff' | 'official-feeds' | 'web-search';
 
 export interface IngestCliArgs {
   stream: IngestStreamOption;
@@ -42,7 +43,7 @@ export function parseIngestArgs(argv: readonly string[]): IngestCliArgs {
       fetchBodies = false;
     } else if (arg === '--stream' && argv[i + 1]) {
       const val = argv[i + 1];
-      if (val !== 'all' && val !== 'cbr-diff' && val !== 'official-feeds') {
+      if (val !== 'all' && val !== 'cbr-diff' && val !== 'official-feeds' && val !== 'web-search') {
         throw new Error(`Invalid --stream value: ${val}`);
       }
       stream = val;
@@ -173,6 +174,11 @@ export async function runNewsIngest(argv: readonly string[] = process.argv.slice
     officialFeedsQueued: 0,
     officialFeedsSkipped: 0,
     officialFeedsFirewallBlocked: 0,
+    webSearchFound: 0,
+    webSearchQueued: 0,
+    webSearchSkipped: 0,
+    webSearchFirewallBlocked: 0,
+    webSearchErrors: [] as Array<{ topicId: string; error: string }>,
     feedErrors: [] as Array<{ sourceKey: string; error: string }>,
   };
 
@@ -401,6 +407,72 @@ export async function runNewsIngest(argv: readonly string[] = process.argv.slice
               documentNumber: triage.documentNumber,
               sourcePublishedAt: item.sourcePublishedAt,
               contentHash: computeSha256(`${item.titleRaw}\n${enrichedBody}`),
+              triageScore: triage.score,
+              triageCategory: triage.category,
+              triageStatus: triage.status,
+              triageReason: triage.reason,
+              matchedMetadataJson: triage.matchedMetadata,
+            })
+            .onConflictDoNothing();
+        }
+      }
+    }
+
+    // 3. Веб-поиск Google Search Grounding (Google AI Studio / Gemini)
+    const pipelineConfig = getNewsPipelineConfig();
+    const env = getEnv();
+    const canRunWebSearch =
+      args.stream === 'web-search' ||
+      (args.stream === 'all' &&
+        pipelineConfig.webSearchEnabled &&
+        (args.fixtures || (env.LLM_MOCK_MODE === 'false' && resolveLlmProvider(env) === 'gemini')));
+
+    if (canRunWebSearch) {
+      const discovered = await discoverOfficialNewsViaWebSearch({
+        days: args.days,
+        now,
+      });
+      summary.webSearchFound = discovered.items.length;
+      summary.webSearchErrors = discovered.errors;
+
+      for (const item of discovered.items) {
+        const triage = triageRawNewsItem(
+          {
+            externalUrl: item.externalUrl,
+            titleRaw: item.titleRaw,
+            summaryRaw: item.summaryRaw,
+            bodyRaw: item.bodyRaw,
+          },
+          existingRefs,
+        );
+
+        if (triage.status === 'queued') {
+          summary.webSearchQueued += 1;
+          existingRefs.push({
+            externalUrl: item.externalUrl,
+            titleRaw: item.titleRaw,
+            documentNumber: triage.documentNumber,
+          });
+        } else if (triage.status === 'rejected_firewall') {
+          summary.webSearchFirewallBlocked += 1;
+        } else {
+          summary.webSearchSkipped += 1;
+        }
+
+        if (canUseDb && dbModule) {
+          await dbModule.db
+            .insert(newsSourcesRaw)
+            .values({
+              stream: 'official_feed',
+              sourceKey: 'gemini_web_search',
+              externalId: item.externalId,
+              externalUrl: item.externalUrl,
+              titleRaw: item.titleRaw,
+              summaryRaw: item.summaryRaw,
+              bodyRaw: item.bodyRaw,
+              documentNumber: triage.documentNumber,
+              sourcePublishedAt: item.sourcePublishedAt,
+              contentHash: computeSha256(`${item.titleRaw}\n${item.bodyRaw}`),
               triageScore: triage.score,
               triageCategory: triage.category,
               triageStatus: triage.status,

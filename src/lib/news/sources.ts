@@ -5,7 +5,8 @@ export type OfficialSourceKey =
   | 'cbr_rss_press'
   | 'cbr_rss_news'
   | 'cbr_rss_events'
-  | 'pravo_gov_api';
+  | 'pravo_gov_api'
+  | 'gemini_web_search';
 
 export interface OfficialRawFeedItem {
   sourceKey: OfficialSourceKey;

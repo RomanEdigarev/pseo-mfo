@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { LEGAL_EVIDENCE_REGISTRY } from '@/lib/content/evidence';
-import { generateStructured } from '@/lib/llm';
+import { getNewsPipelineConfig } from '@/lib/env';
+import { isBlockedBrandText } from '@/lib/firewall-guard';
+import { generateStructuredWithGrounding } from '@/lib/llm';
 import type { BuiltNewsArticleDraft } from './cbr-digest-builder';
 import { ALLOWED_NEWS_INTENT_SLUGS, ALLOWED_NEWS_TOOL_PATHS } from './triage';
 import {
@@ -8,6 +10,7 @@ import {
   NewsArticleContentSchema,
   type NewsCategory,
   type NewsMatchedMetadata,
+  type NewsSourceRef,
 } from './types';
 import {
   clampText,
@@ -15,6 +18,7 @@ import {
   estimateReadingTimeMinutes,
   slugifyRu,
 } from './utils';
+import { isStrictOfficialSourceUrl } from './web-search-discovery';
 
 const LlmNewsDraftSchema = z.object({
   title: z.string().trim().min(30).max(75),
@@ -32,6 +36,7 @@ const LlmNewsDraftSchema = z.object({
   sections: NewsArticleContentSchema.shape.sections,
   borrowerActions: NewsArticleContentSchema.shape.borrowerActions,
   faq: NewsArticleContentSchema.shape.faq,
+  verifiedFactsFromSearch: z.array(z.string().trim().min(10).max(400)).max(8).optional(),
 });
 
 export type LlmNewsDraft = z.infer<typeof LlmNewsDraftSchema>;
@@ -46,6 +51,8 @@ export interface GenerateOfficialNewsInput {
   sourcePublishedAt: Date;
   category: NewsCategory;
   matchedMetadata: NewsMatchedMetadata;
+  /** Включить веб-поиск Google Search Grounding для уточнения дат и деталей документа (по умолчанию из NEWS_WEB_SEARCH_ENABLED). */
+  webSearch?: boolean;
 }
 
 function extractIsoDateCandidate(text: string): string | null {
@@ -158,18 +165,24 @@ export async function generateOfficialNewsDraft(
   const relevantFacts = LEGAL_EVIDENCE_REGISTRY.filter((f) =>
     input.matchedMetadata.evidenceFactIds.includes(f.id),
   );
+  const useWebSearch = input.webSearch ?? getNewsPipelineConfig().webSearchEnabled;
 
   const system = [
     'Ты — редактор финансового справочного портала «Опора» (Россия, YMYL-тематика: МФО, займы, БКИ, банкротство граждан).',
     'Твоя задача — подготовить нейтральный, юридически точный и практический разбор официального документа для заёмщика.',
+    useWebSearch
+      ? 'Если в исходном тексте недостаточно деталей (например, точной даты вступления в силу или номера указания ЦБ), используй встроенный веб-поиск Google Search по официальным источникам (cbr.ru, publication.pravo.gov.ru, sozd.duma.gov.ru) и перечисли найденные проверяемые факты в поле verifiedFactsFromSearch.'
+      : '',
     'СТРОГИЕ ЗАПРЕТЫ:',
-    '1. НЕ придумывай ни одной новой цифры, ставки, процента, даты или номера закона, которых нет в тексте первоисточника или в переданных фактах.',
+    '1. НЕ придумывай ни одной новой цифры, ставки, процента, даты или номера закона, которых нет в тексте первоисточника, переданных фактах или подтверждённой официальной выдаче поиска.',
     '2. НЕ используй обещания и рекламные превосходные степени («лучший», «гарантированно», «100% одобрение», «без отказа всем»).',
     '3. НЕ придумывай имена вымышленных юристов/экспертов и НЕ вставляй URL в текст (ссылки формируются программно).',
     '4. title должен быть от 35 до 68 символов, description — от 100 до 165 символов.',
     '5. В title и h1 обязательно отражай событийность (ЦБ, закон, дата, новый порядок), чтобы не каннибализировать коммерческие страницы подбора займов.',
-    'Верни строго JSON по схеме: { title, description, h1, lead, slugHint, effectiveDate (YYYY-MM-DD или null), keyFacts (3-4 буллита), sections (2-4 секции { heading, paragraphs }), borrowerActions (2-4 шага), faq (2-3 { question, answer }) }.',
-  ].join('\n');
+    'Верни строго JSON по схеме: { title, description, h1, lead, slugHint, effectiveDate (YYYY-MM-DD или null), keyFacts (3-4 буллита), sections (2-4 секции { heading, paragraphs }), borrowerActions (2-4 шага), faq (2-3 { question, answer }), verifiedFactsFromSearch (опционально массив кратких фактов из поиска) }.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const user = [
     `Рубрика: ${categoryMeta.name} (${input.category})`,
@@ -188,12 +201,13 @@ export async function generateOfficialNewsDraft(
 
   const mockData = buildDeterministicMockDraft(input);
 
-  const generated = await generateStructured({
+  const { data: generated, grounding } = await generateStructuredWithGrounding({
     system,
     user,
     schema: LlmNewsDraftSchema,
     temperature: 0.25,
-    maxCompletionTokens: 2000,
+    maxCompletionTokens: 2500,
+    webSearch: useWebSearch,
     mockData,
   });
 
@@ -202,19 +216,36 @@ export async function generateOfficialNewsDraft(
   const baseSlug = slugifyRu(generated.slugHint || generated.h1 || input.titleRaw, 78);
   const slug = baseSlug.includes(yearSuffix) ? baseSlug : slugifyRu(`${baseSlug}-${yearSuffix}`, 84);
 
+  const sources: NewsSourceRef[] = [
+    {
+      label: `${input.sourceLabel}${input.documentNumber ? ` (${input.documentNumber})` : ''}`,
+      url: input.sourceUrl,
+      ...(input.documentNumber ? { documentNumber: input.documentNumber } : {}),
+      publishedDate: publishedIsoDate,
+    },
+  ];
+  const seenSourceUrls = new Set<string>([input.sourceUrl]);
+
+  // Добавляем проверенные официальные ссылки из Google Search Grounding (исключая прокси Google и firewall).
+  for (const gSource of grounding.sources) {
+    if (sources.length >= 4) break;
+    const cleanUrl = gSource.url.replace(/#.*$/, '');
+    if (seenSourceUrls.has(cleanUrl)) continue;
+    if (!isStrictOfficialSourceUrl(cleanUrl)) continue;
+    if (isBlockedBrandText(gSource.title)) continue;
+    seenSourceUrls.add(cleanUrl);
+    sources.push({
+      label: clampText(gSource.title || 'Официальный источник', 140),
+      url: cleanUrl,
+    });
+  }
+
   const contentJson = NewsArticleContentSchema.parse({
     keyFacts: generated.keyFacts,
     sections: generated.sections,
     borrowerActions: generated.borrowerActions,
     faq: generated.faq,
-    sources: [
-      {
-        label: `${input.sourceLabel}${input.documentNumber ? ` (${input.documentNumber})` : ''}`,
-        url: input.sourceUrl,
-        ...(input.documentNumber ? { documentNumber: input.documentNumber } : {}),
-        publishedDate: publishedIsoDate,
-      },
-    ],
+    sources,
   });
 
   const allowedToolSet = new Set<string>(ALLOWED_NEWS_TOOL_PATHS);
@@ -234,6 +265,15 @@ export async function generateOfficialNewsDraft(
     contentJson,
   });
 
+  // Факты из поиска принимаются в эталон Citation Guard ТОЛЬКО если Google Search Grounding реально вернул источники.
+  const groundedSearchFacts =
+    grounding.usedWebSearch && grounding.sources.length > 0
+      ? [
+          ...(generated.verifiedFactsFromSearch ?? []).filter((f) => !isBlockedBrandText(f)),
+          ...grounding.sources.map((s) => s.title).filter((t) => !isBlockedBrandText(t)),
+        ]
+      : [];
+
   const referenceFactText = [
     input.titleRaw,
     input.summaryRaw,
@@ -241,6 +281,7 @@ export async function generateOfficialNewsDraft(
     input.documentNumber ?? '',
     publishedIsoDate,
     generated.effectiveDate ?? '',
+    ...groundedSearchFacts,
   ].join('\n');
 
   return {

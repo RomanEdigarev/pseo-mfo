@@ -132,21 +132,38 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url().refine((value) => /^postgres(ql)?:/.test(value), 'Expected PostgreSQL URL').optional(),
   NEXT_PUBLIC_SITE_URL: siteOrigin,
   NEXT_PUBLIC_METRIKA_ID: z.string().optional(),
+  LLM_PROVIDER: z.enum(['auto', 'gemini', 'openai']).default('auto'),
   LLM_API_KEY: z.string().optional(),
   LLM_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
   LLM_MODEL: z.string().default('openai/gpt-4o-mini'),
   LLM_MOCK_MODE: z.enum(['true', 'false']).default('true'),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta'),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  NEWS_WEB_SEARCH_ENABLED: z.enum(['true', 'false']).default('true'),
   POSTBACK_SECRET: z.string().min(32).optional(),
 }).superRefine((env, context) => {
   if (env.NODE_ENV === 'production' && !env.POSTBACK_SECRET) {
     context.addIssue({ code: 'custom', path: ['POSTBACK_SECRET'], message: 'Required in production' });
   }
-  if (env.LLM_MOCK_MODE === 'false' && !env.LLM_API_KEY) {
+  if (env.LLM_MOCK_MODE === 'false' && !env.LLM_API_KEY && !env.GEMINI_API_KEY) {
     context.addIssue({ code: 'custom', path: ['LLM_API_KEY'], message: 'Required for live LLM calls' });
   }
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
+
+export function resolveLlmProvider(env: AppEnv, requestedModel?: string): 'gemini' | 'openai' {
+  if (env.LLM_PROVIDER === 'gemini') return 'gemini';
+  if (env.LLM_PROVIDER === 'openai') return 'openai';
+  if (env.GEMINI_API_KEY) return 'gemini';
+  if (env.LLM_BASE_URL.includes('generativelanguage.googleapis.com')) return 'gemini';
+  const effectiveModel = (requestedModel ?? env.LLM_MODEL).toLowerCase();
+  if (effectiveModel.startsWith('gemini') || effectiveModel.startsWith('models/gemini')) {
+    return 'gemini';
+  }
+  return 'openai';
+}
 
 export function getIndexNowKey(): string | null {
   const key = process.env.INDEXNOW_KEY;
@@ -170,11 +187,13 @@ export function getRevalidateSecret(): string | null {
 export interface NewsPipelineConfig {
   autoPublishCbrDigest: boolean;
   minCategoryIndexCount: number;
+  webSearchEnabled: boolean;
   telegram: { botToken: string; chatId: string } | null;
 }
 
 export function getNewsPipelineConfig(): NewsPipelineConfig {
   const autoPublishCbrDigest = process.env.NEWS_AUTO_PUBLISH_CBR_DIGEST?.trim() === 'true';
+  const webSearchEnabled = process.env.NEWS_WEB_SEARCH_ENABLED?.trim() !== 'false';
   const rawMin = process.env.NEWS_MIN_CATEGORY_INDEX_COUNT?.trim();
   const parsedMin = rawMin && /^[1-9]\d{0,2}$/.test(rawMin) ? Number.parseInt(rawMin, 10) : 5;
   const botToken = process.env.NEWS_TELEGRAM_BOT_TOKEN?.trim();
@@ -182,6 +201,7 @@ export function getNewsPipelineConfig(): NewsPipelineConfig {
   return {
     autoPublishCbrDigest,
     minCategoryIndexCount: parsedMin,
+    webSearchEnabled,
     telegram: botToken && chatId ? { botToken, chatId } : null,
   };
 }

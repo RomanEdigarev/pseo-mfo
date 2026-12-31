@@ -24,6 +24,7 @@ export interface DraftCliArgs {
   stream: 'all' | 'cbr-diff' | 'official-feeds';
   dryRun: boolean;
   fixtures: boolean;
+  webSearch?: boolean;
 }
 
 export function parseDraftArgs(argv: readonly string[]): DraftCliArgs {
@@ -32,6 +33,7 @@ export function parseDraftArgs(argv: readonly string[]): DraftCliArgs {
   let stream: 'all' | 'cbr-diff' | 'official-feeds' = 'all';
   let dryRun = false;
   let fixtures = false;
+  let webSearch: boolean | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -39,6 +41,10 @@ export function parseDraftArgs(argv: readonly string[]): DraftCliArgs {
       dryRun = true;
     } else if (arg === '--fixtures') {
       fixtures = true;
+    } else if (arg === '--web-search') {
+      webSearch = true;
+    } else if (arg === '--no-web-search') {
+      webSearch = false;
     } else if (arg === '--limit' && argv[i + 1]) {
       const parsed = Number.parseInt(argv[i + 1] ?? '', 10);
       if (!Number.isFinite(parsed) || parsed < 1 || parsed > 50) {
@@ -65,7 +71,7 @@ export function parseDraftArgs(argv: readonly string[]): DraftCliArgs {
     }
   }
 
-  return { limit, rawId, stream, dryRun, fixtures };
+  return { limit, rawId, stream, dryRun, fixtures, webSearch };
 }
 
 const CbrDiffPayloadSchema = z.discriminatedUnion('kind', [
@@ -85,9 +91,33 @@ const CbrDiffPayloadSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-function sourceLabelFromKey(sourceKey: string): string {
+function sourceLabelFromRow(sourceKey: string, externalUrl: string): string {
   if (sourceKey === 'pravo_gov_api') return 'Официальный портал правовой информации';
-  return 'Банк России';
+  if (sourceKey.startsWith('cbr_')) return 'Банк России';
+  try {
+    const host = new URL(externalUrl).hostname.toLowerCase().replace(/^www\./, '');
+    if (host.endsWith('cbr.ru')) return 'Банк России';
+    if (host.endsWith('pravo.gov.ru')) return 'Официальный портал правовой информации';
+    if (host.endsWith('duma.gov.ru')) return 'Государственная Дума РФ';
+    if (host.endsWith('government.ru')) return 'Правительство РФ';
+    if (host.endsWith('fssp.gov.ru')) return 'ФССП России';
+    if (host.endsWith('nalog.gov.ru')) return 'ФНС России';
+    if (host.endsWith('fedresurs.ru')) return 'Федресурс';
+    if (host.endsWith('vsrf.ru')) return 'Верховный Суд РФ';
+    if (host.endsWith('rospotrebnadzor.ru')) return 'Роспотребнадзор';
+    if (host.endsWith('gosuslugi.ru')) return 'Госуслуги';
+    if (host.endsWith('consultant.ru')) return 'КонсультантПлюс';
+    if (host.endsWith('garant.ru')) return 'ГАРАНТ';
+    if (host.endsWith('interfax.ru')) return 'Интерфакс';
+    if (host.endsWith('tass.ru')) return 'ТАСС';
+    if (host.endsWith('ria.ru')) return 'РИА Новости';
+    if (host.endsWith('rbc.ru')) return 'РБК';
+    if (host.endsWith('kommersant.ru')) return 'Коммерсантъ';
+    if (host.endsWith('vedomosti.ru')) return 'Ведомости';
+  } catch {
+    // Fallback below
+  }
+  return 'Официальный источник';
 }
 
 export async function runNewsDraft(argv: readonly string[] = process.argv.slice(2)) {
@@ -285,7 +315,7 @@ export async function runNewsDraft(argv: readonly string[] = process.argv.slice(
           extractedLaws: [],
         };
         draft = await generateOfficialNewsDraft({
-          sourceLabel: sourceLabelFromKey(row.sourceKey),
+          sourceLabel: sourceLabelFromRow(row.sourceKey, row.externalUrl),
           sourceUrl: row.externalUrl,
           titleRaw: row.titleRaw,
           summaryRaw: row.summaryRaw,
@@ -294,6 +324,7 @@ export async function runNewsDraft(argv: readonly string[] = process.argv.slice(
           sourcePublishedAt: row.sourcePublishedAt,
           category,
           matchedMetadata: matched,
+          webSearch: args.webSearch,
         });
       }
 
