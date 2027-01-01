@@ -52,6 +52,17 @@ export interface MfoEntity {
     pskRange?: string | null;
     rateFrom?: number | null;
     erid?: string | null;
+    /** Дополнительные партнёрские бренды, работающие на том же юрлице ЦБ РФ (общий ИНН/регномер). */
+    additionalOffers?: Array<{
+      offerId: string;
+      offerSlug: string;
+      brandName: string;
+      minAmount: number;
+      maxAmount: number;
+      pskRange: string;
+      rateFrom: number;
+      erid: string;
+    }>;
   };
 
   lastVerifiedAt: string; // YYYY-MM-DD

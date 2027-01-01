@@ -15,8 +15,9 @@ import { newsArticlePath, newsHubPath, newsRssPath } from '@/lib/pseo/urls';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
   const origin = getSiteOrigin();
+  const list = await listPublishedNews({ page: 1, pageSize: 1 });
   return {
     title: 'Новости рынка займов, МФО, БКИ и законов о долгах | Опора',
     description:
@@ -28,7 +29,7 @@ export function generateMetadata(): Metadata {
       },
     },
     robots: {
-      index: true,
+      index: list.total > 0,
       follow: true,
       'max-image-preview': 'large',
     },

@@ -4,7 +4,7 @@ import { desc, eq } from 'drizzle-orm';
 import { newsArticles, pages, seoIndexnowEvents } from '@/db/schema';
 import { getIndexNowKey, getSiteOrigin, hasDatabaseUrl } from '@/lib/env';
 import { isBlockedBrandText } from '@/lib/firewall-guard';
-import { clusterPaths, newsArticlePath, pseoPath } from '@/lib/pseo/urls';
+import { clusterPaths, newsArticlePath, newsHubPath, pseoPath } from '@/lib/pseo/urls';
 import { pseoSlug } from '@/lib/pseo/page-record';
 import { computePseoPageContentHash, computeStaticPageContentHash } from '@/lib/seo/content-hash';
 import {
@@ -105,13 +105,23 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
           .from(newsArticles)
           .orderBy(desc(newsArticles.publishedAt));
 
+        let publishedNewsCount = 0;
         for (const item of dbNews) {
           if (isBlockedBrandText(item.slug)) continue;
+          const isPublished = item.status === 'published';
+          if (isPublished) publishedNewsCount += 1;
           const canonicalPath = newsArticlePath(item.slug);
           currentPagesMap.set(canonicalPath, {
             canonicalPath,
             contentHash: item.contentHash,
-            isPublished: item.status === 'published',
+            isPublished,
+          });
+        }
+        if (publishedNewsCount > 0) {
+          currentPagesMap.set(newsHubPath, {
+            canonicalPath: newsHubPath,
+            contentHash: computeStaticPageContentHash(newsHubPath, `${newsHubPath}:${publishedNewsCount}`),
+            isPublished: true,
           });
         }
       } catch {

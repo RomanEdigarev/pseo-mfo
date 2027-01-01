@@ -166,11 +166,14 @@ export async function getAllSitemapPaths(): Promise<string[]> {
     listAllPublishedNewsForIndex(500),
     getNewsCategoryStats(),
   ]);
-  const newsPaths = [
-    newsHubPath,
-    ...newsCategoryStats.filter((c) => c.indexable).map((c) => newsCategoryPath(c.category)),
-    ...newsArticlesList.map((a) => newsArticlePath(a.slug)),
-  ];
+  const newsPaths =
+    newsArticlesList.length > 0
+      ? [
+          newsHubPath,
+          ...newsCategoryStats.filter((c) => c.indexable).map((c) => newsCategoryPath(c.category)),
+          ...newsArticlesList.map((a) => newsArticlePath(a.slug)),
+        ]
+      : [];
   return [...new Set([...sections.flat().map((entry) => entry.path), ...newsPaths])].sort();
 }
 
@@ -194,12 +197,13 @@ function xmlResponse(root: 'sitemapindex' | 'urlset', entries: SitemapEntry[]) {
 }
 
 export async function serveSitemapIndex() {
-  const sections = await Promise.all(
-    sitemaps.map(async ({ cluster, path }) => ({ path, entries: await getSitemapEntries(cluster) })),
-  );
+  const [sections, publishedNewsSample] = await Promise.all([
+    Promise.all(sitemaps.map(async ({ cluster, path }) => ({ path, entries: await getSitemapEntries(cluster) }))),
+    listAllPublishedNewsForIndex(1),
+  ]);
   const indexEntries: SitemapEntry[] = [
     ...sections.filter(({ entries }) => entries.length > 0).map(({ path }) => ({ path })),
-    { path: newsSitemapPath },
+    ...(publishedNewsSample.length > 0 ? [{ path: newsSitemapPath }] : []),
   ];
   return xmlResponse('sitemapindex', indexEntries);
 }

@@ -305,22 +305,27 @@ async function main() {
     }
   }
 
-  // Index partner offers by INN (primary) and regNumber (fallback)
-  const partnerByInn = new Map<string, PartnerMfoDirectoryRecord>();
-  const partnerByReg = new Map<string, PartnerMfoDirectoryRecord>();
+  // Index partner offers by INN (primary) and regNumber (fallback), preserving all co-branded offers on the same legal entity
+  const partnersByInn = new Map<string, PartnerMfoDirectoryRecord[]>();
+  const partnersByReg = new Map<string, PartnerMfoDirectoryRecord[]>();
   let duplicatePartnerInns = 0;
   for (const partner of partnerInfo.records) {
     const inn = normalizeInn(partner.inn);
     if (inn) {
-      if (!partnerByInn.has(inn)) {
-        partnerByInn.set(inn, partner);
-      } else {
-        duplicatePartnerInns += 1;
+      const list = partnersByInn.get(inn) ?? [];
+      if (list.length > 0) duplicatePartnerInns += 1;
+      if (!list.some((existing) => existing.offerId === partner.offerId)) {
+        list.push(partner);
       }
+      partnersByInn.set(inn, list);
     }
     const reg = normalizeRegNumber(partner.regNumber);
-    if (reg && !partnerByReg.has(reg)) {
-      partnerByReg.set(reg, partner);
+    if (reg) {
+      const list = partnersByReg.get(reg) ?? [];
+      if (!list.some((existing) => existing.offerId === partner.offerId)) {
+        list.push(partner);
+      }
+      partnersByReg.set(reg, list);
     }
   }
 
@@ -373,16 +378,35 @@ async function main() {
     const regNumber = normalizeRegNumber(row.regNumber) ?? row.regNumber;
     const website = normalizeWebsiteUrl(row.officialDomains);
 
-    const partner =
-      (inn ? partnerByInn.get(inn) : undefined) ??
-      (regNumber ? partnerByReg.get(regNumber) : undefined) ??
-      null;
+    const matchedPartners: PartnerMfoDirectoryRecord[] = [];
+    const seenPartnerIds = new Set<string>();
+    for (const candidate of [
+      ...(inn ? partnersByInn.get(inn) ?? [] : []),
+      ...(regNumber ? partnersByReg.get(regNumber) ?? [] : []),
+    ]) {
+      if (!seenPartnerIds.has(candidate.offerId)) {
+        seenPartnerIds.add(candidate.offerId);
+        matchedPartners.push(candidate);
+      }
+    }
 
-    const brandName = partner?.brandName ?? null;
+    const partner = matchedPartners[0] ?? null;
+    const distinctBrandNames = [
+      ...new Set(matchedPartners.map((p) => p.brandName.trim()).filter(Boolean)),
+    ];
+    const brandName = distinctBrandNames.length > 0 ? distinctBrandNames.join(' / ') : null;
     const legalName = row.fullName.trim();
     const shortName = row.shortName?.trim() || null;
 
-    if (!isEntityFirewallSafe([legalName, shortName, brandName, website, partner?.preferredSlug])) {
+    if (
+      !isEntityFirewallSafe([
+        legalName,
+        shortName,
+        brandName,
+        website,
+        ...matchedPartners.map((p) => p.preferredSlug),
+      ])
+    ) {
       firewallExcluded += 1;
       continue;
     }
@@ -457,9 +481,25 @@ async function main() {
     }
 
     const isPartnerActive = Boolean(partner && status === 'active');
-    if (isPartnerActive && partner) {
-      matchedPartnerOfferIds.add(partner.offerId);
+    if (isPartnerActive) {
+      for (const matched of matchedPartners) {
+        matchedPartnerOfferIds.add(matched.offerId);
+      }
     }
+
+    const additionalOffers =
+      isPartnerActive && matchedPartners.length > 1
+        ? matchedPartners.slice(1).map((extra) => ({
+            offerId: extra.offerId,
+            offerSlug: extra.offerSlug,
+            brandName: extra.brandName,
+            minAmount: extra.minAmount,
+            maxAmount: extra.maxAmount,
+            pskRange: extra.pskRange,
+            rateFrom: extra.rateFrom,
+            erid: extra.erid,
+          }))
+        : undefined;
 
     entities.push({
       ogrn: ogrn || primaryKey,
@@ -503,6 +543,7 @@ async function main() {
             pskRange: partner.pskRange,
             rateFrom: partner.rateFrom,
             erid: partner.erid,
+            ...(additionalOffers ? { additionalOffers } : {}),
           }
         : {
             isPartner: false,

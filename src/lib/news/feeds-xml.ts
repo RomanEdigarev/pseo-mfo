@@ -19,27 +19,29 @@ export async function buildNewsSitemapXml(): Promise<string> {
     getNewsCategoryStats(),
   ]);
 
-  const entries: Array<{ loc: string; lastmod?: string }> = [
-    {
+  const entries: Array<{ loc: string; lastmod?: string }> = [];
+
+  if (articles.length > 0) {
+    entries.push({
       loc: new URL(newsHubPath, origin).href,
       lastmod: articles[0]?.updatedAt,
-    },
-  ];
+    });
 
-  for (const stat of categoryStats) {
-    if (stat.indexable) {
+    for (const stat of categoryStats) {
+      if (stat.indexable) {
+        entries.push({
+          loc: new URL(newsCategoryPath(stat.category), origin).href,
+          lastmod: stat.latestPublishedAt ?? undefined,
+        });
+      }
+    }
+
+    for (const article of articles) {
       entries.push({
-        loc: new URL(newsCategoryPath(stat.category), origin).href,
-        lastmod: stat.latestPublishedAt ?? undefined,
+        loc: new URL(newsArticlePath(article.slug), origin).href,
+        lastmod: article.updatedAt,
       });
     }
-  }
-
-  for (const article of articles) {
-    entries.push({
-      loc: new URL(newsArticlePath(article.slug), origin).href,
-      lastmod: article.updatedAt,
-    });
   }
 
   return [

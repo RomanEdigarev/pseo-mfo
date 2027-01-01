@@ -11,12 +11,15 @@ import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import type { PublicOffer } from '@/lib/offer-publication';
 import { pseoSlug, type PageCluster, type PageFilters } from '@/lib/pseo/page-record';
 import { getAllSitemapPaths } from '@/lib/pseo/sitemap';
+import { getNewsCategoryStats, listAllPublishedNewsForIndex } from '@/lib/news/store';
 import {
   calculatorPaths,
   clusterPaths,
   comparisonPath,
   documentBuilderPath,
   documentBuilderPaths,
+  newsArticlePath,
+  newsCategoryPath,
   newsHubPath,
   pseoPath,
   sitePaths,
@@ -252,6 +255,61 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
           clicks28d: s ? s.clicks : null,
         });
       }
+
+      const [publishedNews, newsCategoryStats] = await Promise.all([
+        listAllPublishedNewsForIndex(500),
+        getNewsCategoryStats(),
+      ]);
+
+      if (publishedNews.length > 0) {
+        const addNewsEntry = (canonicalPath: string, contentHash: string, publishedAt: string | null) => {
+          if (inputMap.has(canonicalPath)) return;
+          const y = yandexLatest.get(canonicalPath);
+          const g = googleLatest.get(canonicalPath);
+          const s = search28d.get(canonicalPath);
+          inputMap.set(canonicalPath, {
+            canonicalPath,
+            cluster: 'news',
+            wave: 'other',
+            publishedAt,
+            contentHash,
+            activeOffersCount: 0,
+            hasEmptyShowcase: false,
+            inSitemap: sitemapSet.has(canonicalPath),
+            declaredCanonical: new URL(canonicalPath, origin).href,
+            httpStatus: null,
+            redirectChain: [],
+            yandexInSearch: y ? y.verdict === 'IN_SEARCH' : null,
+            yandexExcludedReason: parseYandexExcludedReason(y?.excludedReason),
+            googleVerdict: g?.verdict ?? null,
+            googleCanonical: g?.canonicalSelected ?? null,
+            googleExcludedReason: g?.excludedReason ?? null,
+            lastCrawlAt: (g?.lastCrawlAt ?? y?.lastCrawlAt)?.toISOString() ?? null,
+            impressions28d: s ? s.impressions : null,
+            clicks28d: s ? s.clicks : null,
+          });
+        };
+
+        addNewsEntry(
+          newsHubPath,
+          computeStaticPageContentHash(newsHubPath, publishedNews[0]?.slug ?? newsHubPath),
+          publishedNews[0]?.publishedAt ?? null,
+        );
+
+        for (const stat of newsCategoryStats) {
+          if (!stat.indexable) continue;
+          const catPath = newsCategoryPath(stat.category);
+          addNewsEntry(
+            catPath,
+            computeStaticPageContentHash(catPath, `${stat.category}:${stat.count}`),
+            stat.latestPublishedAt,
+          );
+        }
+
+        for (const article of publishedNews) {
+          addNewsEntry(newsArticlePath(article.slug), article.contentHash, article.publishedAt);
+        }
+      }
     } finally {
       await db.$client.end();
     }
@@ -270,7 +328,6 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
       ...Object.values(clusterPaths),
       ...Object.values(calculatorPaths),
       comparisonPath,
-      newsHubPath,
       documentBuilderPath,
       ...Object.values(documentBuilderPaths),
       ...indexableLocalPages.map(({ row }) => row.canonicalPath),

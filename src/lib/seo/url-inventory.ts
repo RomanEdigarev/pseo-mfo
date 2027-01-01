@@ -234,7 +234,9 @@ export function buildUrlInventory(items: readonly UrlInventoryInputItem[]): UrlI
     .sort((a, b) => a.canonicalPath.localeCompare(b.canonicalPath));
 }
 
-export function getStaticInventoryPaths(): Array<{ canonicalPath: string; cluster: InventoryCluster }> {
+export function getStaticInventoryPaths(
+  options: { includeNewsHub?: boolean } = {},
+): Array<{ canonicalPath: string; cluster: InventoryCluster }> {
   const entries: Array<{ canonicalPath: string; cluster: InventoryCluster }> = [
     ...Object.values(sitePaths).map((canonicalPath) => ({ canonicalPath, cluster: 'site' as const })),
     { canonicalPath: clusterPaths.mfo_intent, cluster: 'mfo_intent' as const },
@@ -243,7 +245,7 @@ export function getStaticInventoryPaths(): Array<{ canonicalPath: string; cluste
     { canonicalPath: clusterPaths.calculator, cluster: 'calculator' as const },
     ...Object.values(calculatorPaths).map((canonicalPath) => ({ canonicalPath, cluster: 'calculator' as const })),
     { canonicalPath: comparisonPath, cluster: 'calculator' as const },
-    { canonicalPath: newsHubPath, cluster: 'news' as const },
+    ...(options.includeNewsHub ? [{ canonicalPath: newsHubPath, cluster: 'news' as const }] : []),
     { canonicalPath: documentBuilderPath, cluster: 'calculator' as const },
     ...Object.values(documentBuilderPaths).map((canonicalPath) => ({ canonicalPath, cluster: 'calculator' as const })),
   ];
