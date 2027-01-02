@@ -10,13 +10,19 @@ import {
   Landmark,
   ShieldCheck,
 } from 'lucide-react';
+import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import {
   SchemaBreadcrumbs,
   SchemaNewsArticle,
   SchemaPage,
 } from '@/components/pseo/schema-page';
-import { getSiteOrigin } from '@/lib/env';
+import { getMetrikaCounterId, getSiteOrigin } from '@/lib/env';
+import {
+  getContextualOfferCopy,
+  resolveNewsOfferPreset,
+} from '@/lib/monetization/contextual-offers';
+import { loadContextualOffers } from '@/lib/monetization/load-contextual-offers';
 import { getMfoEntityBySlug } from '@/lib/mfo/directory-store';
 import { getMfoDisplayName } from '@/lib/mfo/content';
 import { getPublishedNewsBySlug, listRelatedNews } from '@/lib/news/store';
@@ -128,7 +134,13 @@ export default async function NewsArticlePage({ params }: Props) {
   const article = await getPublishedNewsBySlug(slug);
   if (!article) notFound();
 
-  const related = await listRelatedNews(article, 4);
+  const offerPreset = resolveNewsOfferPreset(article.category, article.slug);
+  const [related, contextualOffers] = await Promise.all([
+    listRelatedNews(article, 4),
+    loadContextualOffers(offerPreset, 3),
+  ]);
+  const contextualCopy = getContextualOfferCopy(offerPreset);
+  const metrikaCounterId = getMetrikaCounterId();
   const categoryMeta = NEWS_CATEGORY_META[article.category];
   const canonicalPath = newsArticlePath(article.slug);
   const datePublishedIso = formatIsoWithMskOffset(article.publishedAt);
@@ -329,6 +341,18 @@ export default async function NewsArticlePage({ params }: Props) {
               ))}
             </ol>
           </section>
+
+          <ContextualOfferStrip
+            offers={contextualOffers}
+            pageSlug={`news-${article.slug}`}
+            calcSegment="news_article"
+            heading={contextualCopy.heading}
+            subheading={contextualCopy.subheading}
+            ctaHref={contextualCopy.ctaHref}
+            ctaLabel={contextualCopy.ctaLabel}
+            metrikaCounterId={metrikaCounterId}
+            layout="stack"
+          />
 
           {/* Мост к инструментам и подборкам */}
           {(tools.length > 0 || intents.length > 0) && (

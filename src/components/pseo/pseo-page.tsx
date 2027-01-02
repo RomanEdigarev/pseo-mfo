@@ -3,8 +3,14 @@ import Link from 'next/link';
 import { CollapsibleIntro } from '@/components/mfo/collapsible-intro';
 import { HybridComparisonTable } from '@/components/mfo/hybrid-comparison-table';
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
+import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
+import {
+  getContextualOfferCopy,
+  resolveScenarioOfferPreset,
+} from '@/lib/monetization/contextual-offers';
+import { loadContextualOffers } from '@/lib/monetization/load-contextual-offers';
 import { loadCbrReferenceDirectory } from '@/lib/mfo/cbr-reference-directory';
 import { getMfoDirectoryLastVerifiedAt } from '@/lib/mfo/directory-store';
 import {
@@ -182,6 +188,17 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
       ? await resolveCommercialNavChips({ current: routeSlug, page })
       : [];
   const metrikaCounterId = loanIntent && locale === 'ru' ? getMetrikaCounterId() : null;
+  const scenarioOfferPreset =
+    content.kind === 'scenario'
+      ? resolveScenarioOfferPreset(routeSlug ?? page.slug, filterRulesJson.categories)
+      : null;
+  const scenarioOffers = scenarioOfferPreset
+    ? await loadContextualOffers(scenarioOfferPreset, 3)
+    : [];
+  const scenarioOfferCopy = scenarioOfferPreset
+    ? getContextualOfferCopy(scenarioOfferPreset)
+    : null;
+  const scenarioMetrikaId = content.kind === 'scenario' ? getMetrikaCounterId() : null;
   const teaserPreset = loanIntent && locale === 'ru'
     ? getMfoIntentPreset(
         filterRulesJson,
@@ -344,6 +361,19 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-slate-700">{content.steps.map((item) => <li key={item}>{item}</li>)}</ol>
             </section>
             {contextLink && <p><PseoTextLink href={contextLink.href}>{contextLink.label}</PseoTextLink></p>}
+            {scenarioOfferCopy && scenarioOffers.length > 0 && (
+              <ContextualOfferStrip
+                offers={scenarioOffers}
+                pageSlug={page.slug}
+                calcSegment="scenario_guide"
+                heading={scenarioOfferCopy.heading}
+                subheading={scenarioOfferCopy.subheading}
+                ctaHref={scenarioOfferCopy.ctaHref}
+                ctaLabel={scenarioOfferCopy.ctaLabel}
+                metrikaCounterId={scenarioMetrikaId}
+                layout="stack"
+              />
+            )}
             <TextList heading="Что учесть" items={content.cautions} />
           </>}
           {!isBankruptcyFlagship && bankruptcyGuideSlug && (

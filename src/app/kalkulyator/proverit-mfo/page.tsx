@@ -5,6 +5,9 @@ import { MfoChecker } from '@/components/calculators/mfo-checker';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs, SchemaPage, SchemaWebApplication } from '@/components/pseo/schema-page';
 import { getCbrMarketSummary } from '@/lib/cbr/check-mfo';
+import { getMetrikaCounterId } from '@/lib/env';
+import { selectContextualOffers } from '@/lib/monetization/contextual-offers';
+import { loadContextualOfferPool } from '@/lib/monetization/load-contextual-offers';
 import {
   calculatorPaths,
   canonicalMetadata,
@@ -116,9 +119,10 @@ export default async function CheckMfoPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const [summary, resolvedParams] = await Promise.all([
+  const [summary, resolvedParams, offerPool] = await Promise.all([
     getCbrMarketSummary(),
     searchParams ? searchParams : Promise.resolve<Record<string, string | string[] | undefined>>({}),
+    loadContextualOfferPool(),
   ]);
 
   const rawQ = resolvedParams.q;
@@ -126,6 +130,8 @@ export default async function CheckMfoPage({
   const h1 = 'Проверка МФО по реестру и чёрному списку ЦБ РФ';
   const syncedDateLabel = formatSyncedAt(summary?.syncedAt ?? null);
   const verifiedAtDate = summary?.syncedAt ? summary.syncedAt.slice(0, 10) : '2026-12-29';
+  const fallbackOffers = selectContextualOffers(offerPool, 'mfo_alternative', 3);
+  const metrikaCounterId = getMetrikaCounterId();
 
   return (
     <main id="main" className="page-container py-7 sm:py-10">
@@ -182,7 +188,12 @@ export default async function CheckMfoPage({
       </header>
 
       {/* Интерактивная форма проверки (выше линии сгиба) */}
-      <MfoChecker initialQuery={initialQuery} />
+      <MfoChecker
+        initialQuery={initialQuery}
+        partnerMfoOffers={offerPool.mfoOffers}
+        fallbackOffers={fallbackOffers}
+        metrikaCounterId={metrikaCounterId}
+      />
 
       {/* SSR-виджет «Срез рынка МФО по данным ЦБ РФ» */}
       <section

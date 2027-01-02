@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { LegalDocumentBuilder } from '@/components/documents/document-builder';
+import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs, SchemaPage, SchemaWebApplication } from '@/components/pseo/schema-page';
 import {
@@ -12,6 +13,11 @@ import {
   isDocumentBuilderSlug,
 } from '@/lib/documents/registry';
 import { getMetrikaCounterId } from '@/lib/env';
+import {
+  getContextualOfferCopy,
+  resolveDocumentOfferPreset,
+} from '@/lib/monetization/contextual-offers';
+import { loadContextualOffers } from '@/lib/monetization/load-contextual-offers';
 import {
   canonicalMetadata,
   clusterPaths,
@@ -53,6 +59,10 @@ export default async function DocumentTemplatePage({ params }: Props) {
   const defaultAst = buildDocumentAst(slug, { ...meta.defaultValues, signingDate: todayIso });
   const otherDocuments = DOCUMENT_REGISTRY_LIST.filter((item) => item.slug !== slug);
   const metrikaCounterId = getMetrikaCounterId();
+  const offerPreset = resolveDocumentOfferPreset(slug);
+  const contextualOffers = await loadContextualOffers(offerPreset, 3);
+  const contextualCopy = getContextualOfferCopy(offerPreset);
+  const docPageSlug = `doc-${slug}`;
 
   return (
     <main id="main" className="page-container py-7 sm:py-10">
@@ -127,6 +137,21 @@ export default async function DocumentTemplatePage({ params }: Props) {
         slug={slug}
         metrikaCounterId={metrikaCounterId}
         todayIso={todayIso}
+        contextualOffers={contextualOffers}
+        contextualCopy={contextualCopy}
+      />
+
+      <ContextualOfferStrip
+        offers={contextualOffers}
+        pageSlug={docPageSlug}
+        calcSegment="doc_builder"
+        heading={contextualCopy.heading}
+        subheading={contextualCopy.subheading}
+        ctaHref={contextualCopy.ctaHref}
+        ctaLabel={contextualCopy.ctaLabel}
+        metrikaCounterId={metrikaCounterId}
+        layout="grid"
+        className="mt-8"
       />
 
       <div className="mt-10 max-w-4xl space-y-10">

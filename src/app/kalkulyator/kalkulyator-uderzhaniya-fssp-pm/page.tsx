@@ -2,9 +2,13 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { FsspPmCalculator } from '@/components/calculators/fssp-pm-calculator';
+import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
 import { ProvenanceBadge } from '@/components/provenance-badge';
 import { SchemaBreadcrumbs, SchemaPage, SchemaWebApplication } from '@/components/pseo/schema-page';
 import { FSSP_PM_DATASET_2027 } from '@/lib/calculators/fssp-pm-data';
+import { getMetrikaCounterId } from '@/lib/env';
+import { getContextualOfferCopy } from '@/lib/monetization/contextual-offers';
+import { loadContextualOffers } from '@/lib/monetization/load-contextual-offers';
 import {
   calculatorPaths,
   canonicalMetadata,
@@ -99,6 +103,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function FsspWithholdingCalculatorPage() {
   await connection();
   const h1 = 'Калькулятор удержаний приставов ФССП с сохранением прожиточного минимума (2027)';
+  const contextualOffers = await loadContextualOffers('fssp', 3);
+  const contextualCopy = getContextualOfferCopy('fssp');
+  const metrikaCounterId = getMetrikaCounterId();
 
   return (
     <main id="main" className="page-container py-7 sm:py-10">
@@ -146,6 +153,19 @@ export default async function FsspWithholdingCalculatorPage() {
       </header>
 
       <FsspPmCalculator />
+
+      <ContextualOfferStrip
+        offers={contextualOffers}
+        pageSlug="fssp-pm"
+        calcSegment="fssp_tool"
+        heading={contextualCopy.heading}
+        subheading={contextualCopy.subheading}
+        ctaHref={contextualCopy.ctaHref}
+        ctaLabel={contextualCopy.ctaLabel}
+        metrikaCounterId={metrikaCounterId}
+        layout="grid"
+        className="mt-8"
+      />
 
       <div className="mt-10 max-w-4xl space-y-10">
         {/* Таблица-справочник ПМ на 2027 год */}

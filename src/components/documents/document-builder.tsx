@@ -15,12 +15,15 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
+import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
+import type { OfferCardOffer } from '@/components/offer-card';
 import type { DocBuilderEventType } from '@/lib/documents/events';
 import { buildDocumentAst, DOCUMENT_REGISTRY } from '@/lib/documents/registry';
 import { calculatePmCourtProtection } from '@/lib/documents/templates/sohranenie-pm-cherez-sud';
 import { calculateDaysSinceContract } from '@/lib/documents/templates/vozvrat-strahovki-mfo';
 import { documentAstToPlainText, formatRubAmount, type DocumentAst } from '@/lib/documents/types';
 import { sendMetrikaGoal } from '@/lib/metrika';
+import type { ContextualOfferCopy } from '@/lib/monetization/contextual-offers';
 import type { DocumentBuilderSlug } from '@/lib/pseo/urls';
 
 const inputClass =
@@ -124,10 +127,14 @@ export function LegalDocumentBuilder({
   slug,
   metrikaCounterId,
   todayIso,
+  contextualOffers = [],
+  contextualCopy,
 }: {
   slug: DocumentBuilderSlug;
   metrikaCounterId: number | null;
   todayIso: string;
+  contextualOffers?: readonly OfferCardOffer[];
+  contextualCopy?: ContextualOfferCopy;
 }) {
   const meta = DOCUMENT_REGISTRY[slug];
 
@@ -1232,6 +1239,24 @@ export function LegalDocumentBuilder({
                     ))}
                   </ul>
                 </div>
+              )}
+
+              {contextualOffers.length > 0 && (
+                <ContextualOfferStrip
+                  offers={contextualOffers.slice(0, 2)}
+                  pageSlug={`doc-${slug}`}
+                  calcSegment="doc_builder"
+                  heading={
+                    contextualCopy?.heading ??
+                    'Проверенные прямые предложения без подписок'
+                  }
+                  subheading={contextualCopy?.subheading}
+                  ctaHref={contextualCopy?.ctaHref}
+                  ctaLabel={contextualCopy?.ctaLabel}
+                  metrikaCounterId={metrikaCounterId}
+                  layout="stack"
+                  className="mt-4"
+                />
               )}
             </div>
           )}

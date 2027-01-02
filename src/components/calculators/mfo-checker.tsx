@@ -15,7 +15,14 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
+import type { OfferCardOffer } from '@/components/offer-card';
 import type { MfoCheckCard, MfoCheckResponse, MfoCheckVerdict } from '@/lib/cbr/check-mfo';
+import type { PublicMfoOffer } from '@/lib/mfo/catalog';
+import {
+  getContextualOfferCopy,
+  pickCheckerResultOffers,
+} from '@/lib/monetization/contextual-offers';
 import { calculatorPaths, documentBuilderPath, pseoPath } from '@/lib/pseo/urls';
 
 const QUICK_EXAMPLES = [
@@ -150,7 +157,17 @@ function CopyRequisiteButton({ label, value }: { label: string; value: string })
   );
 }
 
-export function MfoChecker({ initialQuery = '' }: { initialQuery?: string }) {
+export function MfoChecker({
+  initialQuery = '',
+  partnerMfoOffers = [],
+  fallbackOffers = [],
+  metrikaCounterId = null,
+}: {
+  initialQuery?: string;
+  partnerMfoOffers?: readonly PublicMfoOffer[];
+  fallbackOffers?: readonly OfferCardOffer[];
+  metrikaCounterId?: number | null;
+}) {
   const [query, setQuery] = useState<string>(initialQuery);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -513,9 +530,59 @@ export function MfoChecker({ initialQuery = '' }: { initialQuery?: string }) {
                 })}
               </div>
             )}
+
+            {(() => {
+              const matchedOffers = pickCheckerResultOffers({
+                allPartnerMfo: partnerMfoOffers,
+                fallbackOffers,
+                queriedInns: result.cards.map((card) => card.inn),
+                limit: 3,
+              });
+              if (matchedOffers.length === 0) return null;
+              const isRiskVerdict = result.verdict !== 'ACTIVE_OFFICIAL';
+              const copy = getContextualOfferCopy(isRiskVerdict ? 'anti_broker' : 'mfo_alternative');
+              return (
+                <ContextualOfferStrip
+                  offers={matchedOffers}
+                  pageSlug="proverit-mfo"
+                  calcSegment="mfo_checker"
+                  heading={
+                    isRiskVerdict
+                      ? 'Безопасные прямые альтернативы из реестра ЦБ РФ'
+                      : copy.heading
+                  }
+                  subheading={
+                    isRiskVerdict
+                      ? 'Действующие кредиторы из госреестра Банка России и банковские карты — подача заявки напрямую без платных подписок.'
+                      : copy.subheading
+                  }
+                  ctaHref={copy.ctaHref}
+                  ctaLabel={copy.ctaLabel}
+                  metrikaCounterId={metrikaCounterId}
+                  layout="grid"
+                />
+              );
+            })()}
           </div>
         )}
       </section>
+
+      {!result && fallbackOffers.length > 0 && (() => {
+        const copy = getContextualOfferCopy('mfo_alternative');
+        return (
+          <ContextualOfferStrip
+            offers={fallbackOffers}
+            pageSlug="proverit-mfo"
+            calcSegment="mfo_checker"
+            heading={copy.heading}
+            subheading={copy.subheading}
+            ctaHref={copy.ctaHref}
+            ctaLabel={copy.ctaLabel}
+            metrikaCounterId={metrikaCounterId}
+            layout="grid"
+          />
+        );
+      })()}
 
       {/* Интерактивный мини-чек «Проверка обещаний сайта» */}
       <section
