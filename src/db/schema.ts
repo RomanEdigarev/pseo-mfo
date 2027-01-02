@@ -31,6 +31,7 @@ export const offerCategoryEnum = pgEnum('offer_category', [
   'refinance',
   'credit_card',
   'mfo',
+  'debit_card',
 ]);
 
 export const pageClusterEnum = pgEnum('page_cluster', [
@@ -102,6 +103,7 @@ export const offers = pgTable(
     approvalProfile: jsonb('approval_profile').$type<NonNullable<OfferMetadata['approvalProfile']>>(),
     affiliateUrl: text('affiliate_url').notNull(),
     epcRub: numeric('epc_rub', { precision: 10, scale: 2 }).default('0.00').notNull(),
+    expectedPayoutRub: numeric('expected_payout_rub', { precision: 10, scale: 2 }).default('0.00').notNull(),
     priorityWeight: integer('priority_weight').default(100).notNull(),
     isActive: boolean('is_active').default(true).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

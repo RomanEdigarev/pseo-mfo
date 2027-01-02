@@ -20,6 +20,7 @@ import {
   evaluateDualPrescoring,
   findOptimalCardLimitForGreenZone,
   selectDualPrescoringOffers,
+  selectPrescoringFallbackOffers,
 } from '@/lib/calculators/dual-prescoring';
 import type { PrescoringEventType } from '@/lib/calculators/prescoring-events';
 import type { PrescoringOfferDto } from '@/lib/calculators/prescoring-offers';
@@ -29,6 +30,7 @@ import {
   DualScaleComparisonSection,
   ExpandedPrescoringDisclaimer,
   getToneClasses,
+  PrescoringFallbackSection,
   SmartRoutingLinksCard,
   WhatIfLiftBanner,
 } from './dual-scale-panel';
@@ -133,6 +135,11 @@ export function CardPrescoring({
   const selectedOffers = useMemo(
     () => selectDualPrescoringOffers(offers, dual, activeTab),
     [offers, dual, activeTab],
+  );
+
+  const fallbackOffers = useMemo(
+    () => selectPrescoringFallbackOffers(offers, dual),
+    [offers, dual],
   );
 
   const greenOptimization = useMemo(
@@ -701,6 +708,13 @@ export function CardPrescoring({
                 ? `онлайн-МФО · ${rubFmt.format(dual.mfoInput.requestedAmountRub)} на 14 дн.`
                 : `кредитные карты · лимит ${rubFmt.format(activeInput.requestedLimitRub)}`
             }
+            onOfferClick={handleOfferClick}
+          />
+
+          <PrescoringFallbackSection
+            fallback={fallbackOffers}
+            pageSlug={pageSlug}
+            metrikaCounterId={metrikaCounterId}
             onOfferClick={handleOfferClick}
           />
 

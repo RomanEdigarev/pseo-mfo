@@ -39,6 +39,29 @@ describe('Публикация партнёрских карточек', () => {
     expect(getOfferForPublication({ ...entry, pskText: 'Уточняется' }, { ...partner, officialTermsUrl })).toBeNull();
   });
 
+  it('принимает debit_card без кредитной ПСК и не пропускает expectedPayoutRub в публичную карточку', () => {
+    const debitRow = {
+      ...row,
+      slug: 'vtb-debetovaya-karta',
+      category: 'debit_card',
+      title: 'ВТБ — Дебетовая карта для жизни',
+      pskText: 'Не применяется',
+      rateText: 'Обслуживание 0 ₽ · кэшбэк до 15%',
+      minAmountRub: 0,
+      maxAmountRub: 0,
+      expectedPayoutRub: '2500.00',
+    };
+    const published = getOfferForPublication(debitRow, { ...partner, officialTermsUrl });
+    expect(published?.offer).toMatchObject({
+      category: 'debit_card',
+      officialTermsUrl,
+      erid: row.erid,
+    });
+    expect(published?.offer).not.toHaveProperty('expectedPayoutRub');
+    expect(published?.offer).not.toHaveProperty('affiliateUrl');
+    expect(getOfferForPublication(debitRow, partner)).toBeNull();
+  });
+
   it.each([
     { isActive: false },
     { erid: 'REPLACE_WITH_REAL_ERID_FROM_CPA' },

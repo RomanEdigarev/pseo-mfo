@@ -31,7 +31,9 @@ export type DualPlacementCode =
   | PrescoringSelectedOffer['placement']
   | 'podbor_dual_switch_to_card'
   | 'card_dual_switch_to_mfo'
-  | 'card_prescoring_standard';
+  | 'card_prescoring_standard'
+  | 'debit_fallback'
+  | 'bfl_other';
 
 export interface DualSelectedOffer {
   offer: PrescoringOfferDto;
@@ -39,6 +41,12 @@ export interface DualSelectedOffer {
   position: number;
   zeroPercentApplied: boolean;
   matchBadges: string[];
+}
+
+export interface PrescoringFallbackResult {
+  heading: string;
+  description: string;
+  offers: DualSelectedOffer[];
 }
 
 export interface DualPrescoringEvaluation {
@@ -246,8 +254,10 @@ export function selectDualPrescoringOffers(
         const bFits =
           evaluation.cardInput.requestedLimitRub >= b.minAmountRub &&
           evaluation.cardInput.requestedLimitRub <= b.maxAmountRub;
+        const rankDiff = (b.bayesianRankScore ?? 0) - (a.bayesianRankScore ?? 0);
         return (
           Number(bFits) - Number(aFits) ||
+          (Math.abs(rankDiff) > 1e-6 ? rankDiff : 0) ||
           b.priorityWeight - a.priorityWeight ||
           b.epcRub - a.epcRub ||
           a.id - b.id
@@ -361,6 +371,98 @@ export function selectDualPrescoringOffers(
       isRefinanceRoute: evaluation.mfo.recommendedRoute === 'refinance_and_545fz',
     }),
   }));
+}
+
+function sortFallbackCandidates(
+  a: PrescoringOfferDto,
+  b: PrescoringOfferDto,
+): number {
+  const rankDiff = (b.bayesianRankScore ?? 0) - (a.bayesianRankScore ?? 0);
+  if (Math.abs(rankDiff) > 1e-6) return rankDiff;
+  return b.priorityWeight - a.priorityWeight || b.epcRub - a.epcRub || a.id - b.id;
+}
+
+/**
+ * Монетизация отказников прескоринга некредитными продуктами (строго без кредитов/МФО):
+ * - Активируется, когда кредитные продукты (МФО и кредитные карты) заблокированы или не рекомендованы
+ *   (`recommendedProduct === 'none'`), при возрасте 18+.
+ * - При долговой нагрузке / ФССП / просрочках приоритизирует активные услуги БФЛ (`bfl_other`).
+ * - Для всех (кроме блокировки 161-ФЗ) предлагает дебетовые карты (`debit_fallback`),
+ *   на которые не распространяются самозапрет на кредиты (31-ФЗ), ПДН и биометрия ЕБС МКК.
+ */
+export function selectPrescoringFallbackOffers(
+  catalog: readonly PrescoringOfferDto[],
+  evaluation: DualPrescoringEvaluation,
+): PrescoringFallbackResult | null {
+  if (evaluation.recommendedProduct !== 'none' || !evaluation.mfoInput.age18Plus) {
+    return null;
+  }
+
+  const hasDebtStress =
+    evaluation.mfoInput.activeBankruptcy ||
+    evaluation.mfoInput.fsspStatus !== 'none' ||
+    evaluation.mfoInput.creditHistory === 'open_gt30' ||
+    evaluation.mfoInput.creditHistory === 'open_lt30';
+
+  const bflOffers = hasDebtStress
+    ? catalog
+        .filter(
+          (o) =>
+            o.isActive &&
+            o.category === 'bfl' &&
+            Boolean(o.legalEntity) &&
+            Boolean(o.inn) &&
+            Boolean(o.erid),
+        )
+        .sort(sortFallbackCandidates)
+    : [];
+
+  const debitOffers = !evaluation.mfoInput.fz161Block
+    ? catalog
+        .filter(
+          (o) =>
+            o.isActive &&
+            o.category === 'debit_card' &&
+            Boolean(o.officialTermsUrl) &&
+            Boolean(o.legalEntity) &&
+            Boolean(o.inn) &&
+            Boolean(o.erid),
+        )
+        .sort(sortFallbackCandidates)
+    : [];
+
+  const combined = [...bflOffers.slice(0, 2), ...debitOffers.slice(0, 3)].slice(0, 3);
+  if (combined.length === 0) return null;
+
+  const hasBfl = combined.some((o) => o.category === 'bfl');
+  const hasDebit = combined.some((o) => o.category === 'debit_card');
+
+  const heading = hasBfl && hasDebit
+    ? 'Некредитные решения: правовая помощь по долгам и дебетовые карты'
+    : hasBfl
+      ? 'Правовые решения при высокой долговой нагрузке'
+      : 'Доступно без кредитной проверки: бесплатные дебетовые карты';
+
+  const description = evaluation.mfoInput.selfBan
+    ? 'Самозапрет по 31-ФЗ ограничивает только кредиты и займы — дебетовые карты с кэшбэком и бесплатным обслуживанием оформляются без ограничений и без запросов в БКИ.'
+    : hasBfl
+      ? 'Вместо новых кредитных заявок рассмотрите законные программы урегулирования долгов и повседневные дебетовые карты без долговой нагрузки.'
+      : 'На дебетовые карты не влияют ПДН, биометрия ЕБС МКК и кредитная история — оформление происходит без запроса в БКИ.';
+
+  return {
+    heading,
+    description,
+    offers: combined.map((offer, idx) => ({
+      offer,
+      placement: offer.category === 'bfl' ? 'bfl_other' : 'debit_fallback',
+      position: idx + 1,
+      zeroPercentApplied: false,
+      matchBadges:
+        offer.category === 'debit_card'
+          ? ['Без запросов в БКИ', 'Не зависит от 31-ФЗ и ЕБС']
+          : ['Правовое решение по долгам'],
+    })),
+  };
 }
 
 /**

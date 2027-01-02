@@ -15,6 +15,7 @@ import {
   evaluateDualPrescoring,
   findOptimalMfoAmountForGreenZone,
   selectDualPrescoringOffers,
+  selectPrescoringFallbackOffers,
 } from '@/lib/calculators/dual-prescoring';
 import {
   evaluateLoanPrescoring,
@@ -30,6 +31,7 @@ import {
   DualScaleComparisonSection,
   ExpandedPrescoringDisclaimer,
   getToneClasses,
+  PrescoringFallbackSection,
   SmartRoutingLinksCard,
   WhatIfLiftBanner,
 } from './dual-scale-panel';
@@ -150,6 +152,11 @@ export function LoanPrescoring({
   const selectedOffers = useMemo(
     () => selectDualPrescoringOffers(offers, dual, activeTab),
     [offers, dual, activeTab],
+  );
+
+  const fallbackOffers = useMemo(
+    () => selectPrescoringFallbackOffers(offers, dual),
+    [offers, dual],
   );
 
   const greenOptimization = useMemo(
@@ -689,6 +696,13 @@ export function LoanPrescoring({
                 ? `кредитные карты · лимит от ${rubFmt.format(dual.cardInput.requestedLimitRub)}`
                 : `${rubFmt.format(activeInput.requestedAmountRub)} на ${activeInput.termDays} дн.`
             }
+            onOfferClick={handleOfferClick}
+          />
+
+          <PrescoringFallbackSection
+            fallback={fallbackOffers}
+            pageSlug="podbor-zaima"
+            metrikaCounterId={metrikaCounterId}
             onOfferClick={handleOfferClick}
           />
 

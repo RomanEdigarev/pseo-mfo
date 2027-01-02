@@ -99,6 +99,13 @@
       "when": 1798740811712,
       "tag": "0013_news_pipeline",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798895906113,
+      "tag": "0014_debit_card_and_expected_payout",
+      "breakpoints": true
     }
   ]
 }

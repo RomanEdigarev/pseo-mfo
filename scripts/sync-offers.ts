@@ -21,12 +21,13 @@ const offerInput = offerMetadata.extend({
   legalEntity: text,
   inn: z.string().regex(/^(?!0+$)(?:\d{10}|\d{12})$/),
   minAmountRub: dbInteger,
-  maxAmountRub: dbInteger.min(1),
+  maxAmountRub: dbInteger,
   minTermDays: term,
   maxTermDays: term,
   dailyRatePct: z.string().regex(/^\d{1,2}(?:\.\d{1,4})?$/),
   rateText: text,
   pskText: text,
+  expectedPayoutRub: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/).default('0.00'),
   mfoScoringTerms: mfoScoringTerms.strict().optional(),
   isZeroPercentFirstLoan: z.boolean().default(false),
   acceptsBadCredit: z.boolean().default(false),
@@ -38,6 +39,7 @@ const offerInput = offerMetadata.extend({
   payoutMethods: z.array(z.enum(['card_mir', 'card_visa_mc', 'sbp', 'yoomoney', 'bank_account'])).default([]),
   priorityWeight: dbInteger.default(100),
 }).strict().refine((offer) =>
+  (offer.category === 'debit_card' || offer.maxAmountRub >= 1) &&
   offer.minAmountRub <= offer.maxAmountRub &&
   offer.minTermDays <= offer.maxTermDays && offer.ageMin <= offer.ageMax,
 );

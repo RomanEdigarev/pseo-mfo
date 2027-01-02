@@ -46,6 +46,7 @@ const catalogRow = z.object({
 export type PublicMfoOffer = PreparedMfoOffer & CreditOffer & {
   category: 'mfo';
   priorityWeight: number;
+  bayesianRankScore?: number;
   cbrProfile?: OfferCbrProfile | null;
   feedbackSummary?: OfferFeedbackSummary | null;
 };

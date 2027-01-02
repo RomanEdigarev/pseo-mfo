@@ -14,7 +14,7 @@ const publicOfferFields = z.object({
   rateText: z.string().trim().min(1).max(160),
   pskText: z.string().trim().min(1).max(160),
   minAmountRub: z.number().int().nonnegative(),
-  maxAmountRub: z.number().int().positive(),
+  maxAmountRub: z.number().int().nonnegative(),
 });
 
 const offerRow = publicOfferFields.merge(offerMetadata).extend({
@@ -35,7 +35,11 @@ export type CreditOffer = OfferDetails & {
   category: 'mfo' | 'refinance' | 'credit_card';
   officialTermsUrl: string;
 };
-export type PublicOffer = (OfferDetails & { category: 'bfl' }) | CreditOffer;
+export type DebitCardOffer = OfferDetails & {
+  category: 'debit_card';
+  officialTermsUrl: string;
+};
+export type PublicOffer = (OfferDetails & { category: 'bfl' }) | CreditOffer | DebitCardOffer;
 
 const placeholder = /(?:\b(?:replace|example|placeholder|demo|test)\b|replace_with|шаблон|подставить|заглушка)/iu;
 const placeholderErid = /^(?:0+|(?:erid)?(?:demo|placeholder|replace|test)(?:erid|token)?\d*)$/i;
@@ -51,7 +55,8 @@ export function getOfferForPublication(
   const { slug, category, isRoundTheClock, payoutMethods } = parsed.data;
   const details = publicOfferFields.parse(parsed.data);
   const metadata = offerMetadata.parse(parsed.data);
-  if (details.minAmountRub > details.maxAmountRub || details.erid !== partner.erid ||
+  if ((category !== 'debit_card' && details.maxAmountRub <= 0) ||
+      details.minAmountRub > details.maxAmountRub || details.erid !== partner.erid ||
       placeholderErid.test(details.erid) || isBlockedBrandText(JSON.stringify({ slug, ...details, ...metadata })) ||
       [details.title, details.legalEntity, details.erid, details.rateText, details.pskText,
         ...(metadata.approvalProfile?.bestFor ?? []), ...(metadata.approvalProfile?.rejectReasons ?? [])].some((value) =>
@@ -62,6 +67,15 @@ export function getOfferForPublication(
   const { affiliateUrl } = partner;
   const offer = { ...details, ...metadata, isRoundTheClock, hasSbp: payoutMethods.includes('sbp') };
   if (category === 'bfl') return { affiliateUrl, offer: { ...offer, category } };
+
+  if (category === 'debit_card') {
+    const officialTermsUrl = partner.officialTermsUrl;
+    if (!officialTermsUrl || !isPublishableOfferUrl(officialTermsUrl) ||
+        new URL(officialTermsUrl).href === new URL(affiliateUrl).href) {
+      return null;
+    }
+    return { affiliateUrl, offer: { ...offer, category, officialTermsUrl } };
+  }
 
   const officialTermsUrl = category === 'mfo' ? mfoOfficialTermsUrl : partner.officialTermsUrl;
   if (!officialTermsUrl || !isPublishableOfferUrl(officialTermsUrl) ||

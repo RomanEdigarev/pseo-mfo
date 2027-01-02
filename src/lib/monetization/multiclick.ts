@@ -70,7 +70,7 @@ export function formatMulticlickCtaLabel(
     return `Забрать ${rubFormat.format(candidate.repaymentAmountRub)} →`;
   }
 
-  if (candidate.offer.category === 'credit_card') {
+  if (candidate.offer.category === 'credit_card' || candidate.offer.category === 'debit_card') {
     return compact ? 'Оформить →' : 'Оформить карту →';
   }
 

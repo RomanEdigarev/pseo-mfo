@@ -16,6 +16,7 @@ import { OfferCard } from '@/components/offer-card';
 import type {
   DualPrescoringEvaluation,
   DualSelectedOffer,
+  PrescoringFallbackResult,
 } from '@/lib/calculators/dual-prescoring';
 import type { PrescoringRecommendedLink } from '@/lib/calculators/loan-prescoring';
 import type { ScorePresentation, ScoreTone } from '@/lib/calculators/prescoring-presentation';
@@ -297,6 +298,70 @@ export function DualOfferShowcaseSection({
                     className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-950"
                   >
                     <CheckCircle2 className="h-3 w-3 shrink-0 text-sky-700" aria-hidden="true" />
+                    {badge}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </OfferCard>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function PrescoringFallbackSection({
+  fallback,
+  pageSlug,
+  metrikaCounterId,
+  onOfferClick,
+}: {
+  fallback: PrescoringFallbackResult | null;
+  pageSlug: string;
+  metrikaCounterId: number | null;
+  onOfferClick: (slug: string) => void;
+}) {
+  if (!fallback || fallback.offers.length === 0) return null;
+
+  return (
+    <section
+      aria-labelledby="prescoring-fallback-heading"
+      data-prescoring-fallback
+      className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50/40 p-4 sm:p-5"
+    >
+      <div>
+        <h2 id="prescoring-fallback-heading" className="text-base font-semibold text-slate-900">
+          {fallback.heading}
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-700">{fallback.description}</p>
+      </div>
+
+      <div className="space-y-3">
+        {fallback.offers.map((item) => (
+          <OfferCard
+            key={item.offer.id}
+            offer={item.offer}
+            pageSlug={pageSlug}
+            calcSegment={item.placement}
+            position={item.position}
+            metrikaCounterId={metrikaCounterId}
+            compactOnMobile
+            application={{
+              onActivate: () => onOfferClick(item.offer.slug),
+            }}
+          >
+            {item.matchBadges.length > 0 && (
+              <ul
+                data-offer-match-badges
+                className="mt-2.5 flex flex-wrap gap-1.5"
+                aria-label="Особенности предложения"
+              >
+                {item.matchBadges.map((badge) => (
+                  <li
+                    key={badge}
+                    className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-950"
+                  >
+                    <CheckCircle2 className="h-3 w-3 shrink-0 text-teal-700" aria-hidden="true" />
                     {badge}
                   </li>
                 ))}

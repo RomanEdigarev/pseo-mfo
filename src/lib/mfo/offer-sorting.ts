@@ -1,5 +1,6 @@
 import { getCbrComplaintIndicator } from './cbr-complaints';
 import type { OfferCbrProfile } from './cbr-enrichment';
+import { computeBayesianProfitRankScore } from './epc-rotator';
 
 export const MAX_COMPARE_OFFERS = 3;
 
@@ -20,6 +21,10 @@ export type ProfitScorableOffer = {
   priorityWeight?: number;
   approvalRatePct?: number;
   isZeroPercentFirstLoan?: boolean;
+  expectedPayoutRub?: number;
+  real30dClicks?: number;
+  real30dApprovedRub?: number;
+  bayesianRankScore?: number;
 };
 
 const EPC_SMOOTHING_CAP = 150;
@@ -27,11 +32,32 @@ const EPC_SMOOTHING_PRIOR = 80;
 
 /**
  * Доходный скор оффера для дефолтной сортировки витрин (`recommended`):
- * - При `epcRub === 0`: `priorityWeight * (0.4 + 0.6 * (approvalRatePct / 100)) + (isZeroPercentFirstLoan ? 15 : 0)`.
- * - При `epcRub > 0`: добавляет байесовски сглаженную надбавку `150 * (epcRub / (epcRub + 80))`,
- *   чтобы единичный случайный клик не перекашивал витрину, а стабильные выдачи выводили оффер на #1.
+ * - При наличии серверного `bayesianRankScore` или `expectedPayoutRub` / `real30dClicks`:
+ *   использует байесовский eEPC-ротатор `(real30dApprovedRub + 25 * priorEpc) / (real30dClicks + 25)`.
+ * - Иначе (без CPA-ставок и 30-дневной статистики):
+ *   `priorityWeight * (0.4 + 0.6 * (approvalRatePct / 100)) + (isZeroPercentFirstLoan ? 15 : 0)` + сглаженный `epcRub`.
  */
 export function computeOfferProfitScore(offer: ProfitScorableOffer): number {
+  if (
+    typeof offer.bayesianRankScore === 'number' &&
+    Number.isFinite(offer.bayesianRankScore) &&
+    offer.bayesianRankScore > 0
+  ) {
+    return Math.round(offer.bayesianRankScore * 100) / 100;
+  }
+
+  const hasBayesianInputs =
+    (typeof offer.expectedPayoutRub === 'number' &&
+      Number.isFinite(offer.expectedPayoutRub) &&
+      offer.expectedPayoutRub > 0) ||
+    (typeof offer.real30dClicks === 'number' &&
+      Number.isFinite(offer.real30dClicks) &&
+      offer.real30dClicks > 0);
+
+  if (hasBayesianInputs) {
+    return computeBayesianProfitRankScore(offer);
+  }
+
   const priorityWeight =
     typeof offer.priorityWeight === 'number' && Number.isFinite(offer.priorityWeight)
       ? Math.max(0, offer.priorityWeight)
@@ -73,6 +99,7 @@ export interface SortableMfoOfferItem {
     epcRub?: number;
     priorityWeight?: number;
     approvalRatePct?: number;
+    bayesianRankScore?: number;
   };
   position: number;
   zeroPercentApplied: boolean;

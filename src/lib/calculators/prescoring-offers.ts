@@ -1,7 +1,7 @@
 import type { PayoutMethod } from '@/db/schema';
 import type { OfferCbrProfile } from '@/lib/mfo/cbr-enrichment';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
-import type { CreditOffer } from '@/lib/offer-publication';
+import type { PublicOffer } from '@/lib/offer-publication';
 import type {
   ParsedPrescoringInput,
   PrescoringResult,
@@ -19,11 +19,13 @@ export const PRESCORING_OFFER_ROUTES = [
 export type PrescoringOfferRouteCode = (typeof PRESCORING_OFFER_ROUTES)[number];
 export type PrescoringPlacement = `podbor_prescoring_${PrescoringOfferRouteCode}`;
 
-export type PrescoringOfferDto = CreditOffer & {
+export type PrescoringOfferDto = PublicOffer & {
   slug: string;
   isActive: boolean;
   priorityWeight: number;
   epcRub: number;
+  officialTermsUrl?: string;
+  bayesianRankScore?: number;
   minTermDays?: number;
   maxTermDays?: number;
   dailyRatePct?: number;
@@ -58,16 +60,19 @@ export function prescoringPlacement(route: PrescoringOfferRouteCode): Prescoring
 }
 
 function isValidPublishableOffer(offer: PrescoringOfferDto): boolean {
-  return (
-    offer.isActive &&
-    Boolean(offer.slug) &&
-    Boolean(offer.officialTermsUrl) &&
-    Boolean(offer.legalEntity) &&
-    Boolean(offer.inn) &&
-    Boolean(offer.erid) &&
-    Boolean(offer.pskText) &&
-    Boolean(offer.rateText)
-  );
+  if (
+    !offer.isActive ||
+    !offer.slug ||
+    !offer.legalEntity ||
+    !offer.inn ||
+    !offer.erid ||
+    !offer.pskText ||
+    !offer.rateText
+  ) {
+    return false;
+  }
+  if (offer.category === 'bfl' || offer.category === 'debit_card') return false;
+  return Boolean(offer.officialTermsUrl);
 }
 
 function isZeroPercentForTerms(
@@ -101,6 +106,12 @@ function fitsAmountAndTerm(
 }
 
 function compareByRank(a: PrescoringOfferDto, b: PrescoringOfferDto): number {
+  const aScore = a.bayesianRankScore ?? 0;
+  const bScore = b.bayesianRankScore ?? 0;
+  if (aScore > 0 || bScore > 0) {
+    const diff = bScore - aScore;
+    if (Math.abs(diff) > 1e-6) return diff;
+  }
   return (
     b.priorityWeight - a.priorityWeight ||
     b.epcRub - a.epcRub ||

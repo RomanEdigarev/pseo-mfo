@@ -37,6 +37,7 @@ const categoryLabels = {
   bfl: 'Услуги по банкротству',
   refinance: 'Рефинансирование',
   credit_card: 'Кредитная карта',
+  debit_card: 'Дебетовая карта',
 } satisfies Record<PublicOffer['category'], string>;
 
 const rub = new Intl.NumberFormat('ru-RU');
@@ -73,7 +74,7 @@ function renderPayoutValue(offer: OfferCardOffer): ReactNode {
     methods.length === 0;
   const hasSbp = methods.includes('sbp') || offer.hasSbp;
 
-  if (offer.category === 'credit_card') {
+  if (offer.category === 'credit_card' || offer.category === 'debit_card') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1">
         <span>Онлайн</span>
@@ -123,6 +124,22 @@ function FactIcon({ kind }: { kind: FactKind }) {
 function offerFacts(offer: OfferCardOffer): OfferFactItem[] {
   if (offer.category === 'bfl') return [];
   const facts: OfferFactItem[] = [];
+  if (offer.category === 'debit_card') {
+    facts.push({
+      kind: 'amount',
+      label: 'Обслуживание и бонус',
+      value: offer.rateText,
+    });
+    facts.push({
+      kind: 'payout',
+      label: 'Оформление',
+      value: renderPayoutValue(offer),
+    });
+    if (offer.ageMin != null && offer.ageMax != null) {
+      facts.push({ kind: 'age', label: 'Возраст', value: `${offer.ageMin} – ${offer.ageMax} лет` });
+    }
+    return facts;
+  }
   const amountLabel = offer.category === 'credit_card' ? 'Лимит' : 'Сумма';
   if (offer.minAmountRub > 0) {
     facts.push({
@@ -221,7 +238,7 @@ export function OfferCard({
     }
   } else {
     const catIcon: BadgeIconKind =
-      offer.category === 'credit_card'
+      offer.category === 'credit_card' || offer.category === 'debit_card'
         ? 'card'
         : offer.category === 'refinance'
           ? 'refinance'
@@ -384,7 +401,11 @@ export function OfferCard({
             >
               <span className={updating ? 'invisible' : undefined}>
                 {application?.label ??
-                  (offer.category === 'mfo' ? 'Подать заявку онлайн →' : 'Перейти к предложению →')}
+                  (offer.category === 'mfo'
+                    ? 'Подать заявку онлайн →'
+                    : offer.category === 'debit_card'
+                      ? 'Оформить карту →'
+                      : 'Перейти к предложению →')}
               </span>
               {updating && (
                 <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center gap-2">
@@ -473,6 +494,25 @@ export function OfferCard({
             Реклама · {offer.legalEntity}
           </p>
         </div>
+      ) : offer.category === 'debit_card' ? (
+        <footer
+          data-offer-legal-footer
+          data-debit-card-footer
+          className="border-t border-slate-200 bg-slate-50/90 px-3 py-2 sm:px-4 sm:py-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <a
+              href={offer.officialTermsUrl}
+              rel="nofollow sponsored"
+              className="inline-flex min-h-8 items-center text-xs font-medium leading-snug text-slate-900 underline decoration-slate-400 underline-offset-2 hover:text-teal-800"
+            >
+              Изучите все условия обслуживания карты на сайте банка
+            </a>
+            <p className="text-[11px] leading-snug text-slate-500">
+              Реклама · {offer.legalEntity} · erid: {offer.erid}
+            </p>
+          </div>
+        </footer>
       ) : (
         <footer
           data-offer-legal-footer
