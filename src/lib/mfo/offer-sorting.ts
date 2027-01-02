@@ -4,6 +4,7 @@ import type { OfferCbrProfile } from './cbr-enrichment';
 export const MAX_COMPARE_OFFERS = 3;
 
 export const MFO_SORT_OPTIONS = [
+  { key: 'recommended', label: 'Рекомендуемые' },
   { key: 'complaints_asc', label: 'Минимум жалоб ЦБ' },
   { key: 'overpayment_asc', label: 'Минимум переплаты' },
   { key: 'psk_asc', label: 'Минимальная ПСК' },
@@ -14,8 +15,51 @@ export const MFO_SORT_OPTIONS = [
 
 export type MfoSortKey = (typeof MFO_SORT_OPTIONS)[number]['key'];
 
+export type ProfitScorableOffer = {
+  epcRub?: number;
+  priorityWeight?: number;
+  approvalRatePct?: number;
+  isZeroPercentFirstLoan?: boolean;
+};
+
+const EPC_SMOOTHING_CAP = 150;
+const EPC_SMOOTHING_PRIOR = 80;
+
+/**
+ * Доходный скор оффера для дефолтной сортировки витрин (`recommended`):
+ * - При `epcRub === 0`: `priorityWeight * (0.4 + 0.6 * (approvalRatePct / 100)) + (isZeroPercentFirstLoan ? 15 : 0)`.
+ * - При `epcRub > 0`: добавляет байесовски сглаженную надбавку `150 * (epcRub / (epcRub + 80))`,
+ *   чтобы единичный случайный клик не перекашивал витрину, а стабильные выдачи выводили оффер на #1.
+ */
+export function computeOfferProfitScore(offer: ProfitScorableOffer): number {
+  const priorityWeight =
+    typeof offer.priorityWeight === 'number' && Number.isFinite(offer.priorityWeight)
+      ? Math.max(0, offer.priorityWeight)
+      : 100;
+  const approvalRatePct =
+    typeof offer.approvalRatePct === 'number' && Number.isFinite(offer.approvalRatePct)
+      ? Math.min(100, Math.max(0, offer.approvalRatePct))
+      : 50;
+  const epcRub =
+    typeof offer.epcRub === 'number' && Number.isFinite(offer.epcRub)
+      ? Math.max(0, offer.epcRub)
+      : 0;
+
+  const baseScore =
+    priorityWeight * (0.4 + 0.6 * (approvalRatePct / 100)) +
+    (offer.isZeroPercentFirstLoan ? 15 : 0);
+
+  if (epcRub <= 0) {
+    return Math.round(baseScore * 100) / 100;
+  }
+
+  const smoothedEpcBoost = EPC_SMOOTHING_CAP * (epcRub / (epcRub + EPC_SMOOTHING_PRIOR));
+  return Math.round((baseScore + smoothedEpcBoost) * 100) / 100;
+}
+
 export interface SortableMfoOfferItem {
   offer: {
+    id?: number;
     inn?: string;
     legalEntity?: string;
     dailyRatePct: number;
@@ -26,6 +70,9 @@ export interface SortableMfoOfferItem {
     termsVerifiedAt?: string | null;
     firstLoanPromotion?: unknown;
     cbrProfile?: OfferCbrProfile | null;
+    epcRub?: number;
+    priorityWeight?: number;
+    approvalRatePct?: number;
   };
   position: number;
   zeroPercentApplied: boolean;
@@ -135,14 +182,33 @@ export function isPartnerMkkNoEbsNow(
 export function sortMfoOfferItems<T extends SortableMfoOfferItem>(
   items: readonly T[],
   sortKey: MfoSortKey,
+  options: { pinnedOfferId?: number } = {},
 ): T[] {
+  const { pinnedOfferId } = options;
   const indexed = items.map((item, idx) => ({ item, idx }));
 
   return indexed
     .sort((a, b) => {
+      if (sortKey === 'recommended' && pinnedOfferId !== undefined) {
+        const aPinned = a.item.offer.id === pinnedOfferId;
+        const bPinned = b.item.offer.id === pinnedOfferId;
+        if (aPinned && !bPinned) return -1;
+        if (!aPinned && bPinned) return 1;
+      }
+
       let diff = 0;
 
       switch (sortKey) {
+        case 'recommended': {
+          diff = computeOfferProfitScore(b.item.offer) - computeOfferProfitScore(a.item.offer);
+          if (diff === 0) {
+            diff =
+              resolveOfferComplaintsSortWeight(a.item.offer) -
+              resolveOfferComplaintsSortWeight(b.item.offer);
+          }
+          break;
+        }
+
         case 'complaints_asc': {
           const aWeight = resolveOfferComplaintsSortWeight(a.item.offer);
           const bWeight = resolveOfferComplaintsSortWeight(b.item.offer);

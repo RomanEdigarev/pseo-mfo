@@ -33,7 +33,7 @@ import {
 import { isPresetZeroPercentEligible } from '@/lib/mfo/intent';
 import { getOfferMatchFacts } from '@/lib/mfo/offer-match-facts';
 import { MAX_COMPARE_OFFERS, type MfoSortKey } from '@/lib/mfo/offer-sorting';
-import { partnerGoHref } from '@/lib/partner-tracking';
+import { partnerGoHref, toCompareCalcSegment, type CalcSegment } from '@/lib/partner-tracking';
 import { sitePaths } from '@/lib/pseo/urls';
 
 const clickedKey = 'opora_clicked_offers';
@@ -154,17 +154,18 @@ export function MfoOfferList({
   loanIntent = false,
   updating = false,
   showTermsMatch = false,
-  defaultSortKey = 'complaints_asc',
+  defaultSortKey = 'recommended',
   defaultCalcAmountRub = 10_000,
   defaultCalcTermDays = 14,
   forceNoEbsMkk = false,
+  pinnedOfferId,
 }: {
   items: readonly MfoOfferListItem[];
   referenceItems?: readonly HybridReferenceMfoItem[];
   navChips?: readonly VitrinaNavChip[];
   expressPrescoringSlot?: ReactNode;
   pageSlug: string;
-  calcSegment: string;
+  calcSegment: CalcSegment;
   metrikaCounterId?: number | null;
   ordered?: boolean;
   loanIntent?: boolean;
@@ -174,6 +175,7 @@ export function MfoOfferList({
   defaultCalcAmountRub?: number;
   defaultCalcTermDays?: number;
   forceNoEbsMkk?: boolean;
+  pinnedOfferId?: number;
 }) {
   const [clicked, setClicked] = useState<number[]>([]);
   const [dismissed, setDismissed] = useState(false);
@@ -212,8 +214,9 @@ export function MfoOfferList({
         state: filterState,
         defaultCalcAmountRub,
         defaultCalcTermDays,
+        pinnedOfferId,
       }),
-    [items, referenceItems, filterState, defaultCalcAmountRub, defaultCalcTermDays],
+    [items, referenceItems, filterState, defaultCalcAmountRub, defaultCalcTermDays, pinnedOfferId],
   );
 
   const hasCustomTerms = filterState.amount !== null || filterState.termDays !== null;
@@ -352,7 +355,7 @@ export function MfoOfferList({
   }
 
   const showControls = items.length > 1 || hasHybrid || navChips.length > 0;
-  const compareSegment = `${calcSegment}_compare`;
+  const compareSegment = toCompareCalcSegment(calcSegment);
 
   const nextOffer = loanIntent && (activated || pastFirstCta) && !dismissed && !updating && comparedItems.length === 0
     ? renderedPartnerItems.find(({ offer, repayment }) => repayment && !clicked.includes(offer.id))

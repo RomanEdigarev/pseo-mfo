@@ -7,6 +7,8 @@ import {
 } from '@/lib/mfo/hybrid-types';
 import { isPresetZeroPercentEligible } from '@/lib/mfo/intent';
 import {
+  computeOfferProfitScore,
+  MFO_SORT_OPTIONS,
   parsePskBounds,
   resolveOfferComplaintsSortWeight,
   type MfoSortKey,
@@ -29,14 +31,8 @@ export interface VitrinaFilterState {
   quick: VitrinaQuickFilters;
 }
 
-export const VITRINA_SORT_OPTIONS: ReadonlyArray<{ key: VitrinaSortKey; label: string }> = [
-  { key: 'complaints_asc', label: 'Минимум жалоб ЦБ' },
-  { key: 'overpayment_asc', label: 'Минимум переплаты' },
-  { key: 'psk_asc', label: 'Минимальная ПСК' },
-  { key: 'rate_asc', label: 'Ставка от 0%' },
-  { key: 'amount_desc', label: 'Максимальная сумма' },
-  { key: 'term_desc', label: 'Максимальный срок' },
-];
+export const VITRINA_SORT_OPTIONS: ReadonlyArray<{ key: VitrinaSortKey; label: string }> =
+  MFO_SORT_OPTIONS;
 
 export const DEFAULT_CALC_AMOUNT_RUB = 10_000;
 export const DEFAULT_CALC_TERM_DAYS = 14;
@@ -45,7 +41,7 @@ export const FALLBACK_MAX_PARTNERS = 6;
 export const DEFAULT_VITRINA_FILTER_STATE: VitrinaFilterState = {
   amount: null,
   termDays: null,
-  sort: 'complaints_asc',
+  sort: 'recommended',
   quick: {
     mkkNoEbs: false,
     zeroFirstLoan: false,
@@ -62,7 +58,7 @@ export function createDefaultVitrinaFilterState(
   return {
     amount: overrides.amount ?? null,
     termDays: overrides.termDays ?? null,
-    sort: overrides.sort ?? 'complaints_asc',
+    sort: overrides.sort ?? 'recommended',
     quick: {
       mkkNoEbs: overrides.quick?.mkkNoEbs ?? false,
       zeroFirstLoan: overrides.quick?.zeroFirstLoan ?? false,
@@ -186,14 +182,32 @@ function sortPartnersByKey<T extends FilterablePartnerItem>(
   sortKey: VitrinaSortKey,
   calcAmount: number,
   calcTerm: number,
+  pinnedOfferId?: number,
 ): T[] {
   const indexed = items.map((item, idx) => ({ item, idx }));
 
   return indexed
     .sort((a, b) => {
+      if (sortKey === 'recommended' && pinnedOfferId !== undefined) {
+        const aPinned = a.item.offer.id === pinnedOfferId;
+        const bPinned = b.item.offer.id === pinnedOfferId;
+        if (aPinned && !bPinned) return -1;
+        if (!aPinned && bPinned) return 1;
+      }
+
       let diff = 0;
 
       switch (sortKey) {
+        case 'recommended': {
+          diff = computeOfferProfitScore(b.item.offer) - computeOfferProfitScore(a.item.offer);
+          if (diff === 0) {
+            diff =
+              resolveOfferComplaintsSortWeight(a.item.offer) -
+              resolveOfferComplaintsSortWeight(b.item.offer);
+          }
+          break;
+        }
+
         case 'complaints_asc': {
           const aWeight = resolveOfferComplaintsSortWeight(a.item.offer);
           const bWeight = resolveOfferComplaintsSortWeight(b.item.offer);
@@ -344,12 +358,14 @@ export function applyVitrinaFiltersAndSort<T extends FilterablePartnerItem>({
   state,
   defaultCalcAmountRub = DEFAULT_CALC_AMOUNT_RUB,
   defaultCalcTermDays = DEFAULT_CALC_TERM_DAYS,
+  pinnedOfferId,
 }: {
   partners: readonly T[];
   references?: readonly HybridReferenceMfoItem[];
   state: VitrinaFilterState;
   defaultCalcAmountRub?: number;
   defaultCalcTermDays?: number;
+  pinnedOfferId?: number;
 }): VitrinaFilterResult<T> {
   const calcAmount = state.amount ?? defaultCalcAmountRub;
   const calcTerm = state.termDays ?? defaultCalcTermDays;
@@ -387,7 +403,13 @@ export function applyVitrinaFiltersAndSort<T extends FilterablePartnerItem>({
     ? pickNearestFallbackPartners(partners, state)
     : exactPartners;
 
-  const sortedPartners = sortPartnersByKey(chosenPartners, state.sort, calcAmount, calcTerm);
+  const sortedPartners = sortPartnersByKey(
+    chosenPartners,
+    state.sort,
+    calcAmount,
+    calcTerm,
+    pinnedOfferId,
+  );
 
   return {
     partners: sortedPartners,

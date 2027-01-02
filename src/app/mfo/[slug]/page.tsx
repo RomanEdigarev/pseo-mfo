@@ -33,8 +33,10 @@ import {
   getStaticMfoParamSlugs,
 } from '@/lib/mfo/directory-store';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
+import { isCisOnlyHomeOffer } from '@/lib/mfo/load-showcase-offers';
 import { loadOfferFeedbackBySlugs } from '@/lib/mfo/offer-feedback';
 import { formatVerifiedDate } from '@/lib/mfo/offer-match-facts';
+import { computeOfferProfitScore } from '@/lib/mfo/offer-sorting';
 import { listNewsForMfoSlug } from '@/lib/news/store';
 import { formatRuDate } from '@/lib/news/utils';
 import { partnerGoHref } from '@/lib/partner-tracking';
@@ -117,14 +119,23 @@ export default async function MfoEntityPage({ params }: Props) {
       : null;
 
   const alternativeCatalogOffers = (catalog ?? [])
-    .filter((o) => !normalizedEntityInn || normalizeInn(o.inn) !== normalizedEntityInn)
+    .filter(
+      (o) =>
+        (!normalizedEntityInn || normalizeInn(o.inn) !== normalizedEntityInn) &&
+        !isCisOnlyHomeOffer(o),
+    )
+    .sort((a, b) => computeOfferProfitScore(b) - computeOfferProfitScore(a) || a.id - b.id)
     .slice(0, 4);
 
   const formattedVerifiedDate = formatVerifiedDate(entity.lastVerifiedAt) ?? entity.lastVerifiedAt;
   const formattedRegisteredDate = formatVerifiedDate(entity.registeredAt);
   const formattedExcludedDate = formatVerifiedDate(entity.excludedAt);
   const goOfferIdNum = entity.commercial.offerId ? Number.parseInt(entity.commercial.offerId, 10) : null;
-  const pageSlugAttr = 'mfo-directory';
+  const rawPageSlug = `mfo-${entity.slug}`;
+  const pageSlugAttr =
+    rawPageSlug.length <= 100 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(rawPageSlug)
+      ? rawPageSlug
+      : 'mfo-directory';
 
   const statusBadgeClass =
     entity.status === 'active'
@@ -247,7 +258,7 @@ export default async function MfoEntityPage({ params }: Props) {
               {alternativeCatalogOffers.length > 0 ? (
                 <MfoOfferList
                   pageSlug={pageSlugAttr}
-                  calcSegment="direct"
+                  calcSegment="mfo_directory"
                   metrikaCounterId={metrikaCounterId}
                   loanIntent
                   items={alternativeCatalogOffers.map((offer, idx) => ({
@@ -279,7 +290,8 @@ export default async function MfoEntityPage({ params }: Props) {
             {matchedCatalogOffer ? (
               <MfoOfferList
                 pageSlug={pageSlugAttr}
-                calcSegment="direct"
+                calcSegment="mfo_directory"
+                pinnedOfferId={matchedCatalogOffer.id}
                 metrikaCounterId={metrikaCounterId}
                 loanIntent
                 items={[
@@ -326,7 +338,7 @@ export default async function MfoEntityPage({ params }: Props) {
                   <div className="sm:w-56">
                     {goOfferIdNum && Number.isFinite(goOfferIdNum) ? (
                       <PartnerGoLink
-                        href={partnerGoHref(goOfferIdNum, pageSlugAttr, 'direct', 1)}
+                        href={partnerGoHref(goOfferIdNum, pageSlugAttr, 'mfo_directory', 1)}
                         metrikaCounterId={metrikaCounterId}
                         className="flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 px-5 py-3 text-center text-sm font-semibold text-white hover:bg-teal-900"
                       >
@@ -369,7 +381,7 @@ export default async function MfoEntityPage({ params }: Props) {
               {alternativeCatalogOffers.length > 0 ? (
                 <MfoOfferList
                   pageSlug={pageSlugAttr}
-                  calcSegment="direct"
+                  calcSegment="mfo_directory"
                   metrikaCounterId={metrikaCounterId}
                   loanIntent
                   items={alternativeCatalogOffers.map((offer, idx) => ({

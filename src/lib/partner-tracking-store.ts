@@ -19,7 +19,23 @@ const staticPageSlugs = new Set([
   'podbor-zaima',
   'kalkulyator-kreditnoy-karty',
   'mfo-directory',
+  'fssp-pm',
+  'proverit-mfo',
+  'konstruktor-zayavleniy',
+  'novosti',
+  'otpiska',
+  'tg-bot',
+  'proverka-545-fz',
 ]);
+
+const dynamicPageSlugPrefixes = ['mfo-', 'doc-', 'news-', 'otpiska-'] as const;
+
+export function isAllowedStaticOrPrefixedPageSlug(pageSlug: string): boolean {
+  if (staticPageSlugs.has(pageSlug)) return true;
+  return dynamicPageSlugPrefixes.some(
+    (prefix) => pageSlug.startsWith(prefix) && pageSlug.length > prefix.length,
+  );
+}
 
 async function updateEpc(tx: Transaction, offerId: number): Promise<void> {
   await tx.execute(sql`
@@ -49,7 +65,7 @@ export async function recordPartnerClick(
     if (!partner) return null;
     if (offer.category === 'mfo' ? !getPublicMfoOffer(offer, partner) : !getOfferForPublication(offer, partner)) return null;
 
-    const knownPage = staticPageSlugs.has(attribution.pageSlug) || (await tx.select({ id: pages.id }).from(pages)
+    const knownPage = isAllowedStaticOrPrefixedPageSlug(attribution.pageSlug) || (await tx.select({ id: pages.id }).from(pages)
       .where(and(eq(pages.slug, attribution.pageSlug), eq(pages.isPublished, true)))).length > 0;
     const source = knownPage ? attribution : { ...attribution, pageSlug: 'direct' };
     const network = partner.network ?? 'leadgid';

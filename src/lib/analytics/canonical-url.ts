@@ -55,9 +55,20 @@ const staticCalculatorSlugs = new Set([
 
 export function pageSlugToCanonicalPath(pageSlug: string): string {
   const trimmed = pageSlug.trim();
-  if (!trimmed || trimmed === 'direct') return '/';
+  if (!trimmed || trimmed === 'direct' || trimmed === 'home') return '/';
+  if (trimmed === 'zaimy-hub') return '/zaimy';
+  if (trimmed === 'mfo-directory') return '/mfo';
+  if (trimmed === 'novosti') return '/novosti';
+  if (trimmed === 'otpiska') return '/otpiska';
+  if (trimmed === 'fssp-pm') return '/kalkulyator/kalkulyator-uderzhaniya-fssp-pm';
+  if (trimmed === 'proverit-mfo') return '/kalkulyator/proverit-mfo';
+  if (trimmed === 'tg-bot') return '/tg-bot';
   if (trimmed.startsWith('/')) return normalizeCanonicalPath(trimmed);
   if (staticCalculatorSlugs.has(trimmed)) return `/kalkulyator/${trimmed}`;
+  if (trimmed.startsWith('mfo-')) return `/mfo/${trimmed.slice('mfo-'.length)}`;
+  if (trimmed.startsWith('doc-')) return `/kalkulyator/konstruktor-zayavleniy/${trimmed.slice('doc-'.length)}`;
+  if (trimmed.startsWith('news-')) return `/novosti/${trimmed.slice('news-'.length)}`;
+  if (trimmed.startsWith('otpiska-')) return `/otpiska/${trimmed.slice('otpiska-'.length)}`;
   if (trimmed.startsWith('zaimy-')) return `/zaimy/${trimmed.slice('zaimy-'.length)}`;
   if (trimmed.startsWith('bankrotstvo-')) return `/bankrotstvo/${trimmed.slice('bankrotstvo-'.length)}`;
   if (trimmed.startsWith('scenarii-')) return `/scenarii/${trimmed.slice('scenarii-'.length)}`;

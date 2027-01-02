@@ -76,12 +76,18 @@ export interface RankedMfoMatch {
   rankScore: number;
 }
 
+export type MfoScoringCalcSegment =
+  | 'mfo_cross_bfl'
+  | 'mfo_zero_pct'
+  | 'mfo_bad_ki'
+  | 'mfo_standard';
+
 export interface MfoScoringResult {
   approvalIndexPct: number;
   riskTier: 'high_chance' | 'medium_chance' | 'low_chance' | 'overindebted_switch_to_bfl';
   shouldCrossSellBfl: boolean;
   bflCrossSellMessage: string | null;
-  calcSegment: string;
+  calcSegment: MfoScoringCalcSegment;
   estimatedStandardReturnRub: number;
   estimatedZeroPercentReturnRub: number;
   legalMaxCapTotalRub: number;
@@ -346,7 +352,7 @@ export function scorePreparedMfoOffers(
     legalMaxCapTotalRub,
   } = estimateNewStandardMfoRepayment(amount, termDays);
 
-  const calcSegment = shouldCrossSellBfl
+  const calcSegment: MfoScoringCalcSegment = shouldCrossSellBfl
     ? 'mfo_cross_bfl'
     : input.wantZeroPercent
       ? 'mfo_zero_pct'

@@ -10,7 +10,7 @@ import { calculateRegistryTenure, type OfferCbrProfile } from './cbr-enrichment'
 import type { PublicMfoOffer } from './catalog';
 import { getMfoEntityByInn } from './directory-store';
 import { loadMfoCatalog } from './load-catalog';
-import { resolveOfferComplaintsSortWeight } from './offer-sorting';
+import { computeOfferProfitScore, resolveOfferComplaintsSortWeight } from './offer-sorting';
 import { FALLBACK_PARTNER_MFO_RECORDS } from './partner-directory-catalog';
 
 export interface ShowcaseOffersBundle {
@@ -22,30 +22,38 @@ function isCreditCardOffer(offer: PublicOffer): offer is CreditOffer {
   return offer.category === 'credit_card';
 }
 
+const HOME_EXCLUDED_CIS_SLUGS = new Set(['baibol-mfo', 'finmi-nerezidentam']);
+const HOME_EXCLUDED_CIS_TAGS = new Set(['non_resident_only', 'citizenship_kg_tj_uz']);
+
 /**
- * Сортирует активные партнёрские МФО для второго экрана главной:
- * сначала минимум жалоб ЦБ РФ (unranked -> green -> yellow -> red),
- * затем наличие акции 0% на первый заём, затем больший стаж в реестре ЦБ и приоритет.
+ * Определяет чисто СНГ-офферы, которые не должны показываться в общероссийском топе
+ * на главной `/` и в общих альтернативах `/mfo/[slug]`.
+ */
+export function isCisOnlyHomeOffer(
+  offer: Pick<PublicMfoOffer, 'slug' | 'intentTags'>,
+): boolean {
+  if (HOME_EXCLUDED_CIS_SLUGS.has(offer.slug)) return true;
+  return Boolean(offer.intentTags?.some((tag) => HOME_EXCLUDED_CIS_TAGS.has(tag)));
+}
+
+/**
+ * Отбирает и сортирует активные партнёрские МФО для главной `/`:
+ * исключает чисто СНГ-офферы и ранжирует по доходному скору `computeOfferProfitScore`
+ * (бленд подтверждённого eEPC, `priorityWeight`, `approvalRatePct` и акции 0%).
  */
 export function selectTopHomeMfoOffers(
   offers: readonly PublicMfoOffer[],
   limit = 6,
 ): PublicMfoOffer[] {
-  return [...offers]
+  return offers
+    .filter((offer) => !isCisOnlyHomeOffer(offer))
     .sort((a, b) => {
-      const aWeight = resolveOfferComplaintsSortWeight(a);
-      const bWeight = resolveOfferComplaintsSortWeight(b);
-      if (aWeight !== bWeight) return aWeight - bWeight;
+      const scoreDiff = computeOfferProfitScore(b) - computeOfferProfitScore(a);
+      if (scoreDiff !== 0) return scoreDiff;
 
-      const aZero = a.isZeroPercentFirstLoan ? 0 : 1;
-      const bZero = b.isZeroPercentFirstLoan ? 0 : 1;
-      if (aZero !== bZero) return aZero - bZero;
-
-      const aDate = a.cbrProfile?.registeredAt ?? null;
-      const bDate = b.cbrProfile?.registeredAt ?? null;
-      if (aDate && bDate && aDate !== bDate) return aDate.localeCompare(bDate);
-      if (aDate && !bDate) return -1;
-      if (!aDate && bDate) return 1;
+      const complaintsDiff =
+        resolveOfferComplaintsSortWeight(a) - resolveOfferComplaintsSortWeight(b);
+      if (complaintsDiff !== 0) return complaintsDiff;
 
       return b.priorityWeight - a.priorityWeight || a.id - b.id;
     })

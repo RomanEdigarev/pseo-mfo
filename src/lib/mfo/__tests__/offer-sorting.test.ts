@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OfferCbrProfile } from '../cbr-enrichment';
 import {
+  computeOfferProfitScore,
   isPartnerMkkNoEbsNow,
   MAX_COMPARE_OFFERS,
   MFO_SORT_OPTIONS,
@@ -41,6 +42,7 @@ const sampleItems: readonly TestItem[] = [
     zeroPercentApplied: false,
     repayment: { amountRub: 10_000, totalReturnRub: 11_120 },
     offer: {
+      id: 1,
       inn: '5262390614',
       legalEntity: 'ООО МКК «А»',
       dailyRatePct: 0.8,
@@ -48,6 +50,9 @@ const sampleItems: readonly TestItem[] = [
       maxTermDays: 30,
       isZeroPercentFirstLoan: false,
       pskText: 'ПСК 292% годовых',
+      priorityWeight: 135,
+      approvalRatePct: 6,
+      epcRub: 0,
       cbrProfile: makeCbr('2019-06-01', 1.51761, 'mkk'),
     },
   },
@@ -57,6 +62,7 @@ const sampleItems: readonly TestItem[] = [
     zeroPercentApplied: true,
     repayment: { amountRub: 10_000, totalReturnRub: 10_000 },
     offer: {
+      id: 2,
       inn: '5408292849',
       legalEntity: 'ООО МКК «Б»',
       dailyRatePct: 0.8,
@@ -64,6 +70,9 @@ const sampleItems: readonly TestItem[] = [
       maxTermDays: 21,
       isZeroPercentFirstLoan: true,
       pskText: 'ПСК 0–292% годовых',
+      priorityWeight: 120,
+      approvalRatePct: 86,
+      epcRub: 0,
       cbrProfile: makeCbr('2012-03-22', 0.13963, 'mkk'),
     },
   },
@@ -73,6 +82,7 @@ const sampleItems: readonly TestItem[] = [
     zeroPercentApplied: false,
     repayment: { amountRub: 10_000, totalReturnRub: 10_840 },
     offer: {
+      id: 3,
       inn: '1215150103',
       legalEntity: 'ООО МФК «С»',
       dailyRatePct: 0.6,
@@ -80,6 +90,9 @@ const sampleItems: readonly TestItem[] = [
       maxTermDays: 180,
       isZeroPercentFirstLoan: true,
       pskText: 'ПСК 120,5–219% годовых',
+      priorityWeight: 160,
+      approvalRatePct: 53,
+      epcRub: 0,
       cbrProfile: makeCbr('2013-02-10', null, 'mfk'),
     },
   },
@@ -89,6 +102,7 @@ const sampleItems: readonly TestItem[] = [
     zeroPercentApplied: false,
     repayment: { amountRub: 10_000, totalReturnRub: 11_120 },
     offer: {
+      id: 4,
       inn: '3812169006',
       legalEntity: 'ООО МКК «Д»',
       dailyRatePct: 0.8,
@@ -96,15 +110,19 @@ const sampleItems: readonly TestItem[] = [
       maxTermDays: 30,
       isZeroPercentFirstLoan: false,
       pskText: 'ПСК 219–292% годовых',
+      priorityWeight: 140,
+      approvalRatePct: 75,
+      epcRub: 0,
       cbrProfile: makeCbr('2023-11-15', null, 'mkk'),
     },
   },
 ];
 
-describe('sortMfoOfferItems (6 sorting modes)', () => {
-  it('exports MAX_COMPARE_OFFERS = 3, exactly 6 sort modes, and never mutates the input array', () => {
+describe('sortMfoOfferItems (7 sorting modes, profit-first recommended default)', () => {
+  it('exports MAX_COMPARE_OFFERS = 3, exactly 7 sort modes with recommended first, and never mutates input', () => {
     expect(MAX_COMPARE_OFFERS).toBe(3);
     expect(MFO_SORT_OPTIONS.map((o) => o.key)).toEqual([
+      'recommended',
       'complaints_asc',
       'overpayment_asc',
       'psk_asc',
@@ -116,6 +134,57 @@ describe('sortMfoOfferItems (6 sorting modes)', () => {
     const sorted = sortMfoOfferItems(sampleItems, 'amount_desc');
     expect(sampleItems.map((i) => i.id)).toEqual(snapshot);
     expect(sorted).not.toBe(sampleItems);
+  });
+
+  it('computes profit score from priorityWeight, approvalRatePct, 0% promo, and smoothed epcRub', () => {
+    const dobrozaim = computeOfferProfitScore({
+      priorityWeight: 160, approvalRatePct: 53, isZeroPercentFirstLoan: true, epcRub: 0,
+    });
+    const ekapusta = computeOfferProfitScore({
+      priorityWeight: 120, approvalRatePct: 86, isZeroPercentFirstLoan: true, epcRub: 0,
+    });
+    const pigi = computeOfferProfitScore({
+      priorityWeight: 140, approvalRatePct: 75, isZeroPercentFirstLoan: false, epcRub: 0,
+    });
+    const zaymovik = computeOfferProfitScore({
+      priorityWeight: 135, approvalRatePct: 6, isZeroPercentFirstLoan: false, epcRub: 0,
+    });
+
+    expect(dobrozaim).toBeCloseTo(129.88, 2);
+    expect(ekapusta).toBeCloseTo(124.92, 2);
+    expect(pigi).toBeCloseTo(119, 2);
+    expect(zaymovik).toBeCloseTo(58.86, 2);
+
+    // Real confirmed EPC lifts a proven moneymaker above unconfirmed peers, yet stays bounded
+    const provenEpc = computeOfferProfitScore({
+      priorityWeight: 100, approvalRatePct: 70, isZeroPercentFirstLoan: false, epcRub: 80,
+    });
+    const outlierEpc = computeOfferProfitScore({
+      priorityWeight: 100, approvalRatePct: 70, isZeroPercentFirstLoan: false, epcRub: 5000,
+    });
+    expect(provenEpc).toBeGreaterThan(dobrozaim);
+    expect(outlierEpc).toBeGreaterThan(provenEpc);
+    expect(outlierEpc).toBeLessThan(300);
+  });
+
+  it('sorts recommended by profit score descending and pins pinnedOfferId at #1 only in recommended mode', () => {
+    // C (129.88) > B (124.92) > D (119.0) > A (58.86)
+    expect(sortMfoOfferItems(sampleItems, 'recommended').map((i) => i.id)).toEqual([
+      'C',
+      'B',
+      'D',
+      'A',
+    ]);
+
+    // Pinning A (id=1) keeps A at #1 under recommended, while preserving profit order below
+    expect(
+      sortMfoOfferItems(sampleItems, 'recommended', { pinnedOfferId: 1 }).map((i) => i.id),
+    ).toEqual(['A', 'C', 'B', 'D']);
+
+    // Explicit non-recommended sort does not pin
+    expect(
+      sortMfoOfferItems(sampleItems, 'complaints_asc', { pinnedOfferId: 1 }).map((i) => i.id),
+    ).toEqual(['C', 'D', 'B', 'A']);
   });
 
   it('sorts complaints_asc: unranked (-1) first (longer tenure ahead), then ascending indexValue', () => {

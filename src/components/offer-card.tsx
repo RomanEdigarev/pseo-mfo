@@ -26,7 +26,7 @@ import { PartnerOfferArticle } from '@/components/partner-offer-article';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { formatVerifiedDate, getOfferMatchFacts } from '@/lib/mfo/offer-match-facts';
 import type { PublicOffer } from '@/lib/offer-publication';
-import { partnerGoHref } from '@/lib/partner-tracking';
+import { partnerGoHref, type CalcSegment } from '@/lib/partner-tracking';
 import { calculatorPaths } from '@/lib/pseo/urls';
 
 const bankruptcyWarning =
@@ -173,7 +173,7 @@ export function OfferCard({
 }: {
   offer: OfferCardOffer;
   pageSlug: string;
-  calcSegment: string;
+  calcSegment: CalcSegment;
   position: number;
   zeroPercentApplied?: boolean;
   metrikaCounterId?: number | null;

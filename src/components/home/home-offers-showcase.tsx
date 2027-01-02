@@ -120,8 +120,8 @@ export function HomeOffersShowcase({
         {topMfoOffers.length > 0 ? (
           <>
             <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
-              Топ-{topMfoOffers.length} действующих МФО из реестра ЦБ РФ — отсортированы по
-              минимуму жалоб ЦБ и наличию 0% на первый заём.
+              Топ-{topMfoOffers.length} действующих МФО из реестра ЦБ РФ — с проверенными
+              условиями, раскрытой ПСК и онлайн-выдачей.
             </p>
             <ul className="mt-3 grid gap-3 lg:grid-cols-2">
               {topMfoOffers.map((offer, index) => (

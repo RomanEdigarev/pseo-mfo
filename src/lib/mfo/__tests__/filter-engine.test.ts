@@ -258,20 +258,40 @@ describe('UX-FILTERS-BAR-01: filter-engine.ts', () => {
     expect(res.activeFilterCount).toBe(2);
   });
 
-  it('supports all 6 sort modes including complaints_asc and dynamic overpayment_asc', () => {
+  it('defaults to recommended sort, supports all 7 sort modes, and respects pinnedOfferId in recommended mode', () => {
+    expect(createDefaultVitrinaFilterState().sort).toBe('recommended');
+
     const run = (
       sort: ReturnType<typeof createDefaultVitrinaFilterState>['sort'],
       amount: number | null = null,
       termDays: number | null = null,
+      pinnedOfferId?: number,
     ) =>
       applyVitrinaFiltersAndSort({
         partners: partnersFixture,
         references: [],
         state: createDefaultVitrinaFilterState({ sort, amount, termDays }),
+        pinnedOfferId,
       }).partners.map((p) => p.offer.id);
 
+    // 0. recommended: #2 & #4 have 0% bonus (tie-broken by complaints: #4 then #2), then #1 & #3
+    expect(run('recommended')).toEqual([4, 2, 1, 3]);
+    // Pinned #3 stays at #1 in recommended mode
+    expect(run('recommended', null, null, 3)).toEqual([3, 4, 2, 1]);
+    // Higher real EPC lifts offer #3 to #1 even without pinning
+    const boostedFixture = partnersFixture.map((item) =>
+      item.offer.id === 3 ? { ...item, offer: { ...item.offer, epcRub: 250 } } : item,
+    );
+    expect(
+      applyVitrinaFiltersAndSort({
+        partners: boostedFixture,
+        references: [],
+        state: createDefaultVitrinaFilterState({ sort: 'recommended' }),
+      }).partners.map((p) => p.offer.id),
+    ).toEqual([3, 4, 2, 1]);
+
     // 1. complaints_asc: unranked (-1: #4) -> 0.14 (#2) -> 0.45 (#1) -> 1.52 (#3)
-    expect(run('complaints_asc')).toEqual([4, 2, 1, 3]);
+    expect(run('complaints_asc', null, null, 3)).toEqual([4, 2, 1, 3]);
 
     // 2. overpayment_asc on default 10 000 / 14d: #2 and #4 are 0% promo (0 RUB), #1 is 0.6%/d, #3 is 0.7%/d
     expect(run('overpayment_asc')).toEqual([2, 4, 1, 3]);

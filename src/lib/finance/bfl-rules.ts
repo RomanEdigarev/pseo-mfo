@@ -48,6 +48,14 @@ export type BflVerdictType =
   | 'court_possible_low_margin' // судебное основание есть, бюджет требует отдельной оценки
   | 'restructure_or_negotiate';
 
+export type BflCalcSegment =
+  | 'bfl_other'
+  | 'mfc_eligible'
+  | 'court_high_debt'
+  | 'court_mid_debt'
+  | 'court_borderline'
+  | 'refinance_only';
+
 export interface BflAssessmentResult {
   verdict: BflVerdictType;
   verdictTitle: string;
@@ -73,7 +81,7 @@ export interface BflAssessmentResult {
     message: string;
   }>;
   recommendedOfferCategories: Array<'bfl' | 'refinance'>;
-  calcSegment: string;
+  calcSegment: BflCalcSegment;
 }
 
 export const BFL_CONSTANTS = {
@@ -207,7 +215,7 @@ export function assessBflEligibility(input: BflInput): BflAssessmentResult {
   let verdictTitle: string;
   let estimatedDurationMonths = { min: 6, max: 10 };
   let recommendedOfferCategories: Array<'bfl' | 'refinance'> = ['bfl'];
-  let calcSegment = 'bfl_other';
+  let calcSegment: BflCalcSegment = 'bfl_other';
 
   if (mfcEligible) {
     verdict = 'mfc_free';

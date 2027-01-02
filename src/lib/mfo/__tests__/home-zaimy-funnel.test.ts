@@ -58,56 +58,76 @@ const sampleCard: CreditOffer = {
 };
 
 describe('UX-HOME-FUNNEL-01: homepage & /zaimy hub showcases', () => {
-  it('selectTopHomeMfoOffers sorts by lowest CBR complaints then 0% first loan promo and limits to 6', () => {
+  it('selectTopHomeMfoOffers ranks by profit score, excludes CIS-only offers, and limits to 6', () => {
     const offers: PublicMfoOffer[] = [
       makeMfo({
         id: 1,
-        title: 'Средние жалобы',
-        isZeroPercentFirstLoan: true,
-        cbrProfile: {
-          regNumber: '1', mfoType: 'mkk', mfoTypeLabel: 'МКК', status: 'active',
-          registeredAt: '2015-01-01', tenureYears: 11, tenureLabel: 'в реестре 11 лет',
-          phone: null, officialDomain: null, cbrSyncedAt: '2026-12-30',
-          ebsPhase: 'transition_countdown', ebsBadge: 'ЕБС', complaintsIndexValue: 1.52,
-        },
+        slug: 'zaymovik-mfo',
+        title: 'Займовик',
+        priorityWeight: 135,
+        approvalRatePct: 6,
+        epcRub: 0,
+        isZeroPercentFirstLoan: false,
       }),
       makeMfo({
         id: 2,
-        title: 'Зелёные жалобы 0%',
+        slug: 'ekapusta-mfo',
+        title: 'еКапуста',
+        priorityWeight: 120,
+        approvalRatePct: 86,
+        epcRub: 0,
         isZeroPercentFirstLoan: true,
-        cbrProfile: {
-          regNumber: '2', mfoType: 'mkk', mfoTypeLabel: 'МКК', status: 'active',
-          registeredAt: '2012-01-01', tenureYears: 14, tenureLabel: 'в реестре 14 лет',
-          phone: null, officialDomain: null, cbrSyncedAt: '2026-12-30',
-          ebsPhase: 'transition_countdown', ebsBadge: 'ЕБС', complaintsIndexValue: 0.14,
-        },
       }),
       makeMfo({
         id: 3,
-        title: 'Вне антирэнкинга без 0%',
-        isZeroPercentFirstLoan: false,
-        cbrProfile: {
-          regNumber: '3', mfoType: 'mkk', mfoTypeLabel: 'МКК', status: 'active',
-          registeredAt: '2018-01-01', tenureYears: 8, tenureLabel: 'в реестре 8 лет',
-          phone: null, officialDomain: null, cbrSyncedAt: '2026-12-30',
-          ebsPhase: 'transition_countdown', ebsBadge: 'ЕБС', complaintsIndexValue: null,
-        },
+        slug: 'dobrozaim-mfo',
+        title: 'Доброзайм',
+        priorityWeight: 160,
+        approvalRatePct: 53,
+        epcRub: 0,
+        isZeroPercentFirstLoan: true,
       }),
       makeMfo({
         id: 4,
-        title: 'Вне антирэнкинга 0%',
-        isZeroPercentFirstLoan: true,
-        cbrProfile: {
-          regNumber: '4', mfoType: 'mkk', mfoTypeLabel: 'МКК', status: 'active',
-          registeredAt: '2020-01-01', tenureYears: 6, tenureLabel: 'в реестре 6 лет',
-          phone: null, officialDomain: null, cbrSyncedAt: '2026-12-30',
-          ebsPhase: 'transition_countdown', ebsBadge: 'ЕБС', complaintsIndexValue: null,
-        },
+        slug: 'pigi-mfo',
+        title: 'Пиги.ру',
+        priorityWeight: 140,
+        approvalRatePct: 75,
+        epcRub: 0,
+        isZeroPercentFirstLoan: false,
+      }),
+      makeMfo({
+        id: 5,
+        slug: 'baibol-mfo',
+        title: 'Байбол',
+        priorityWeight: 200,
+        approvalRatePct: 95,
+        epcRub: 300,
+        intentTags: ['non_resident', 'citizenship_kg_tj_uz'],
+      }),
+      makeMfo({
+        id: 6,
+        slug: 'finmi-nerezidentam',
+        title: 'ФинМи',
+        priorityWeight: 200,
+        approvalRatePct: 95,
+        epcRub: 300,
+        intentTags: ['non_resident_only'],
+      }),
+      makeMfo({
+        id: 7,
+        slug: 'cis-tag-only-mfo',
+        title: 'СНГ МФО',
+        priorityWeight: 200,
+        approvalRatePct: 95,
+        epcRub: 300,
+        intentTags: ['citizenship_kg_tj_uz'],
       }),
     ];
 
     const top = selectTopHomeMfoOffers(offers, 6);
-    expect(top.map((o) => o.id)).toEqual([4, 3, 2, 1]);
+    // CIS-only offers (#5, #6, #7) excluded; RU offers ranked Dobrozaim (129.88) > eKapusta (124.92) > Pigi (119.0) > Zaymovik (58.86)
+    expect(top.map((o) => o.id)).toEqual([3, 2, 4, 1]);
   });
 
   it('HomeOffersShowcase renders default MFO tab SSR HTML with /api/go/, erid, rel="nofollow sponsored" and CTA to /zaimy', () => {
@@ -137,6 +157,8 @@ describe('UX-HOME-FUNNEL-01: homepage & /zaimy hub showcases', () => {
 
     expect(html).toContain('Проверенные предложения');
     expect(html).toContain('/api/go/11');
+    expect(html).toContain('calcSegment=home_showcase');
+    expect(html).toContain('calcSegment=home_cards');
     expect(html).toContain('erid: erid-11');
     expect(html).toContain('rel="nofollow sponsored"');
     expect(html).toContain('/mfo/ekapusta');
@@ -161,6 +183,7 @@ describe('UX-HOME-FUNNEL-01: homepage & /zaimy hub showcases', () => {
     expect(html).toContain('/api/go/1');
     expect(html).toContain('erid: erid-1');
     expect(html).toContain('rel="nofollow sponsored"');
+    expect(html).toContain('Рекомендуемые');
     expect(html).toContain('Минимум жалоб ЦБ');
     expect(html).toContain('Кредитные карты (1)');
     expect(html).toContain('Сравнить');
