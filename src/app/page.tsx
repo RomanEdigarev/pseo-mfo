@@ -33,7 +33,12 @@ import {
 
 export async function generateMetadata() {
   await connection();
-  return canonicalMetadata(sitePaths.home);
+  return {
+    title: 'Опора — займы из реестра ЦБ, кредитные карты и калькуляторы 353-ФЗ',
+    description:
+      'Анонимный подбор легальных МФО из реестра ЦБ РФ, сравнение кредитных карт и рефинансирования, расчёт переплаты 353-ФЗ, лимитов 545-ФЗ и банкротства 127-ФЗ.',
+    ...canonicalMetadata(sitePaths.home),
+  };
 }
 
 function pluralizeRu(count: number, one: string, few: string, many: string): string {
