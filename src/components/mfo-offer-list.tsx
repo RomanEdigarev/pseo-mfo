@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Building2, Scale, ShieldCheck, X } from 'lucide-react';
-import { z } from 'zod';
 import { CbrComplaintsBadge } from '@/components/mfo/cbr-complaints-badge';
 import {
   VitrinaFilterBar,
   type VitrinaNavChip,
 } from '@/components/mfo/vitrina-filter-bar';
 import { MfoRepaymentEstimate } from '@/components/mfo-repayment-estimate';
+import {
+  PostClickMulticlickBar,
+  useMulticlickState,
+} from '@/components/monetization/post-click-multiclick-bar';
 import { OfferCard } from '@/components/offer-card';
 import { OfferLogo } from '@/components/offer-logo';
 import { PartnerGoLink } from '@/components/partner-go-link';
@@ -36,9 +39,6 @@ import { MAX_COMPARE_OFFERS, type MfoSortKey } from '@/lib/mfo/offer-sorting';
 import { partnerGoHref, toCompareCalcSegment, type CalcSegment } from '@/lib/partner-tracking';
 import { sitePaths } from '@/lib/pseo/urls';
 
-const clickedKey = 'opora_clicked_offers';
-const dismissedKey = 'opora_offer_bar_dismissed';
-const offerIds = z.array(z.number().int().positive());
 const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const intRub = new Intl.NumberFormat('ru-RU');
 
@@ -49,16 +49,6 @@ export type MfoOfferListItem = {
   repayment?: MfoOfferRepayment | null;
   children?: ReactNode;
 };
-
-function readClickedOffers(): number[] {
-  try {
-    const parsed = offerIds.safeParse(JSON.parse(window.localStorage.getItem(clickedKey) ?? '[]'));
-    if (parsed.success) return parsed.data;
-  } catch {
-    // Offer links still work when storage is unavailable.
-  }
-  return [];
-}
 
 function payoutSummary(offer: PublicMfoOffer): string {
   const methods = offer.payoutMethods ?? [];
@@ -73,36 +63,32 @@ function payoutSummary(offer: PublicMfoOffer): string {
 function HybridReferenceCard({ item }: { item: HybridReferenceMfoItem }) {
   const ageLabel = formatMarketAgeLabel(item.marketAgeYears);
   const ebsToneClass = item.ebsRequiredNow
-    ? 'border-amber-200 bg-amber-50 text-amber-950'
-    : 'border-sky-200 bg-sky-50 text-sky-950';
+    ? 'border-amber-200/80 bg-amber-50/70 text-amber-900'
+    : 'border-slate-200 bg-slate-100/80 text-slate-600';
 
   return (
     <article
       data-hybrid-reference-card
-      className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-teal-700/40 sm:p-5"
+      className="min-w-0 overflow-hidden rounded-xl border border-slate-200/75 bg-white/80 px-3 py-2.5 transition hover:border-slate-300 sm:px-4 sm:py-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-            <Building2 aria-hidden="true" className="size-3 shrink-0 text-slate-600" />
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded border border-slate-200/80 bg-slate-100/80 px-1.5 py-0.5 font-medium text-slate-600">
+            <Building2 aria-hidden="true" className="size-3 shrink-0 text-slate-500" />
             Справочно · реестр ЦБ РФ
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-950">
-            <ShieldCheck aria-hidden="true" className="size-3 shrink-0 text-emerald-700" />
+          <span className="inline-flex items-center gap-1 rounded border border-slate-200/80 bg-white px-1.5 py-0.5 font-medium text-slate-700">
+            <ShieldCheck aria-hidden="true" className="size-3 shrink-0 text-slate-500" />
             {item.type === 'MFK' ? 'МФК' : 'МКК'}
           </span>
-          {ageLabel && (
-            <span className="rounded-md bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-              {ageLabel}
-            </span>
-          )}
+          {ageLabel && <span className="text-slate-500">{ageLabel}</span>}
         </div>
         <span className="font-mono text-[11px] text-slate-500">рег. ЦБ №{item.regNumber}</span>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h4 className="text-base font-bold leading-snug text-slate-900 sm:text-lg">
+          <h4 className="text-sm font-semibold leading-snug text-slate-800 sm:text-[15px]">
             <Link
               href={`/mfo/${item.slug}`}
               className="hover:text-teal-800 hover:underline underline-offset-2"
@@ -110,31 +96,31 @@ function HybridReferenceCard({ item }: { item: HybridReferenceMfoItem }) {
               {item.displayName}
             </Link>
           </h4>
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+          <p className="mt-0.5 text-xs leading-snug text-slate-500">
             {item.legalName} · ИНН <span className="font-mono">{item.inn || 'н/д'}</span>
             {item.region ? ` · ${item.region}` : ''}
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <CbrComplaintsBadge
               indexValue={item.complaints.indexValue}
               periodLabel={item.complaints.periodLabel}
-              size="md"
+              size="sm"
             />
             <span
-              className={`inline-flex items-center rounded-lg border px-2 py-1 text-xs font-medium ${ebsToneClass}`}
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${ebsToneClass}`}
             >
               ЕБС-2027: {item.ebsDeadline}
             </span>
           </div>
         </div>
 
-        <div className="sm:w-52 sm:justify-self-end">
+        <div className="shrink-0 sm:text-right">
           <Link
             href={`/mfo/${item.slug}`}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-teal-800/30 bg-teal-50/70 px-4 py-2.5 text-sm font-semibold text-teal-950 transition hover:border-teal-800 hover:bg-teal-100/70"
+            className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 transition hover:text-teal-800 hover:decoration-teal-700"
           >
             Досье и реквизиты
-            <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
           </Link>
         </div>
       </div>
@@ -159,6 +145,7 @@ export function MfoOfferList({
   defaultCalcTermDays = 14,
   forceNoEbsMkk = false,
   pinnedOfferId,
+  suppressed = false,
 }: {
   items: readonly MfoOfferListItem[];
   referenceItems?: readonly HybridReferenceMfoItem[];
@@ -176,11 +163,17 @@ export function MfoOfferList({
   defaultCalcTermDays?: number;
   forceNoEbsMkk?: boolean;
   pinnedOfferId?: number;
+  suppressed?: boolean;
 }) {
-  const [clicked, setClicked] = useState<number[]>([]);
-  const [dismissed, setDismissed] = useState(false);
+  const {
+    clickedIds,
+    dismissed,
+    activated,
+    returnedFromTab,
+    recordClick,
+    dismiss,
+  } = useMulticlickState(!suppressed);
   const [pastFirstCta, setPastFirstCta] = useState(false);
-  const [activated, setActivated] = useState(false);
   const [filterState, setFilterState] = useState<VitrinaFilterState>(() =>
     createDefaultVitrinaFilterState({ sort: defaultSortKey }),
   );
@@ -271,25 +264,8 @@ export function MfoOfferList({
   }, [compareOpen, comparedItems.length]);
 
   useEffect(() => {
-    if (!loanIntent) return;
-
-    setClicked(readClickedOffers());
-    try {
-      setDismissed(window.sessionStorage.getItem(dismissedKey) === '1');
-    } catch {
-      // Dismissal can still be held in memory for this page.
-    }
-
-    function syncClicked(event: StorageEvent) {
-      if (event.key === clickedKey || event.key === null) setClicked(readClickedOffers());
-    }
-    window.addEventListener('storage', syncClicked);
-    return () => window.removeEventListener('storage', syncClicked);
-  }, [loanIntent]);
-
-  useEffect(() => {
     const firstCta = firstItem.current?.querySelector<HTMLAnchorElement>('[data-partner-go-link]');
-    if (!loanIntent || dismissed || !firstCta) return;
+    if (!loanIntent || dismissed || suppressed || !firstCta) return;
 
     const update = () => setPastFirstCta(firstCta.getBoundingClientRect().bottom <= 0);
     update();
@@ -302,29 +278,7 @@ export function MfoOfferList({
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
-  }, [loanIntent, dismissed, firstOfferId]);
-
-  function recordClick(offerId: number) {
-    const next = [...new Set([...clicked, ...readClickedOffers(), offerId])];
-    window.setTimeout(() => {
-      setClicked((previous) => [...new Set([...previous, ...next])]);
-      setActivated(true);
-    }, 0);
-    try {
-      window.localStorage.setItem(clickedKey, JSON.stringify(next));
-    } catch {
-      // The list can still advance on this page.
-    }
-  }
-
-  function dismiss() {
-    setDismissed(true);
-    try {
-      window.sessionStorage.setItem(dismissedKey, '1');
-    } catch {
-      // The bar stays dismissed on this page.
-    }
-  }
+  }, [loanIntent, dismissed, suppressed, firstOfferId]);
 
   function handleSortChange(nextSort: VitrinaSortKey) {
     if (nextSort === filterState.sort) return;
@@ -357,9 +311,16 @@ export function MfoOfferList({
   const showControls = items.length > 1 || hasHybrid || navChips.length > 0;
   const compareSegment = toCompareCalcSegment(calcSegment);
 
-  const nextOffer = loanIntent && (activated || pastFirstCta) && !dismissed && !updating && comparedItems.length === 0
-    ? renderedPartnerItems.find(({ offer, repayment }) => repayment && !clicked.includes(offer.id))
-    : undefined;
+  const multiclickCandidates = useMemo(
+    () =>
+      renderedPartnerItems.map(({ offer, position, zeroPercentApplied, repayment }) => ({
+        offer,
+        position,
+        zeroPercentApplied,
+        repaymentAmountRub: repayment?.amountRub ?? null,
+      })),
+    [renderedPartnerItems],
+  );
 
   return (
     <>
@@ -423,12 +384,15 @@ export function MfoOfferList({
                   } : undefined}
                   repaymentEstimate={repayment !== undefined && <MfoRepaymentEstimate estimate={repayment} zeroPercent={zeroPercentApplied}
                     availableForRepeat={offer.firstLoanPromotion?.availableForRepeat} />}
-                  application={loanIntent ? {
-                    label: repayment ? (zeroPercentApplied
-                      ? `Забрать ${rub.format(repayment.amountRub)} под 0% →`
-                      : `Получить ${rub.format(repayment.amountRub)}${offer.payoutMethods.some((payout) => payout === 'card_mir' || payout === 'card_visa_mc') ? ' на карту' : ''} →`) : undefined,
+                  application={{
+                    label:
+                      loanIntent && repayment
+                        ? zeroPercentApplied
+                          ? `Забрать ${rub.format(repayment.amountRub)} под 0% →`
+                          : `Получить ${rub.format(repayment.amountRub)}${offer.payoutMethods.some((payout) => payout === 'card_mir' || payout === 'card_visa_mc') ? ' на карту' : ''} →`
+                        : undefined,
                     onActivate: () => recordClick(offer.id),
-                  } : undefined}
+                  }}
                 >
                   {children}
                 </OfferCard>
@@ -447,17 +411,17 @@ export function MfoOfferList({
         </p>
       )}
 
-      {/* Neutral CBR reference catalog section (strictly non-advertising, 38-FZ compliant) */}
+      {/* Neutral CBR reference catalog section (strictly non-advertising, 38-FZ compliant, visually secondary) */}
       {hasHybrid && sortedReferenceItems.length > 0 && (
         <section
           aria-labelledby="hybrid-reference-catalog-title"
           data-hybrid-reference-section
-          className="mt-6 border-t border-slate-200 pt-5"
+          className="mt-8 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4 sm:p-5"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3
               id="hybrid-reference-catalog-title"
-              className="text-lg font-semibold leading-snug text-slate-900 sm:text-xl"
+              className="text-base font-semibold leading-snug text-slate-700 sm:text-lg"
             >
               Другие легальные МФО из реестра ЦБ РФ (справочный каталог без рекламы)
             </h3>
@@ -465,11 +429,11 @@ export function MfoOfferList({
               {sortedReferenceItems.length} организаций · сортировка по минимуму жалоб ЦБ
             </span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
             Нейтральные справочные карточки действующих МФО без партнёрского размещения, ставок и рекламных ссылок. Точные условия и тарифы проверяйте на официальном сайте кредитора или в досье ЦБ.
           </p>
 
-          <ul className="mt-3 space-y-3">
+          <ul className="mt-3 space-y-2">
             {visibleReferenceItems.map((refItem) => (
               <li key={refItem.slug}>
                 <HybridReferenceCard item={refItem} />
@@ -478,11 +442,11 @@ export function MfoOfferList({
           </ul>
 
           {hiddenReferenceCount > 0 && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-3 flex justify-center">
               <button
                 type="button"
                 onClick={() => setShowAllReferences(true)}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-teal-800/30 bg-white px-5 py-2.5 text-sm font-semibold text-teal-950 transition hover:border-teal-800 hover:bg-teal-50/70"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-100"
               >
                 Показать ещё {hiddenReferenceCount} МФО из реестра ЦБ
               </button>
@@ -724,30 +688,20 @@ export function MfoOfferList({
         </div>
       )}
 
-      {nextOffer?.repayment && (
-        <aside data-mobile-offer-sticky data-offer-follow-up={activated || undefined} aria-label="Предложение МФО" className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-[0_-4px_16px_rgb(15_23_42_/_0.08)] ${activated ? '' : 'md:hidden'}`}>
-          <div className="mx-auto flex max-w-md items-center gap-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            <div className="min-w-0 flex-1">
-              {activated && <p className="mb-1 text-xs leading-tight text-slate-700">Повысьте шанс одобрения — выберите ещё 1–2 МФО из реестра ЦБ</p>}
-              <p className="truncate text-sm font-semibold leading-tight" title={nextOffer.offer.title}>{nextOffer.offer.title}</p>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
-                <span>Реклама</span>
-                {nextOffer.zeroPercentApplied && <span className="rounded bg-teal-50 px-1.5 font-semibold text-teal-900">0%</span>}
-              </div>
-            </div>
-            <PartnerGoLink
-              href={partnerGoHref(nextOffer.offer.id, pageSlug, calcSegment, nextOffer.position)}
-              metrikaCounterId={metrikaCounterId} onActivate={() => recordClick(nextOffer.offer.id)}
-              className="inline-flex min-h-11 min-w-0 max-w-[55%] items-center justify-center rounded-xl bg-teal-800 px-3 py-2 text-center text-sm font-semibold leading-tight text-white hover:bg-teal-900"
-            >
-              Забрать {rub.format(nextOffer.repayment.amountRub)} →
-            </PartnerGoLink>
-            <button type="button" aria-label="Закрыть предложение" onClick={dismiss} className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100">
-              <X aria-hidden="true" className="size-5" />
-            </button>
-          </div>
-        </aside>
-      )}
+      <PostClickMulticlickBar
+        candidates={multiclickCandidates}
+        clickedIds={clickedIds}
+        pageSlug={pageSlug}
+        calcSegment={calcSegment}
+        metrikaCounterId={metrikaCounterId}
+        activated={activated}
+        returnedFromTab={returnedFromTab}
+        showMobileScrollPreview={loanIntent && pastFirstCta}
+        dismissed={dismissed}
+        suppressed={suppressed || updating || comparedItems.length > 0 || compareOpen}
+        onOfferClick={recordClick}
+        onDismiss={dismiss}
+      />
     </>
   );
 }

@@ -3,6 +3,10 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpDown, ArrowUpRight, Check } from 'lucide-react';
+import {
+  PostClickMulticlickBar,
+  useMulticlickState,
+} from '@/components/monetization/post-click-multiclick-bar';
 import { OfferCard } from '@/components/offer-card';
 import {
   applyCardFiltersAndSort,
@@ -29,17 +33,37 @@ export function CardVitrinaShowcase({
   pageSlug,
   metrikaCounterId,
   navChips = [],
+  suppressed = false,
 }: {
   offers: readonly CreditOffer[];
   pageSlug: string;
   metrikaCounterId: number | null;
   navChips?: readonly VitrinaNavChip[];
+  suppressed?: boolean;
 }) {
   const [state, setState] = useState<CardVitrinaFilterState>(DEFAULT_CARD_VITRINA_FILTER_STATE);
+  const {
+    clickedIds,
+    dismissed,
+    activated,
+    returnedFromTab,
+    recordClick,
+    dismiss,
+  } = useMulticlickState(!suppressed);
 
   const result = useMemo(
     () => applyCardFiltersAndSort(offers, state),
     [offers, state],
+  );
+
+  const multiclickCandidates = useMemo(
+    () =>
+      result.offers.map((offer, index) => ({
+        offer,
+        position: index + 1,
+        zeroPercentApplied: false,
+      })),
+    [result.offers],
   );
 
   function toggleQuick(key: keyof CardVitrinaFilterState['quick'], checked: boolean) {
@@ -194,10 +218,25 @@ export function CardVitrinaShowcase({
               calcSegment="direct"
               metrikaCounterId={metrikaCounterId}
               compactOnMobile
+              application={{ onActivate: () => recordClick(offer.id) }}
             />
           </li>
         ))}
       </ul>
+
+      <PostClickMulticlickBar
+        candidates={multiclickCandidates}
+        clickedIds={clickedIds}
+        pageSlug={pageSlug}
+        calcSegment="direct"
+        metrikaCounterId={metrikaCounterId}
+        activated={activated}
+        returnedFromTab={returnedFromTab}
+        dismissed={dismissed}
+        suppressed={suppressed}
+        onOfferClick={recordClick}
+        onDismiss={dismiss}
+      />
     </div>
   );
 }

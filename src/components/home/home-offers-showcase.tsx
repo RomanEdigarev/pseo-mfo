@@ -1,8 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CreditCard, ShieldCheck, Wallet } from 'lucide-react';
+import {
+  PostClickMulticlickBar,
+  useMulticlickState,
+} from '@/components/monetization/post-click-multiclick-bar';
 import { OfferCard } from '@/components/offer-card';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { formatVerifiedDate } from '@/lib/mfo/offer-match-facts';
@@ -27,7 +31,30 @@ export function HomeOffersShowcase({
   metrikaCounterId: number | null;
 }) {
   const [activeTab, setActiveTab] = useState<ShowcaseTab>('mfo');
+  const {
+    clickedIds,
+    dismissed,
+    activated,
+    returnedFromTab,
+    recordClick,
+    dismiss,
+  } = useMulticlickState(true);
   const formattedDate = formatVerifiedDate(lastVerifiedAt) ?? lastVerifiedAt;
+
+  const activeCandidates = useMemo(() => {
+    if (activeTab === 'cards') {
+      return topCreditCards.map((offer, index) => ({
+        offer,
+        position: index + 1,
+        zeroPercentApplied: false,
+      }));
+    }
+    return topMfoOffers.map((offer, index) => ({
+      offer,
+      position: index + 1,
+      zeroPercentApplied: Boolean(offer.isZeroPercentFirstLoan),
+    }));
+  }, [activeTab, topMfoOffers, topCreditCards]);
 
   return (
     <section
@@ -135,6 +162,7 @@ export function HomeOffersShowcase({
                     metrikaCounterId={metrikaCounterId}
                     compactOnMobile
                     adMarkingInFooter
+                    application={{ onActivate: () => recordClick(offer.id) }}
                   />
                 </li>
               ))}
@@ -188,6 +216,7 @@ export function HomeOffersShowcase({
                     position={index + 1}
                     metrikaCounterId={metrikaCounterId}
                     compactOnMobile
+                    application={{ onActivate: () => recordClick(offer.id) }}
                   />
                 </li>
               ))}
@@ -221,6 +250,19 @@ export function HomeOffersShowcase({
           </Link>
         </div>
       </div>
+
+      <PostClickMulticlickBar
+        candidates={activeCandidates}
+        clickedIds={clickedIds}
+        pageSlug="home"
+        calcSegment={activeTab === 'cards' ? 'home_cards' : 'home_showcase'}
+        metrikaCounterId={metrikaCounterId}
+        activated={activated}
+        returnedFromTab={returnedFromTab}
+        dismissed={dismissed}
+        onOfferClick={recordClick}
+        onDismiss={dismiss}
+      />
     </section>
   );
 }

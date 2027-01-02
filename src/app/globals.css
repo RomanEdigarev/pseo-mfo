@@ -31,11 +31,11 @@
   }
 
   body:has([data-mobile-offer-sticky]) > footer {
-    @apply max-md:pb-[calc(6.5rem+env(safe-area-inset-bottom))];
+    @apply max-md:pb-[calc(8.5rem+env(safe-area-inset-bottom))];
   }
 
   body:has([data-offer-follow-up]) > footer {
-    @apply md:pb-20;
+    @apply md:pb-28;
   }
 
   .skip-link {

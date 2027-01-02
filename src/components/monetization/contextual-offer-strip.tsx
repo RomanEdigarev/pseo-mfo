@@ -1,7 +1,12 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
+import {
+  PostClickMulticlickBar,
+  useMulticlickState,
+} from '@/components/monetization/post-click-multiclick-bar';
 import { OfferCard, type OfferCardOffer } from '@/components/offer-card';
 import { toSafeAttributionPageSlug } from '@/lib/monetization/contextual-offers';
 import type { CalcSegment } from '@/lib/partner-tracking';
@@ -31,6 +36,25 @@ export function ContextualOfferStrip({
   layout = 'grid',
   className = '',
 }: ContextualOfferStripProps) {
+  const {
+    clickedIds,
+    dismissed,
+    activated,
+    returnedFromTab,
+    recordClick,
+    dismiss,
+  } = useMulticlickState(offers.length > 1);
+
+  const multiclickCandidates = useMemo(
+    () =>
+      offers.map((offer, index) => ({
+        offer,
+        position: index + 1,
+        zeroPercentApplied: offer.category === 'mfo' && Boolean(offer.firstLoanPromotion),
+      })),
+    [offers],
+  );
+
   if (offers.length === 0) return null;
 
   const safePageSlug = toSafeAttributionPageSlug(pageSlug);
@@ -93,10 +117,26 @@ export function ContextualOfferStrip({
               metrikaCounterId={metrikaCounterId}
               compactOnMobile
               adMarkingInFooter
+              application={{ onActivate: () => recordClick(offer.id) }}
             />
           </li>
         ))}
       </ul>
+
+      {offers.length > 1 && (
+        <PostClickMulticlickBar
+          candidates={multiclickCandidates}
+          clickedIds={clickedIds}
+          pageSlug={safePageSlug}
+          calcSegment={calcSegment}
+          metrikaCounterId={metrikaCounterId}
+          activated={activated}
+          returnedFromTab={returnedFromTab}
+          dismissed={dismissed}
+          onOfferClick={recordClick}
+          onDismiss={dismiss}
+        />
+      )}
     </section>
   );
 }

@@ -120,6 +120,7 @@ export function ZaimyHubShowcase({
           loanIntent
           defaultCalcAmountRub={15_000}
           defaultCalcTermDays={14}
+          suppressed={hasCards && activeTab !== 'mfo'}
         />
       </div>
 
@@ -136,6 +137,7 @@ export function ZaimyHubShowcase({
             offers={creditCards}
             pageSlug="zaimy-hub"
             metrikaCounterId={metrikaCounterId}
+            suppressed={activeTab !== 'cards'}
           />
           <Link
             href={creditCardsHubPath}
