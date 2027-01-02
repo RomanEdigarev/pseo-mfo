@@ -4,12 +4,18 @@ import { CollapsibleIntro } from '@/components/mfo/collapsible-intro';
 import { HybridComparisonTable } from '@/components/mfo/hybrid-comparison-table';
 import { OverdueSimulator } from '@/components/mfo/overdue-simulator';
 import { ContextualOfferStrip } from '@/components/monetization/contextual-offer-strip';
+import { IntentComparisonMatrix } from '@/components/pseo/intent-comparison-matrix';
 import { getMetrikaCounterId } from '@/lib/env';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
+import {
+  resolveIntentMatrixKind,
+  type IntentMatrixOfferInput,
+} from '@/lib/mfo/card-terms-metadata';
 import {
   getContextualOfferCopy,
   resolveScenarioOfferPreset,
 } from '@/lib/monetization/contextual-offers';
+import type { CreditOffer } from '@/lib/offer-publication';
 import { loadContextualOffers } from '@/lib/monetization/load-contextual-offers';
 import { loadCbrReferenceDirectory } from '@/lib/mfo/cbr-reference-directory';
 import { getMfoDirectoryLastVerifiedAt } from '@/lib/mfo/directory-store';
@@ -183,6 +189,30 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
       : null;
   const partnerOffers = loanIntent && alternatives.length > 0
     ? await loadPartnerOffers(alternatives) : undefined;
+  const intentMatrixKind =
+    loanIntent && locale === 'ru' ? resolveIntentMatrixKind(routeSlug) : null;
+  const balanceTransferCards =
+    intentMatrixKind === 'balance_transfer_refinance' && !alternatives.includes('credit_card')
+      ? await loadPartnerOffers(['credit_card'])
+      : null;
+  const intentMatrixOffers: IntentMatrixOfferInput[] = (() => {
+    if (!intentMatrixKind) return [];
+    if (
+      intentMatrixKind === 'cash_withdrawal_cards' ||
+      intentMatrixKind === 'balance_transfer_refinance'
+    ) {
+      const combined = [...(balanceTransferCards ?? []), ...(partnerOffers ?? [])];
+      return combined.filter(
+        (offer): offer is CreditOffer =>
+          offer.category === 'credit_card' || offer.category === 'refinance',
+      );
+    }
+    if (intentMatrixKind === 'bankruptcy_and_unemployed') {
+      const visible = catalog ? visibleIntentOffers(page, catalog) : [];
+      return visible.length > 0 ? visible : (catalog ?? []);
+    }
+    return catalog ?? [];
+  })();
   const navChips =
     loanIntent && routeSlug
       ? await resolveCommercialNavChips({ current: routeSlug, page })
@@ -302,6 +332,15 @@ export async function PseoPage({ page, routeSlug, loanIntent = false, relatedLin
           deferOverdueSimulator={isBankruptcyFlagship}
         />
       ) : guide ? tool : <PageTool page={page} />}
+      {intentMatrixKind && routeSlug && intentMatrixOffers.length > 0 && (
+        <IntentComparisonMatrix
+          kind={intentMatrixKind}
+          routeSlug={routeSlug}
+          pageSlug={page.slug}
+          offers={intentMatrixOffers}
+          metrikaCounterId={metrikaCounterId}
+        />
+      )}
       {isHybridPage && routeSlug && (
         <HybridComparisonTable
           categoryShortTitle={getHybridCategoryShortTitle(routeSlug, h1)}
