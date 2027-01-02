@@ -162,7 +162,9 @@ describe('News LLM generator, XML feeds, index threshold, and /novosti robots', 
     expect(sitemapXml).toContain(`/novosti/${samplePublishedArticle.slug}</loc>`);
     expect(sitemapXml).not.toContain('/novosti/rubrika/reestr-cb</loc>');
     expect(sitemapIndexXml).toContain('/sitemap-novosti.xml');
+    expect(sitemapIndexXml).toContain('/sitemap-mfo.xml');
     expect(allPaths).toContain('/novosti');
     expect(allPaths).toContain(`/novosti/${samplePublishedArticle.slug}`);
+    expect(allPaths).toContain('/mfo');
   });
 });

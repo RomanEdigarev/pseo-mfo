@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeCanonicalPath } from '@/lib/analytics/canonical-url';
 import { loadPartnerOffers } from '@/lib/load-partner-offers';
+import { getIndexableMfoEntities, getMfoDirectoryStats } from '@/lib/mfo/directory-store';
 import { getIntentPreview, getMfoIntentPreset } from '@/lib/mfo/intent';
 import type { PublicMfoOffer } from '@/lib/mfo/catalog';
 import { loadMfoCatalog } from '@/lib/mfo/load-catalog';
@@ -12,6 +13,8 @@ import {
   comparisonPath,
   documentBuilderPath,
   documentBuilderPaths,
+  mfoDirectoryStaticPaths,
+  mfoEntityPath,
   newsHubPath,
   pseoPath,
   sitePaths,
@@ -51,8 +54,16 @@ export const INDEX_HEALTH_STATUSES = [
 
 export type IndexHealthStatus = (typeof INDEX_HEALTH_STATUSES)[number];
 
-export type InventoryCluster = 'site' | 'calculator' | 'bfl_city' | 'scenario' | 'mfo_intent' | 'news' | 'other';
-export type InventoryWave = 'static' | 'existing_55' | 'T5-18' | 'other';
+export type InventoryCluster =
+  | 'site'
+  | 'calculator'
+  | 'bfl_city'
+  | 'scenario'
+  | 'mfo_intent'
+  | 'mfo_directory'
+  | 'news'
+  | 'other';
+export type InventoryWave = 'static' | 'existing_55' | 'T5-18' | 'mfo_dir' | 'other';
 
 export interface UrlInventoryInputItem {
   canonicalPath: string;
@@ -415,6 +426,64 @@ export function toContentHashOffers(matched: readonly PublicOffer[]): ContentHas
     isZeroPercentFirstLoan: 'isZeroPercentFirstLoan' in offer ? Boolean(offer.isZeroPercentFirstLoan) : false,
     erid: offer.erid,
   }));
+}
+
+export function getMfoDirectoryInventoryEntries(): Array<{
+  canonicalPath: string;
+  contentHash: string;
+  publishedAt: string | null;
+}> {
+  const entities = getIndexableMfoEntities();
+  if (entities.length === 0) return [];
+  const stats = getMfoDirectoryStats();
+  const entries: Array<{ canonicalPath: string; contentHash: string; publishedAt: string | null }> = [];
+
+  for (const hubPath of mfoDirectoryStaticPaths) {
+    entries.push({
+      canonicalPath: hubPath,
+      contentHash: computePageContentHash({
+        canonicalPath: hubPath,
+        title: hubPath,
+        description: '',
+        h1: hubPath,
+        contentJson: {
+          kind: 'mfo_directory_hub',
+          hubPath,
+          indexableCount: entities.length,
+          lastVerifiedAt: stats.lastVerifiedAt,
+        },
+      }),
+      publishedAt: stats.lastVerifiedAt,
+    });
+  }
+
+  for (const entity of entities) {
+    const canonicalPath = mfoEntityPath(entity.slug);
+    entries.push({
+      canonicalPath,
+      contentHash: computePageContentHash({
+        canonicalPath,
+        title: entity.brandName ?? entity.shortName ?? entity.legalName,
+        description: entity.regNumber,
+        h1: entity.legalName,
+        contentJson: {
+          kind: 'mfo_directory_entity',
+          slug: entity.slug,
+          status: entity.status,
+          type: entity.type,
+          complaintsIndex: entity.complaints.indexValue,
+          complaintsTier: entity.complaints.tier,
+          ebsRequiredNow: entity.regulation.ebsRequiredNow,
+          inBlacklist: entity.regulation.inBlacklist,
+          isPartner: entity.commercial.isPartner,
+          lastVerifiedAt: entity.lastVerifiedAt,
+        },
+      }),
+      publishedAt: entity.lastVerifiedAt,
+    });
+  }
+
+  return entries;
 }
 
 export function computeStaticPageContentHash(canonicalPath: string, title: string): string {

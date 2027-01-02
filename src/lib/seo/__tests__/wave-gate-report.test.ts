@@ -6,6 +6,8 @@ import { runPublishWave } from '../../../../scripts/publish-wave';
 import {
   buildWave1DecisionFlag,
   buildWeeklyExecutiveReport,
+  computeAlignedWindowTotals,
+  evaluateIndexQualityFlags,
   formatWeeklyExecutiveMarkdown,
   parseLastAliceAiEntry,
 } from '../../../../scripts/seo/weekly-report';
@@ -377,5 +379,62 @@ describe('SEO-09 Wave Gate, publish-wave, and Weekly Report', () => {
     });
     expect(goFlag.flag).toBe('GO');
     expect(goFlag.scope).toBe('Wave_1');
+  });
+
+  it('aligns 7-day current vs previous windows to source maxDate despite API lag', () => {
+    const rows = [
+      // Previous 7d window: 2026-12-16 .. 2026-12-22 (sum = 700)
+      { date: '2026-12-16', impressions: 100 },
+      { date: '2026-12-17', impressions: 100 },
+      { date: '2026-12-18', impressions: 100 },
+      { date: '2026-12-19', impressions: 100 },
+      { date: '2026-12-20', impressions: 100 },
+      { date: '2026-12-21', impressions: 100 },
+      { date: '2026-12-22', impressions: 100 },
+      // Current 7d window: 2026-12-23 .. 2026-12-29 (sum = 420)
+      { date: '2026-12-23', impressions: 60 },
+      { date: '2026-12-24', impressions: 60 },
+      { date: '2026-12-25', impressions: 60 },
+      { date: '2026-12-26', impressions: 60 },
+      { date: '2026-12-27', impressions: 60 },
+      { date: '2026-12-28', impressions: 60 },
+      { date: '2026-12-29', impressions: 60 },
+    ];
+
+    const metric = computeAlignedWindowTotals(rows, (r) => r.impressions, 'all_published', 7);
+    expect(metric.current).toBe(420);
+    expect(metric.prevComparablePeriod).toBe(700);
+    expect(metric.sourceFreshness).toBe('2026-12-29');
+    expect(metric.currWindow).toBe('2026-12-23..2026-12-29');
+    expect(metric.prevWindow).toBe('2026-12-16..2026-12-22');
+    expect(metric.confidence).toBe('high');
+  });
+
+  it('prevents UNKNOWN directory URLs from diluting IndexQuality STOP threshold', () => {
+    const flags = evaluateIndexQualityFlags({
+      totalUrls: 269,
+      byStatus: {
+        HEALTHY: 116,
+        LOW_QUALITY_SIGNAL: 36,
+        CRAWLED_NOT_INDEXED: 25,
+        DISCOVERED_NOT_CRAWLED: 1,
+        UNKNOWN: 91,
+      },
+      byWave: {
+        existing_55: { total: 30, byStatus: { LOW_QUALITY_SIGNAL: 22 } },
+        'T5-18': { total: 124, byStatus: { LOW_QUALITY_SIGNAL: 13 } },
+        mfo_dir: { total: 91, byStatus: { UNKNOWN: 91 } },
+        static: { total: 21, byStatus: { LOW_QUALITY_SIGNAL: 1 } },
+        other: { total: 3, byStatus: { CRAWLED_NOT_INDEXED: 3 } },
+      },
+      sourceFreshness: '2027-01-02',
+    });
+
+    // 36 / (269 - 91) = 36 / 178 = 20.2% >= 15% => STOP must remain active
+    expect(flags).toHaveLength(1);
+    expect(flags[0]?.flag).toBe('STOP');
+    expect(flags[0]?.scope).toBe('IndexQuality');
+    expect(flags[0]?.reason).toContain('20.2%');
+    expect(flags[0]?.reason).toContain('36/178 evaluated');
   });
 });

@@ -47,6 +47,17 @@ export function newsArticlePath(slug: string): string {
 export function newsCategoryPath(category: string): string {
   return `${newsHubPath}/rubrika/${category}`;
 }
+export const mfoDirectorySitemapPath = '/sitemap-mfo.xml';
+export const mfoDirectoryStaticPaths = [
+  '/mfo',
+  '/mfo/mfk',
+  '/mfo/mkk',
+  '/mfo/bez-zhalob',
+  '/mfo/s-ebs',
+] as const;
+export function mfoEntityPath(slug: string): string {
+  return `/mfo/${slug}`;
+}
 export const sitemapIndexPath = '/sitemap.xml';
 export const calculatorPaths = {
   bfl: '/kalkulyator/bankrotstvo',

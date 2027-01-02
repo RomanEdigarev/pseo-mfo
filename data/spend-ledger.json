@@ -1,0 +1,19 @@
+{
+  "totalSpendRub": 2018.86,
+  "totalSpendRubWithVat": 2463.01,
+  "currency": "RUB",
+  "period": "2026-12 (пилот Директ № 716943419, остановлен 2026-12-18)",
+  "campaigns": [
+    {
+      "id": "716943419",
+      "channel": "yandex_direct",
+      "status": "stopped",
+      "stoppedAt": "2026-12-18",
+      "clicks": 38,
+      "spendExclVatRub": 2018.86,
+      "spendInclVatRub": 2463.01,
+      "approvedConversions": 0,
+      "approvedRevenueRub": 0
+    }
+  ]
+}

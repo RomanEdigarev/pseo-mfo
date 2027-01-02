@@ -138,7 +138,7 @@ describe('Citation Guard and News Quality Gates', () => {
     expect(dupCheck.errors.some((e) => e.includes('Duplicate copy'))).toBe(true);
   });
 
-  it('triggers LAW_UPDATE_NEWS in check-freshness when news references LEGAL_EVIDENCE_REGISTRY facts', () => {
+  it('triggers LAW_UPDATE_NEWS only for official_feed/zakony news and skips routine cbr_diff/reestr-cb digests', () => {
     const res = evaluateRefreshQueue({
       offers: [],
       evidenceFacts: [],
@@ -146,8 +146,18 @@ describe('Citation Guard and News Quality Gates', () => {
         {
           slug: 'reforma-545-fz-2026',
           h1: 'Новые разъяснения ЦБ по 545-ФЗ',
+          stream: 'official_feed',
+          category: 'zakony',
           publishedAt: '2026-12-28T09:00:00Z',
           evidenceFactIds: ['law_545fz_cap_100'],
+        },
+        {
+          slug: 'cb-isklyuchil-mfo-iz-reestra-2026-w53',
+          h1: 'Банк России исключил 21 МФО из госреестра',
+          stream: 'cbr_diff',
+          category: 'reestr-cb',
+          publishedAt: '2026-12-31T18:47:00Z',
+          evidenceFactIds: ['law_353fz_max_daily_rate', 'law_353fz_addon_cooling_days'],
         },
       ],
     });

@@ -21,6 +21,16 @@ export interface FreshnessLawNewsInput {
   h1: string;
   publishedAt: string;
   evidenceFactIds: readonly string[];
+  stream?: string;
+  category?: string;
+}
+
+export function isLawUpdateNewsEligible(
+  article: Pick<FreshnessLawNewsInput, 'stream' | 'category'>,
+): boolean {
+  if (article.category !== undefined && article.category !== 'zakony') return false;
+  if (article.stream !== undefined && article.stream !== 'official_feed') return false;
+  return true;
 }
 
 export interface RefreshQueueItem {
@@ -142,6 +152,7 @@ export function evaluateRefreshQueue(input: {
   }
 
   for (const article of input.lawUpdateNews ?? []) {
+    if (!isLawUpdateNewsEligible(article)) continue;
     for (const factId of article.evidenceFactIds) {
       items.push({
         target: `evidence:${factId}`,
@@ -258,16 +269,20 @@ export async function runCheckFreshness(argv: readonly string[] = process.argv.s
           .select({
             slug: newsArticles.slug,
             h1: newsArticles.h1,
+            stream: newsArticles.stream,
+            category: newsArticles.category,
             publishedAt: newsArticles.publishedAt,
             evidenceFactIds: newsArticles.evidenceFactIds,
           })
           .from(newsArticles)
           .where(and(eq(newsArticles.status, 'published'), gte(newsArticles.publishedAt, d14)));
         for (const item of recentNews) {
-          if (item.evidenceFactIds.length > 0 && item.publishedAt) {
+          if (item.evidenceFactIds.length > 0 && item.publishedAt && isLawUpdateNewsEligible(item)) {
             lawUpdateNews.push({
               slug: item.slug,
               h1: item.h1,
+              stream: item.stream,
+              category: item.category,
               publishedAt: item.publishedAt.toISOString(),
               evidenceFactIds: item.evidenceFactIds,
             });

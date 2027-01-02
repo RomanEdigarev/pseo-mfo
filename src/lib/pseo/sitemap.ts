@@ -12,11 +12,15 @@ import {
   toContentHashOffers,
 } from '@/lib/seo/url-inventory';
 import { listPublishedPages } from './load-page';
+import { getIndexableMfoEntities } from '@/lib/mfo/directory-store';
 import {
   calculatorPaths,
   clusterPaths,
   documentBuilderPath,
   documentBuilderPaths,
+  mfoDirectorySitemapPath,
+  mfoDirectoryStaticPaths,
+  mfoEntityPath,
   newsArticlePath,
   newsCategoryPath,
   newsHubPath,
@@ -160,6 +164,15 @@ export async function getSitemapEntries(cluster: SitemapCluster): Promise<Sitema
   return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
+export function getMfoDirectorySitemapPaths(): string[] {
+  const entities = getIndexableMfoEntities();
+  if (entities.length === 0) return [];
+  return [
+    ...mfoDirectoryStaticPaths,
+    ...entities.map((entity) => mfoEntityPath(entity.slug)),
+  ];
+}
+
 export async function getAllSitemapPaths(): Promise<string[]> {
   const [sections, newsArticlesList, newsCategoryStats] = await Promise.all([
     Promise.all(sitemaps.map(({ cluster }) => getSitemapEntries(cluster))),
@@ -174,7 +187,8 @@ export async function getAllSitemapPaths(): Promise<string[]> {
           ...newsArticlesList.map((a) => newsArticlePath(a.slug)),
         ]
       : [];
-  return [...new Set([...sections.flat().map((entry) => entry.path), ...newsPaths])].sort();
+  const mfoDirectoryPaths = getMfoDirectorySitemapPaths();
+  return [...new Set([...sections.flat().map((entry) => entry.path), ...newsPaths, ...mfoDirectoryPaths])].sort();
 }
 
 function xmlResponse(root: 'sitemapindex' | 'urlset', entries: SitemapEntry[]) {
@@ -201,8 +215,10 @@ export async function serveSitemapIndex() {
     Promise.all(sitemaps.map(async ({ cluster, path }) => ({ path, entries: await getSitemapEntries(cluster) }))),
     listAllPublishedNewsForIndex(1),
   ]);
+  const hasMfoDirectory = getMfoDirectorySitemapPaths().length > 0;
   const indexEntries: SitemapEntry[] = [
     ...sections.filter(({ entries }) => entries.length > 0).map(({ path }) => ({ path })),
+    ...(hasMfoDirectory ? [{ path: mfoDirectorySitemapPath }] : []),
     ...(publishedNewsSample.length > 0 ? [{ path: newsSitemapPath }] : []),
   ];
   return xmlResponse('sitemapindex', indexEntries);

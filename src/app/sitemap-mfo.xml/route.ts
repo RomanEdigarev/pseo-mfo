@@ -1,5 +1,6 @@
 import { getSiteOrigin } from '@/lib/env';
 import { getIndexableMfoEntities, getMfoDirectoryStats } from '@/lib/mfo/directory-store';
+import { mfoDirectoryStaticPaths, mfoEntityPath } from '@/lib/pseo/urls';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,26 +13,18 @@ function escapeXml(value: string): string {
     .replaceAll('>', '&gt;');
 }
 
-const STATIC_MFO_HUB_PATHS = [
-  '/mfo',
-  '/mfo/mfk',
-  '/mfo/mkk',
-  '/mfo/bez-zhalob',
-  '/mfo/s-ebs',
-] as const;
-
 export function GET(): Response {
   const origin = getSiteOrigin();
   const stats = getMfoDirectoryStats();
   const indexableEntities = getIndexableMfoEntities();
 
   const entries: Array<{ loc: string; lastmod: string }> = [
-    ...STATIC_MFO_HUB_PATHS.map((p) => ({
+    ...mfoDirectoryStaticPaths.map((p) => ({
       loc: new URL(p, origin).href,
       lastmod: stats.lastVerifiedAt,
     })),
     ...indexableEntities.map((entity) => ({
-      loc: new URL(`/mfo/${entity.slug}`, origin).href,
+      loc: new URL(mfoEntityPath(entity.slug), origin).href,
       lastmod: entity.lastVerifiedAt,
     })),
   ];

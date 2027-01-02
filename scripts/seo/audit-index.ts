@@ -28,6 +28,7 @@ import { buildCrawlAuditReport, formatCrawlAuditMarkdown } from '@/lib/seo/crawl
 import {
   buildUrlInventory,
   extractCostExample,
+  getMfoDirectoryInventoryEntries,
   getStaticInventoryPaths,
   isIndexablePseoPage,
   loadPublicOfferCatalogs,
@@ -158,6 +159,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
   const robotsTxtBody = await getRobotsTxt().text();
 
   const staticEntries = getStaticInventoryPaths();
+  const mfoDirectoryEntries = getMfoDirectoryInventoryEntries();
   const inputMap = new Map<string, UrlInventoryInputItem>();
 
   let sitemapPaths: string[] = [];
@@ -330,6 +332,7 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
       comparisonPath,
       documentBuilderPath,
       ...Object.values(documentBuilderPaths),
+      ...mfoDirectoryEntries.map((entry) => entry.canonicalPath),
       ...indexableLocalPages.map(({ row }) => row.canonicalPath),
     ]);
     sitemapPaths = [...localSitemapSet].sort();
@@ -368,6 +371,34 @@ export async function runAuditIndex(argv: readonly string[] = process.argv.slice
   }
 
   const sitemapSet = new Set(sitemapPaths);
+  for (const entry of mfoDirectoryEntries) {
+    if (inputMap.has(entry.canonicalPath)) continue;
+    const y = yandexLatest.get(entry.canonicalPath);
+    const g = googleLatest.get(entry.canonicalPath);
+    const s = search28d.get(entry.canonicalPath);
+    inputMap.set(entry.canonicalPath, {
+      canonicalPath: entry.canonicalPath,
+      cluster: 'mfo_directory',
+      wave: 'mfo_dir',
+      publishedAt: entry.publishedAt,
+      contentHash: entry.contentHash,
+      activeOffersCount: 0,
+      hasEmptyShowcase: false,
+      inSitemap: sitemapSet.has(entry.canonicalPath),
+      declaredCanonical: new URL(entry.canonicalPath, origin).href,
+      httpStatus: null,
+      redirectChain: [],
+      yandexInSearch: y ? y.verdict === 'IN_SEARCH' : null,
+      yandexExcludedReason: parseYandexExcludedReason(y?.excludedReason),
+      googleVerdict: g?.verdict ?? null,
+      googleCanonical: g?.canonicalSelected ?? null,
+      googleExcludedReason: g?.excludedReason ?? null,
+      lastCrawlAt: (g?.lastCrawlAt ?? y?.lastCrawlAt)?.toISOString() ?? null,
+      impressions28d: s ? s.impressions : null,
+      clicks28d: s ? s.clicks : null,
+    });
+  }
+
   for (const entry of staticEntries) {
     if (inputMap.has(entry.canonicalPath)) continue;
     const y = yandexLatest.get(entry.canonicalPath);

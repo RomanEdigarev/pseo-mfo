@@ -16,6 +16,7 @@ import {
 } from '@/lib/seo/indexnow-queue';
 import {
   extractCostExample,
+  getMfoDirectoryInventoryEntries,
   getStaticInventoryPaths,
   loadPublicOfferCatalogs,
   matchPageActiveOffers,
@@ -53,6 +54,14 @@ export async function runSubmitIndexNow(argv: readonly string[] = process.argv.s
     currentPagesMap.set(entry.canonicalPath, {
       canonicalPath: entry.canonicalPath,
       contentHash: computeStaticPageContentHash(entry.canonicalPath, entry.canonicalPath),
+      isPublished: true,
+    });
+  }
+
+  for (const entry of getMfoDirectoryInventoryEntries()) {
+    currentPagesMap.set(entry.canonicalPath, {
+      canonicalPath: entry.canonicalPath,
+      contentHash: entry.contentHash,
       isPublished: true,
     });
   }

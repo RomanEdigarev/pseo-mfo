@@ -34,11 +34,11 @@ describe('SEO-05 CLI scripts and wave resolution', () => {
     expect(() => parseSubmitIndexNowArgs(['--bad'])).toThrow(/Unknown argument/);
   });
 
-  it('runs audit-index in --fixtures mode, excludes empty bfl_city pages, and keeps sitemap exact match', async () => {
+  it('runs audit-index in --fixtures mode, includes mfo_dir wave, excludes empty bfl_city pages, and keeps sitemap exact match', async () => {
     const report = await runAuditIndex(['--fixtures', '--out', 'tmp/test-index-audit.md']);
-    // 194 total minus 25 empty bfl_city pages (0 active BFL offers in fixtures) = 169
-    expect(report.totalUrls).toBeGreaterThanOrEqual(165);
-    expect(report.totalUrls).toBeLessThan(180);
+    // ~176 base indexable URLs (minus 25 empty bfl_city) + 91 Wave 1 /mfo/* directory URLs
+    expect(report.totalUrls).toBeGreaterThanOrEqual(255);
+    expect(report.waves.find((w) => w.wave === 'mfo_dir')?.total).toBeGreaterThanOrEqual(90);
     expect(report.sitemapAudit.isExactMatch).toBe(true);
     expect(report.robotsAudit.ok).toBe(true);
     expect(report.queryCanonicalAudit.ok).toBe(true);

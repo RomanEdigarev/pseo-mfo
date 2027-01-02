@@ -169,7 +169,7 @@ export function buildCrawlAuditReport(input: {
   const robotsAudit = auditRobotsTxt(input.robotsTxtBody, input.origin);
   const queryCanonicalAudit = auditQueryParamCanonicalization(publishedPaths, input.origin);
 
-  const waveOrder: InventoryWave[] = ['existing_55', 'T5-18', 'static', 'other'];
+  const waveOrder: InventoryWave[] = ['existing_55', 'T5-18', 'mfo_dir', 'static', 'other'];
   const waves = waveOrder
     .map((w) => waveMap.get(w))
     .filter((entry): entry is WaveSummary => entry !== undefined);

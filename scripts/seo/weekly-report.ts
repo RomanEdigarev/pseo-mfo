@@ -35,6 +35,130 @@ export interface MetricEnvelope<T> {
   sampleSize: number;
   confidence: ConfidenceLevel;
   sourceFreshness: string | 'UNKNOWN';
+  currWindow?: string;
+  prevWindow?: string;
+}
+
+function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const dt = new Date(`${isoDate}T00:00:00.000Z`);
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+export function computeAlignedWindowTotals<T extends { date: string }>(
+  rows: readonly T[],
+  valueFn: (row: T) => number,
+  cohort: string,
+  windowDays = 7,
+): MetricEnvelope<number> {
+  if (rows.length === 0) {
+    return unknownMetric(cohort);
+  }
+  let maxDate = '';
+  for (const row of rows) {
+    if (row.date > maxDate) maxDate = row.date;
+  }
+  if (!maxDate) {
+    return unknownMetric(cohort);
+  }
+
+  const currStart = shiftIsoDate(maxDate, -(windowDays - 1));
+  const prevEnd = shiftIsoDate(maxDate, -windowDays);
+  const prevStart = shiftIsoDate(maxDate, -(windowDays * 2 - 1));
+
+  let currSum = 0;
+  let prevSum = 0;
+  let currRows = 0;
+  let prevRows = 0;
+
+  for (const row of rows) {
+    if (row.date >= currStart && row.date <= maxDate) {
+      currRows += 1;
+      currSum += valueFn(row);
+    } else if (row.date >= prevStart && row.date <= prevEnd) {
+      prevRows += 1;
+      prevSum += valueFn(row);
+    }
+  }
+
+  if (currRows === 0 && prevRows === 0) {
+    return unknownMetric(cohort);
+  }
+
+  return {
+    current: currRows > 0 ? currSum : 'UNKNOWN',
+    prevComparablePeriod: prevRows > 0 ? prevSum : 'UNKNOWN',
+    cohort,
+    sampleSize: currRows + prevRows,
+    confidence: currRows > 0 && prevRows > 0 ? 'high' : 'low',
+    sourceFreshness: maxDate,
+    currWindow: `${currStart}..${maxDate}`,
+    prevWindow: `${prevStart}..${prevEnd}`,
+  };
+}
+
+export function evaluateIndexQualityFlags(
+  indexation: WeeklyReportInput['indexation'],
+): WeeklyReportInput['decisionFlags'] {
+  if (indexation.totalUrls === 'UNKNOWN') {
+    return [
+      {
+        flag: 'HOLD',
+        scope: 'Indexation',
+        reason: 'Indexation audit data unavailable (indexation.totalUrls=UNKNOWN)',
+        metricRef: 'indexation.totalUrls',
+      },
+    ];
+  }
+  if (typeof indexation.totalUrls !== 'number' || indexation.totalUrls <= 0) {
+    return [];
+  }
+
+  const unknownCount = indexation.byStatus.UNKNOWN ?? 0;
+  const evaluatedUrls = Math.max(0, indexation.totalUrls - unknownCount);
+  if (evaluatedUrls === 0) {
+    return [];
+  }
+
+  const flags: WeeklyReportInput['decisionFlags'] = [];
+  const lowQ = indexation.byStatus.LOW_QUALITY_SIGNAL ?? 0;
+  const techB = indexation.byStatus.TECHNICAL_BLOCK ?? 0;
+  const lowQRate = lowQ / evaluatedUrls;
+  const techRate = techB / evaluatedUrls;
+
+  if (lowQRate >= DEFAULT_WAVE_GATE_CONFIG.stopLowQualityRate) {
+    flags.push({
+      flag: 'STOP',
+      scope: 'IndexQuality',
+      reason: `LOW_QUALITY_SIGNAL rate ${(lowQRate * 100).toFixed(1)}% (${lowQ}/${evaluatedUrls} evaluated) >= 15%`,
+      metricRef: 'indexation.byStatus.LOW_QUALITY_SIGNAL',
+    });
+  } else if (lowQRate >= DEFAULT_WAVE_GATE_CONFIG.maxLowQualityRate) {
+    flags.push({
+      flag: 'HOLD',
+      scope: 'IndexQuality',
+      reason: `LOW_QUALITY_SIGNAL rate ${(lowQRate * 100).toFixed(1)}% (${lowQ}/${evaluatedUrls} evaluated) >= 5%`,
+      metricRef: 'indexation.byStatus.LOW_QUALITY_SIGNAL',
+    });
+  }
+
+  if (techRate >= DEFAULT_WAVE_GATE_CONFIG.stopTechnicalFailureRate) {
+    flags.push({
+      flag: 'STOP',
+      scope: 'CrawlSurface',
+      reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% (${techB}/${evaluatedUrls} evaluated) >= 15%`,
+      metricRef: 'indexation.byStatus.TECHNICAL_BLOCK',
+    });
+  } else if (techRate >= DEFAULT_WAVE_GATE_CONFIG.maxTechnicalFailureRate) {
+    flags.push({
+      flag: 'HOLD',
+      scope: 'CrawlSurface',
+      reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% (${techB}/${evaluatedUrls} evaluated) >= 5%`,
+      metricRef: 'indexation.byStatus.TECHNICAL_BLOCK',
+    });
+  }
+
+  return flags;
 }
 
 export interface WeeklyReportInput {
@@ -49,7 +173,12 @@ export interface WeeklyReportInput {
   indexation: {
     totalUrls: number | 'UNKNOWN';
     byStatus: Partial<Record<IndexHealthStatus, number>>;
-    byWave: Record<InventoryWave, { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> }>;
+    byWave: Partial<Record<InventoryWave, { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> }>> & {
+      existing_55: { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> };
+      'T5-18': { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> };
+      static: { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> };
+      other: { total: number | 'UNKNOWN'; byStatus: Partial<Record<IndexHealthStatus, number>> };
+    };
     sourceFreshness: string | 'UNKNOWN';
   };
   emptyShowcases: {
@@ -144,8 +273,10 @@ export function buildWeeklyExecutiveReport(input: WeeklyReportInput): WeeklyExec
 }
 
 export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): string {
-  const fmtMetric = <T>(label: string, m: MetricEnvelope<T>) =>
-    `- **${label}:** current=\`${m.current}\`, prev=\`${m.prevComparablePeriod}\`, cohort=\`${m.cohort}\`, n=${m.sampleSize}, confidence=\`${m.confidence}\`, freshness=\`${m.sourceFreshness}\``;
+  const fmtMetric = <T>(label: string, m: MetricEnvelope<T>) => {
+    const windowInfo = m.currWindow && m.prevWindow ? `, window=\`${m.currWindow}\` vs \`${m.prevWindow}\`` : '';
+    return `- **${label}:** current=\`${m.current}\`, prev=\`${m.prevComparablePeriod}\`, cohort=\`${m.cohort}\`, n=${m.sampleSize}, confidence=\`${m.confidence}\`, freshness=\`${m.sourceFreshness}\`${windowInfo}`;
+  };
 
   const brokenCount = report.emptyShowcases.brokenTermsUrls === 'UNKNOWN'
     ? 'UNKNOWN'
@@ -154,13 +285,16 @@ export function formatWeeklyExecutiveMarkdown(report: WeeklyExecutiveReport): st
     ? 'UNKNOWN'
     : report.emptyShowcases.staleVerifiedOffers.length;
 
-  const waveLines = (['existing_55', 'T5-18'] as const).map((wave) => {
-    const entry = report.indexation.byWave[wave];
-    const statuses = Object.entries(entry.byStatus)
-      .map(([k, v]) => `${k}=${v}`)
-      .join(', ');
-    return `- **Wave ${wave}:** total=${entry.total}${statuses ? ` (${statuses})` : ''}`;
-  });
+  const waveLines = (['existing_55', 'T5-18', 'mfo_dir'] as const)
+    .map((wave) => {
+      const entry = report.indexation.byWave[wave];
+      if (!entry || (wave === 'mfo_dir' && entry.total === 'UNKNOWN')) return null;
+      const statuses = Object.entries(entry.byStatus)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(', ');
+      return `- **Wave ${wave}:** total=${entry.total}${statuses ? ` (${statuses})` : ''}`;
+    })
+    .filter((line): line is string => line !== null);
 
   const clusterRevenueLines = report.affiliateRevenue.attribution
     ? Object.entries(report.affiliateRevenue.attribution.byCluster).map(([cluster, bucket]) =>
@@ -322,11 +456,16 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     }
   }
 
-  const aliceAiLastEntry = parseLastAliceAiEntry(path.join(rootDir, 'docs/ALICE_AI_LOG.md'));
+  const aliceAiLastEntry =
+    parseLastAliceAiEntry(path.join(rootDir, 'docs/ALICE_AI_LOG.md')) ??
+    parseLastAliceAiEntry(path.join(rootDir, 'data/alice-ai-log.md'));
   let spendLedger: WeeklyReportInput['spendLedger'] = { totalSpendRub: 'UNKNOWN', period: 'N/A' };
-  if (args.spendFile && existsSync(path.resolve(rootDir, args.spendFile))) {
+  const resolvedSpendPath = args.spendFile
+    ? path.resolve(rootDir, args.spendFile)
+    : path.resolve(rootDir, 'data/spend-ledger.json');
+  if (existsSync(resolvedSpendPath)) {
     try {
-      const parsed = JSON.parse(readFileSync(path.resolve(rootDir, args.spendFile), 'utf8')) as {
+      const parsed = JSON.parse(readFileSync(resolvedSpendPath, 'utf8')) as {
         totalSpendRub?: number;
         period?: string;
       };
@@ -355,6 +494,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     byWave: {
       existing_55: { total: 'UNKNOWN', byStatus: {} },
       'T5-18': { total: 'UNKNOWN', byStatus: {} },
+      mfo_dir: { total: 'UNKNOWN', byStatus: {} },
       static: { total: 'UNKNOWN', byStatus: {} },
       other: { total: 'UNKNOWN', byStatus: {} },
     },
@@ -405,6 +545,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
         const byWave: WeeklyReportInput['indexation']['byWave'] = {
           existing_55: { total: 'UNKNOWN', byStatus: {} },
           'T5-18': { total: 'UNKNOWN', byStatus: {} },
+          mfo_dir: { total: 'UNKNOWN', byStatus: {} },
           static: { total: 'UNKNOWN', byStatus: {} },
           other: { total: 'UNKNOWN', byStatus: {} },
         };
@@ -474,18 +615,18 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     const { db } = await import('@/db');
     try {
       const now = new Date(`${args.date}T00:00:00.000Z`);
+      const d21 = new Date(now);
+      d21.setUTCDate(d21.getUTCDate() - 21);
       const d14 = new Date(now);
       d14.setUTCDate(d14.getUTCDate() - 14);
-      const d7 = new Date(now);
-      d7.setUTCDate(d7.getUTCDate() - 7);
+      const d21Str = d21.toISOString().slice(0, 10);
       const d14Str = d14.toISOString().slice(0, 10);
-      const d7Str = d7.toISOString().slice(0, 10);
 
       const dbSearchRows = await db
         .select()
         .from(seoSearchDaily)
-        .where(and(gte(seoSearchDaily.date, d14Str), lte(seoSearchDaily.date, args.date)));
-      const searchRows: SearchDailyRow[] = dbSearchRows.map((r) => ({
+        .where(and(gte(seoSearchDaily.date, d21Str), lte(seoSearchDaily.date, args.date)));
+      const allSearchRows: SearchDailyRow[] = dbSearchRows.map((r) => ({
         date: r.date,
         engine: r.engine === 'google' ? 'google' : 'yandex',
         canonicalPath: r.canonicalPath,
@@ -496,6 +637,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
         ctr: r.ctr,
         position: r.position,
       }));
+      const searchRows = allSearchRows.filter((r) => r.date >= d14Str);
 
       let indexablePaths: Set<string>;
       if (auditInventoryPaths.size > 0) {
@@ -530,85 +672,31 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
         totalImpressions: c.totalImpressions,
       }));
 
-      let gCurrI = 0; let gPrevI = 0; let gCurrC = 0; let gPrevC = 0;
-      let yCurrI = 0; let yPrevI = 0; let yCurrC = 0; let yPrevC = 0;
-      let gCurrRows = 0; let gPrevRows = 0; let yCurrRows = 0; let yPrevRows = 0;
-      let gMaxDate = ''; let yMaxDate = '';
-
       for (const r of searchRows) {
         if (r.impressions > 0 && t518Paths.has(r.canonicalPath)) {
           t518ImpressionsSet.add(r.canonicalPath);
         }
-        if (r.query !== null) continue;
-        const isCurr = r.date >= d7Str;
-        if (r.engine === 'google') {
-          if (r.date > gMaxDate) gMaxDate = r.date;
-          if (isCurr) { gCurrRows += 1; gCurrI += r.impressions; gCurrC += r.clicks; }
-          else { gPrevRows += 1; gPrevI += r.impressions; gPrevC += r.clicks; }
-        } else if (r.engine === 'yandex') {
-          if (r.date > yMaxDate) yMaxDate = r.date;
-          if (isCurr) { yCurrRows += 1; yCurrI += r.impressions; yCurrC += r.clicks; }
-          else { yPrevRows += 1; yPrevI += r.impressions; yPrevC += r.clicks; }
-        }
       }
 
-      if (gCurrRows > 0 || gPrevRows > 0) {
-        acquisition.gscImpressions = {
-          current: gCurrRows > 0 ? gCurrI : 'UNKNOWN',
-          prevComparablePeriod: gPrevRows > 0 ? gPrevI : 'UNKNOWN',
-          cohort: 'all_published',
-          sampleSize: gCurrRows + gPrevRows,
-          confidence: gCurrRows > 0 && gPrevRows > 0 ? 'high' : 'low',
-          sourceFreshness: gMaxDate || 'UNKNOWN',
-        };
-        acquisition.gscClicks = {
-          current: gCurrRows > 0 ? gCurrC : 'UNKNOWN',
-          prevComparablePeriod: gPrevRows > 0 ? gPrevC : 'UNKNOWN',
-          cohort: 'all_published',
-          sampleSize: gCurrRows + gPrevRows,
-          confidence: gCurrRows > 0 && gPrevRows > 0 ? 'high' : 'low',
-          sourceFreshness: gMaxDate || 'UNKNOWN',
-        };
+      const googlePageRows = allSearchRows.filter((r) => r.engine === 'google' && r.query === null);
+      const yandexPageRows = allSearchRows.filter((r) => r.engine === 'yandex' && r.query === null);
+
+      if (googlePageRows.length > 0) {
+        acquisition.gscImpressions = computeAlignedWindowTotals(googlePageRows, (r) => r.impressions, 'all_published');
+        acquisition.gscClicks = computeAlignedWindowTotals(googlePageRows, (r) => r.clicks, 'all_published');
       }
-      if (yCurrRows > 0 || yPrevRows > 0) {
-        acquisition.yandexImpressions = {
-          current: yCurrRows > 0 ? yCurrI : 'UNKNOWN',
-          prevComparablePeriod: yPrevRows > 0 ? yPrevI : 'UNKNOWN',
-          cohort: 'all_published',
-          sampleSize: yCurrRows + yPrevRows,
-          confidence: yCurrRows > 0 && yPrevRows > 0 ? 'high' : 'low',
-          sourceFreshness: yMaxDate || 'UNKNOWN',
-        };
-        acquisition.yandexClicks = {
-          current: yCurrRows > 0 ? yCurrC : 'UNKNOWN',
-          prevComparablePeriod: yPrevRows > 0 ? yPrevC : 'UNKNOWN',
-          cohort: 'all_published',
-          sampleSize: yCurrRows + yPrevRows,
-          confidence: yCurrRows > 0 && yPrevRows > 0 ? 'high' : 'low',
-          sourceFreshness: yMaxDate || 'UNKNOWN',
-        };
+      if (yandexPageRows.length > 0) {
+        acquisition.yandexImpressions = computeAlignedWindowTotals(yandexPageRows, (r) => r.impressions, 'all_published');
+        acquisition.yandexClicks = computeAlignedWindowTotals(yandexPageRows, (r) => r.clicks, 'all_published');
       }
 
       const metrikaRows = await db
         .select()
         .from(seoMetrikaDaily)
-        .where(and(gte(seoMetrikaDaily.date, d14Str), lte(seoMetrikaDaily.date, args.date)));
-      let mCurr = 0; let mPrev = 0; let mCurrRows = 0; let mPrevRows = 0; let mMaxDate = '';
-      for (const m of metrikaRows) {
-        if (m.trafficSource !== 'organic') continue;
-        if (m.date > mMaxDate) mMaxDate = m.date;
-        if (m.date >= d7Str) { mCurrRows += 1; mCurr += m.visits; }
-        else { mPrevRows += 1; mPrev += m.visits; }
-      }
-      if (mCurrRows > 0 || mPrevRows > 0) {
-        acquisition.metrikaOrganicVisits = {
-          current: mCurrRows > 0 ? mCurr : 'UNKNOWN',
-          prevComparablePeriod: mPrevRows > 0 ? mPrev : 'UNKNOWN',
-          cohort: 'organic',
-          sampleSize: mCurrRows + mPrevRows,
-          confidence: mCurrRows > 0 && mPrevRows > 0 ? 'high' : 'low',
-          sourceFreshness: mMaxDate || 'UNKNOWN',
-        };
+        .where(and(gte(seoMetrikaDaily.date, d21Str), lte(seoMetrikaDaily.date, args.date)));
+      const organicMetrikaRows = metrikaRows.filter((m) => m.trafficSource === 'organic');
+      if (organicMetrikaRows.length > 0) {
+        acquisition.metrikaOrganicVisits = computeAlignedWindowTotals(organicMetrikaRows, (m) => m.visits, 'organic');
       }
 
       const affiliateData = await loadAffiliateDataFromDb(d14Str, args.date);
@@ -661,31 +749,7 @@ export async function runWeeklyReport(argv: readonly string[] = process.argv.sli
     });
   }
 
-  if (indexation.totalUrls === 'UNKNOWN') {
-    decisionFlags.push({
-      flag: 'HOLD',
-      scope: 'Indexation',
-      reason: 'Indexation audit data unavailable (indexation.totalUrls=UNKNOWN)',
-      metricRef: 'indexation.totalUrls',
-    });
-  } else if (typeof indexation.totalUrls === 'number' && indexation.totalUrls > 0) {
-    const lowQ = indexation.byStatus.LOW_QUALITY_SIGNAL ?? 0;
-    const techB = indexation.byStatus.TECHNICAL_BLOCK ?? 0;
-    const lowQRate = lowQ / indexation.totalUrls;
-    const techRate = techB / indexation.totalUrls;
-
-    if (lowQRate >= DEFAULT_WAVE_GATE_CONFIG.stopLowQualityRate) {
-      decisionFlags.push({ flag: 'STOP', scope: 'IndexQuality', reason: `LOW_QUALITY_SIGNAL rate ${(lowQRate * 100).toFixed(1)}% >= 15%`, metricRef: 'indexation.byStatus.LOW_QUALITY_SIGNAL' });
-    } else if (lowQRate >= DEFAULT_WAVE_GATE_CONFIG.maxLowQualityRate) {
-      decisionFlags.push({ flag: 'HOLD', scope: 'IndexQuality', reason: `LOW_QUALITY_SIGNAL rate ${(lowQRate * 100).toFixed(1)}% >= 5%`, metricRef: 'indexation.byStatus.LOW_QUALITY_SIGNAL' });
-    }
-
-    if (techRate >= DEFAULT_WAVE_GATE_CONFIG.stopTechnicalFailureRate) {
-      decisionFlags.push({ flag: 'STOP', scope: 'CrawlSurface', reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% >= 15%`, metricRef: 'indexation.byStatus.TECHNICAL_BLOCK' });
-    } else if (techRate >= DEFAULT_WAVE_GATE_CONFIG.maxTechnicalFailureRate) {
-      decisionFlags.push({ flag: 'HOLD', scope: 'CrawlSurface', reason: `TECHNICAL_BLOCK rate ${(techRate * 100).toFixed(1)}% >= 5%`, metricRef: 'indexation.byStatus.TECHNICAL_BLOCK' });
-    }
-  }
+  decisionFlags.push(...evaluateIndexQualityFlags(indexation));
 
   for (const staleRel of staleArtifacts) {
     decisionFlags.push({
