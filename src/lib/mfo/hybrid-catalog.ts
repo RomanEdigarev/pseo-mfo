@@ -42,6 +42,19 @@ export const HYBRID_CATALOG_SLUGS = [
   'dolgosrochnye-na-mesyacy',
   'top-mfo',
   'vse-mfo-rossii',
+  '3000-rubley',
+  '5000-rubley',
+  '7000-rubley',
+  'na-7-dney',
+  'na-14-dney',
+  'na-kartu-mir',
+  'na-yoomoney',
+  'cherez-gosuslugi',
+  'bez-oficialnogo-dohoda',
+  'bez-strahovki-i-podpisok',
+  'dlya-ip',
+  'samozanyatym',
+  's-prosrochkami-proverka',
 ] as const;
 
 export type HybridCatalogSlug = (typeof HYBRID_CATALOG_SLUGS)[number];
@@ -55,12 +68,29 @@ const BANKRUPTCY_AND_RISK_SLUGS: ReadonlySet<string> = new Set([
   'bez-proverok',
   's-plohoy-ki',
   'bez-otkaza',
+  's-prosrochkami-proverka',
+  'bez-oficialnogo-dohoda',
 ]);
 
 const LARGE_AND_LONGTERM_SLUGS: ReadonlySet<string> = new Set([
   'do-100000',
   '50000-rubley',
   'dolgosrochnye-na-mesyacy',
+]);
+
+const SMALL_SHORT_SLUGS: ReadonlySet<string> = new Set([
+  '3000-rubley',
+  '5000-rubley',
+  '7000-rubley',
+  'na-7-dney',
+  'na-14-dney',
+]);
+
+const CLEAN_TRANSPARENT_SLUGS: ReadonlySet<string> = new Set([
+  'bez-strahovki-i-podpisok',
+  'cherez-gosuslugi',
+  'dlya-ip',
+  'samozanyatym',
 ]);
 
 const CATEGORY_SHORT_TITLES: Readonly<Record<HybridCatalogSlug, string>> = {
@@ -84,6 +114,19 @@ const CATEGORY_SHORT_TITLES: Readonly<Record<HybridCatalogSlug, string>> = {
   'dolgosrochnye-na-mesyacy': 'Долгосрочные займы на месяцы',
   'top-mfo': 'Топ надёжных МФО по жалобам ЦБ',
   'vse-mfo-rossii': 'Все действующие МФО реестра ЦБ',
+  '3000-rubley': 'Займы 3 000 ₽ на карту',
+  '5000-rubley': 'Займы 5 000 ₽ до зарплаты',
+  '7000-rubley': 'Займы 7 000 ₽ на карту',
+  'na-7-dney': 'Займы на 7 дней до зарплаты',
+  'na-14-dney': 'Займы на 14 дней онлайн',
+  'na-kartu-mir': 'Займы на карту МИР',
+  'na-yoomoney': 'Займы на ЮMoney',
+  'cherez-gosuslugi': 'Займы через Госуслуги',
+  'bez-oficialnogo-dohoda': 'Займы без справок о доходе',
+  'bez-strahovki-i-podpisok': 'Займы без страховок и подписок',
+  'dlya-ip': 'Займы для ИП онлайн',
+  samozanyatym: 'Займы для самозанятых',
+  's-prosrochkami-proverka': 'Займы при просрочках: проверка',
 };
 
 export interface HybridPartnerExclusionInput {
@@ -203,6 +246,27 @@ function computeThemeBand(slug: string, entity: MfoEntity): number {
     if (entity.type === 'MFK') return 1;
     if (isClean && entity.wave === 1 && age >= 5) return 2;
     if (isClean && entity.wave === 2 && age >= 7) return 3;
+    if (entity.wave <= 2) return 4;
+    return 5;
+  }
+
+  if (SMALL_SHORT_SLUGS.has(slug)) {
+    // Короткие займы до зарплаты: фокус на действующих МКК с чистой репутацией и без ЕБС до 2027
+    if (entity.type === 'MKK' && isClean && entity.wave === 1) return 0;
+    if (entity.type === 'MKK' && isClean && entity.wave === 2 && age >= 3) return 1;
+    if (isClean && entity.wave === 1) return 2;
+    if (isClean && entity.wave === 2) return 3;
+    if (entity.wave <= 2) return 4;
+    return 5;
+  }
+
+  if (CLEAN_TRANSPARENT_SLUGS.has(slug)) {
+    // Прозрачные условия / Госуслуги / ИП и самозанятые: сначала компании вне антирэнкинга ЦБ со стажем >= 7 лет
+    const isUnranked = entity.complaints.tier === 'unranked';
+    if (isUnranked && age >= 7 && entity.wave === 1) return 0;
+    if (isUnranked && age >= 7 && entity.wave === 2) return 1;
+    if (isClean && entity.wave === 1) return 2;
+    if (isClean && entity.wave === 2) return 3;
     if (entity.wave <= 2) return 4;
     return 5;
   }
@@ -353,8 +417,8 @@ export function getFlagshipBankruptcyMeta(
   const safePartners = Math.max(0, Math.trunc(partnersCount));
 
   return {
-    title: `Займы для банкротов после банкротства на карту — ${safeTotal} МФО ЦБ | Опора`,
+    title: `Займы для банкротов после банкротства — ${safeTotal} МФО ЦБ | Опора`,
     h1: 'Займы для банкротов: проверенные МФО после процедуры банкротства',
-    description: `Подборка ${safeTotal} легальных МФО из реестра ЦБ РФ после банкротства физлиц: ${safePartners} программ с ПСК + справочник ЦБ. Сортировка по жалобам ЦБ, ЕБС-2027 и ст. 213.30.`,
+    description: `Подборка ${safeTotal} легальных МФО из реестра ЦБ РФ для банкротов: ${safePartners} программ с ПСК + справочник. Фильтр по жалобам ЦБ, ЕБС-2027 и ст. 213.30.`,
   };
 }

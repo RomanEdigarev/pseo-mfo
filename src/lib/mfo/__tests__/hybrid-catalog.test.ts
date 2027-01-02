@@ -88,11 +88,16 @@ function makePartnerOffer(overrides: Partial<PublicMfoOffer> = {}): PublicMfoOff
 }
 
 describe('SEO-HYBRID-VITRINA-01: Hybrid catalog selection & anti-clone invariants', () => {
-  it('defines 15–20 real RU MFO hybrid slugs excluding credit_card and refinance', () => {
-    expect(HYBRID_CATALOG_SLUGS.length).toBeGreaterThanOrEqual(15);
-    expect(HYBRID_CATALOG_SLUGS.length).toBeLessThanOrEqual(20);
+  it('defines 33 real RU MFO hybrid slugs excluding credit_card and refinance', () => {
+    expect(HYBRID_CATALOG_SLUGS.length).toBeGreaterThanOrEqual(30);
+    expect(HYBRID_CATALOG_SLUGS.length).toBeLessThanOrEqual(40);
     expect(isHybridCatalogSlug('posle-bankrotstva')).toBe(true);
     expect(isHybridCatalogSlug('zaimy-posle-bankrotstva')).toBe(true);
+    expect(isHybridCatalogSlug('3000-rubley')).toBe(true);
+    expect(isHybridCatalogSlug('na-7-dney')).toBe(true);
+    expect(isHybridCatalogSlug('na-kartu-mir')).toBe(true);
+    expect(isHybridCatalogSlug('bez-strahovki-i-podpisok')).toBe(true);
+    expect(isHybridCatalogSlug('samozanyatym')).toBe(true);
     expect(isHybridCatalogSlug('kreditnye-karty-posle-bankrotstva')).toBe(false);
     expect(isHybridCatalogSlug('refinansirovanie-mikrozaymov')).toBe(false);
   });
@@ -362,8 +367,8 @@ describe('SEO-HYBRID-VITRINA-01: SSR Hybrid MfoOfferList, HybridComparisonTable,
 
   it('builds flagship bankruptcy metadata within SEO length bounds and generates valid hybrid ItemList JSON-LD without null or aggregateRating', async () => {
     const meta = getFlagshipBankruptcyMeta(44, 12);
-    expect(meta.title.length).toBeLessThanOrEqual(75);
-    expect(meta.description.length).toBeLessThanOrEqual(175);
+    expect(meta.title.length).toBeLessThanOrEqual(68);
+    expect(meta.description.length).toBeLessThanOrEqual(165);
     expect(meta.h1).toBe('Займы для банкротов: проверенные МФО после процедуры банкротства');
     expect(meta.title.toLowerCase()).toContain('займы для банкротов');
 
